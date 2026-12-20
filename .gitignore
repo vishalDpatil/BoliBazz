@@ -1,19 +1,71 @@
+# Java / Spring Boot / Maven
 target/
 .maven-cache/
+*.class
+
+# React / TypeScript / Node.js
 node_modules/
-web/dist/
-app/.local-data/
-*.log
-.idea/
-.vscode/
-.claude/
-output/
+dist/
+build/
 *.tsbuildinfo
-app/exports/
-app/backups/
-__pycache__/
-*.pyc
-.DS_Store
-Thumbs.db
+coverage/
+.npm-cache/
+
+# Environment variables and secrets
 .env
 .env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
+# Application runtime data
+app/.local-data/
+app/exports/
+app/backups/
+
+# Logs
+*.log
+logs/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+
+# Playwright
+playwright-report/
+test-results/
+playwright/.cache/
+.playwright/
+
+# IDE and editors
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+
+# AI assistant local settings
+.claude/settings.local.json
+
+# Generated output
+output/
+tmp/
+temp/
+
+# Operating system
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Database dumps
+*.dump
+*.sql.gz
