@@ -1,0 +1,30 @@
+script:pre-request {
+  // Send the session and CSRF cookies we were given, plus the X-XSRF-TOKEN header the API requires on writes.
+  const xsrf = bru.getVar("xsrf");
+  const session = bru.getVar("session");
+  const cookies = [];
+  if (session) cookies.push("SESSION=" + session);
+  if (xsrf) {
+    cookies.push("XSRF-TOKEN=" + xsrf);
+    req.setHeader("X-XSRF-TOKEN", xsrf);
+  }
+  if (cookies.length) req.setHeader("Cookie", cookies.join("; "));
+}
+
+script:post-response {
+  const sc = res.getHeader("set-cookie");
+  const list = Array.isArray(sc) ? sc : (sc ? [sc] : []);
+  for (const c of list) {
+    const m = c.match(/^(SESSION|XSRF-TOKEN)=([^;]*)/);
+    if (m) bru.setVar(m[1] === "SESSION" ? "session" : "xsrf", m[2]);
+  }
+}
+
+docs {
+  Organizer journey for modules 1-2 (C-54): sign in, create a tournament, preview and save 8 teams,
+  read it as a viewer, create the scorer login, set the registration fee, register two players
+  (self and helper), verify and re-verify payment (idempotent), approve one, release the other with
+  a refund, check the pool and refunds ledger, confirm the viewer summary stays private, sign out.
+  Run: npx @usebruno/cli run --env local --env-var password=<your password>
+  Every other endpoint is in Swagger UI at /swagger-ui.
+}

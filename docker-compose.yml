@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bolibazz
+      POSTGRES_USER: ${BOLIBAZZ_DB_USER:-bolibazz}
+      POSTGRES_PASSWORD: ${BOLIBAZZ_DB_PASSWORD:-bolibazz-local-dev}
+    ports:
+      - "127.0.0.1:${BOLIBAZZ_DB_PORT:-5432}:5432"
+    volumes:
+      - bolibazz_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${BOLIBAZZ_DB_USER:-bolibazz} -d bolibazz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${BOLIBAZZ_PORT:-8080}:8080"
+    environment:
+      BOLIBAZZ_DB_URL: jdbc:postgresql://db:5432/bolibazz
+      BOLIBAZZ_DB_USER: ${BOLIBAZZ_DB_USER:-bolibazz}
+      BOLIBAZZ_DB_PASSWORD: ${BOLIBAZZ_DB_PASSWORD:-bolibazz-local-dev}
+      BOLIBAZZ_SECURE_COOKIES: ${BOLIBAZZ_SECURE_COOKIES:-false}
+      BOLIBAZZ_SWAGGER_ENABLED: ${BOLIBAZZ_SWAGGER_ENABLED:-false}
+      BOLIBAZZ_PUBLIC_BASE_URL: ${BOLIBAZZ_PUBLIC_BASE_URL:-http://localhost:8080}
+      BOLIBAZZ_ADMIN_USERNAME: ${BOLIBAZZ_ADMIN_USERNAME:-admin}
+      BOLIBAZZ_ADMIN_INITIAL_PASSWORD: ${BOLIBAZZ_ADMIN_INITIAL_PASSWORD:-change-me-first}
+      BOLIBAZZ_REGISTRATION_MAX_SUBMISSIONS_PER_MINUTE: ${BOLIBAZZ_REGISTRATION_MAX_SUBMISSIONS_PER_MINUTE:-5}
+    volumes:
+      - bolibazz_exports:/app/exports
+      - bolibazz_backups:/app/backups
+
+volumes:
+  bolibazz_pgdata:
+  bolibazz_exports:
+  bolibazz_backups:

@@ -1,0 +1,25 @@
+meta {
+  name: Access (viewer code)
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/tournaments/{{tid}}/access
+  body: none
+  auth: none
+}
+
+script:post-response {
+  bru.setVar("viewerCode", res.body.viewerCode);
+  bru.setVar("registrationToken", res.body.registrationUrl.split("/").pop());
+}
+
+tests {
+  test("has an 8-character viewer code", function() {
+    expect(res.body.viewerCode).to.match(/^[A-Z2-9]{8}$/);
+  });
+  test("has a registration link", function() {
+    expect(res.body.registrationUrl).to.contain("/r/");
+  });
+}

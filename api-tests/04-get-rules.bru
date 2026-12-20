@@ -1,0 +1,23 @@
+meta {
+  name: Get rules and impact
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/tournaments/{{tid}}/rules
+  body: none
+  auth: none
+}
+
+script:post-response {
+  bru.setVar("rules", JSON.stringify(res.body.rules));
+  bru.setVar("rulesVersion", String(res.body.version));
+}
+
+tests {
+  test("6 x 8 = 48 players, 15 league matches", function() {
+    expect(res.body.impact.requiredPool).to.equal(48);
+    expect(res.body.impact.leagueMatches).to.equal(15);
+  });
+}

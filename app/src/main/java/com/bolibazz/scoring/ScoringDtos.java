@@ -1,0 +1,68 @@
+package com.bolibazz.scoring;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Organizer/scorer-facing API records (LLD §B.5, contract §5). Entities never leave the service layer. */
+public final class ScoringDtos {
+
+    private ScoringDtos() {
+    }
+
+    public record ScoreView(int runs, int wickets, int legalBalls) {
+    }
+
+    public record CorrectionRequestView(UUID id, UUID deliveryId, Map<String, Object> original,
+                                        Map<String, Object> proposed, String reason, String proposedBy, String status,
+                                        boolean requiresVoidApproval, String classification) {
+    }
+
+    public record MatchScoringView(UUID matchId, String status, String currentInnings, UUID battingTeamId,
+                                   ScoreView score, Integer target, UUID striker, UUID nonStriker, UUID bowler,
+                                   boolean freeHitPending, boolean repeatBowlerConfirmationNeeded,
+                                   CorrectionRequestView pendingCorrection, int version, int oversLimit) {
+    }
+
+    public record DeliveryView(UUID id, String innings, int overNumber, int ballInOver, int sequence, String control,
+                               int runsBatter, int runsExtra, boolean isLegal, boolean freeHit,
+                               UUID dismissedSquadMemberId, String dismissalType, boolean voided, String enteredBy) {
+    }
+
+    public record StandingsRow(UUID teamId, String teamName, int played, int won, int lost, int tied, int noResult,
+                               int points, double nrr) {
+    }
+
+    public record TossRequest(UUID wonByTeamId, String decision) {
+    }
+
+    public record BallRequest(int ballNumber, String control, Integer runs, String dismissal,
+                              UUID dismissedSquadMemberId, UUID strikerAfter, UUID nonStrikerAfter,
+                              UUID bowlerSquadMemberId, UUID strikerSquadMemberId, UUID nonStrikerSquadMemberId) {
+    }
+
+    public record OversRequest(Integer overs) {
+    }
+
+    public record RepeatBowlerConfirmationRequest(int overNumber, boolean confirmed) {
+    }
+
+    public record ReasonRequest(String reason) {
+    }
+
+    public record SuperOverStartRequest(List<UUID> teamABatters, UUID teamABowler, List<UUID> teamBBatters,
+                                        UUID teamBBowler) {
+    }
+
+    public record CorrectionProposeRequest(UUID deliveryId, Map<String, Object> proposedChange, String reason) {
+    }
+
+    public record CorrectionDecideRequest(boolean approve, Boolean approveVoid) {
+    }
+
+    public record ReplaceWinnerRequest(UUID newWinnerTeamId) {
+    }
+
+    public record SuperOverOutcomeRequest(int roundNumber, UUID winnerTeamId, boolean tiedAgain) {
+    }
+}

@@ -1,0 +1,19 @@
+meta {
+  name: Verify payment again is idempotent (AC-REG-03, E-02)
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v1/tournaments/{{tid}}/applicants/{{applicantId}}/verify-payment
+  body: none
+  auth: none
+}
+
+tests {
+  test("second confirm is a no-op, same applicant", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.alreadyRecorded).to.equal(true);
+    expect(res.body.applicant.status).to.equal("PAYMENT_VERIFIED");
+  });
+}

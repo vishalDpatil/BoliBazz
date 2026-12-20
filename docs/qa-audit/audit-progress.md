@@ -1,0 +1,59 @@
+# Audit Progress Checklist
+
+## Completed
+
+- [x] Read repository `AGENTS.md`.
+- [x] Read requirements package entry point, PRD, business rules and acceptance criteria inventory.
+- [x] Inspected Compose and Dockerfile without modifying them.
+- [x] Discovered frontend routes and backend controller mappings.
+- [x] Checked repository status; worktree is untracked rather than a clean committed baseline.
+- [x] Attempted Docker engine discovery.
+- [x] Ran focused backend rule tests: 68 passed, 0 failed, 0 errors, 0 skipped.
+- [x] Started focused security/ownership/viewer/scorer integration slice; application and migrations started successfully.
+- [x] Verified Docker Engine access with elevated PowerShell: `docker version`, `docker ps`, `docker compose ps`, and localhost:8080 connectivity passed.
+- [x] Verified live Compose health, application startup logs, Flyway v012, PostgreSQL readiness, and 30 public-schema tables.
+- [x] Collected a 20-request local `/v` latency sample: all HTTP 200; min 8.1 ms, p50 9.4 ms, p95 22.8 ms, max 151.9 ms.
+- [x] Browser-checked `/login` and `/v`; invalid viewer code displayed the expected user-facing alert with no browser console errors or warnings.
+- [x] Started the clean Docker deployment, completed first-run admin password setup by the user, created isolated tournament `BoliBazz Audit Cup 2026`, saved setup, named six teams, and verified the public viewer routes.
+- [x] Confirmed a public viewer empty-state defect: Auction and Big Screen remain on `Loading…` while `/api/v1/viewer/{code}/auction?afterSeq=0` returns HTTP 404 for a tournament with no auction yet.
+- [x] Backend rule-test slice passed 172 tests with web build skipped: 0 failures, 0 errors, 0 skipped.
+- [x] Public registration validation rejected a missing role with `Declare batting, bowling, or both.`; one synthetic batting applicant was submitted and appeared in organizer Applicants.
+- [x] Auction readiness rejected an early start with `The pool must be exactly 48 approved players to start (currently 0).` and left the tournament in Pre-Auction.
+- [x] Diagnosed and fixed `BUG-VIEW-001` in the public UI: typed pre-auction 404s now render a standby/empty state instead of indefinite loading; backend 404 semantics and isolation behavior are unchanged.
+- [x] Focused backend regression slice rerun after the UI change: 31 tests passed, 0 failed, 0 errors, 0 skipped (`./mvnw.cmd -pl app '-Dskip.web=true' '-Dtest=*RulesTest,*Scoring*Test,*Standings*Test,*Qualification*Test' test`).
+- [x] Rebuilt the Docker app image successfully: frontend `npm ci`, TypeScript build, Vite production build, Java compilation and JAR packaging all completed.
+- [x] Restarted only the app service with the existing database/volumes; app and db are healthy and Flyway remains at schema 012.
+- [x] Browser-verified `/v/ENGA69CP/auction` and `/v/ENGA69CP/big-screen`: both render `Auction has not started`; browser error/warning log is empty.
+- [x] Elevated full `./mvnw.cmd verify`: frontend install/build succeeded; 372 Java tests passed, 0 failed, 0 errors, 0 skipped; reactor build succeeded.
+- [x] Connected Module 7 rehearsal completed: 48 players approved, 48 allocated, 6 Round-2 automatic sales, 16 Official matches, final winner verified, viewer standings/privacy verified.
+- [x] Ran the repository 800-player auction load test: 800 players seeded, auction start 166 ms, 48 bids averaging 37 ms (max 74 ms), 32 lots closed in 3.681 s, and 60 organizer/viewer state reads in 1.005 s; 1 test passed.
+- [x] Restart/recovery check passed: app and database returned healthy, Flyway remained at v012, and the Module 7 viewer standings endpoint returned HTTP 200 after app restart.
+- [x] Security sanity check passed: unauthenticated `/api/v1/me` returned 401, invalid login returned 403, and responses included `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and no-cache headers.
+
+## Blocked
+
+- [x] `docker ps`, `docker compose ps`, health, logs, stats and database checks — completed after elevated Docker-pipe access was granted.
+- [ ] Browser-based testing and screenshots — public viewer responsive-width check completed; scorer, player and full screenshot suite remain pending.
+- [x] Connected 48-player auction and complete tournament simulation — Module 7 rehearsal verified through application APIs.
+
+## Pending
+
+- [x] Execute `./mvnw verify` — passed from elevated context; the non-elevated sandbox attempt still fails at `npm ci` with npm `Exit handler never called`.
+- [x] Execute frontend typecheck and production build via Docker/Maven; frontend unit/lint suite remains separate pending coverage.
+- [x] Rebuild/restart the existing Docker app image and browser-verify `BUG-VIEW-001` after owner approval.
+- [x] Inspect security response behavior and headers; dedicated CSRF/idempotency/optimistic-lock acceptance coverage exists in the automated suite, but a full manual endpoint matrix remains pending.
+- [ ] Build requirement traceability matrix from 149 ACs.
+- [ ] Complete screen-by-screen and API inventory.
+- [ ] Populate defect, UX, performance, architecture and Docker reports with executable evidence.
+
+## Current execution notes
+
+- The non-elevated Maven verification attempt stopped at frontend `npm ci` with `npm error Exit handler never called`; the elevated Docker/Maven verification passed.
+- Elevated full verification later passed: 372 Java tests, 0 failures/errors/skips. The integration suite logged several `AsyncRequestNotUsableException`/`HttpMessageNotWritableException` messages when SSE clients disconnected during teardown; those tests still passed and this is retained as a reliability follow-up, not a verified functional failure.
+- The dedicated 800-player load test uses embedded PostgreSQL and completed within its 60-second timeout.
+- Host NVM remains unusable, but the Maven-managed Node runtime and installed Python 3.14 + Playwright were used for the Docker build and Module 7 rehearsal.
+
+## Evidence policy
+
+No blocked or unexecuted check is reported as passed. Runtime metrics, screenshots, browser-console results and database-consistency claims require actual execution evidence.
+

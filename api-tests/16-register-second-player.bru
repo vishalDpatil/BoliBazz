@@ -1,0 +1,29 @@
+meta {
+  name: Helper registers a second player (AC-REG-01 helper path)
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/api/v1/register/{{registrationToken}}
+  body: multipartForm
+  auth: none
+}
+
+body:multipart-form {
+  name: Priya Bowler
+  phone: 9000000002
+  declaredBatting: false
+  declaredBowling: true
+  submittedBy: HELPER
+}
+
+script:post-response {
+  bru.setVar("applicantId2", res.body.applicantId);
+}
+
+tests {
+  test("201 submitted", function() {
+    expect(res.status).to.equal(201);
+  });
+}

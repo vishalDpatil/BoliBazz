@@ -1,0 +1,163 @@
+import type { components } from './api-types';
+
+// Thin fetch wrapper: sends the CSRF header and turns Problem Details into ApiError.
+
+export type Violation = components['schemas']['Violation'];
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public violations: Violation[] = [],
+    public body: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
+}
+
+function csrfToken(): string | undefined {
+  const c = document.cookie.split('; ').find((x) => x.startsWith('XSRF-TOKEN='));
+  return c ? decodeURIComponent(c.substring('XSRF-TOKEN='.length)) : undefined;
+}
+
+export async function api<T>(
+  path: string,
+  options: { method?: string; body?: unknown; headers?: Record<string, string> } = {},
+): Promise<T> {
+  const method = options.method ?? 'GET';
+  const headers: Record<string, string> = { Accept: 'application/json', ...options.headers };
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (method !== 'GET') {
+    if (!csrfToken()) await fetch('/api/v1/auth/me', { credentials: 'same-origin' });
+    const token = csrfToken();
+    if (token) headers['X-XSRF-TOKEN'] = token;
+  }
+  const res = await fetch(path, {
+    method,
+    headers,
+    credentials: 'same-origin',
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+  if (res.status === 204) return undefined as T;
+  const text = await res.text();
+  const data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  if (res.status === 401 && !path.startsWith('/api/v1/auth/') && !path.startsWith('/api/v1/viewer/')) {
+    // Session ended (signed out elsewhere, password reset): go to sign-in instead of showing errors.
+    window.location.assign('/login');
+  }
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      String(data.code ?? 'ERROR'),
+      String(data.detail ?? 'Something went wrong. Please try again.'),
+      (data.violations as Violation[]) ?? [],
+      data,
+    );
+  }
+  return data as T;
+}
+
+export const newKey = (): string => crypto.randomUUID();
+
+/** Multipart upload with the CSRF header (used for logos and applicant photos). */
+export async function upload<T>(path: string, file: File): Promise<T> {
+  if (!csrfToken()) await fetch('/api/v1/auth/me', { credentials: 'same-origin' });
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(path, {
+    method: 'PUT',
+    body: form,
+    credentials: 'same-origin',
+    headers: { 'X-XSRF-TOKEN': csrfToken() ?? '', Accept: 'application/json' },
+  });
+  const data = (await res.json()) as Record<string, unknown>;
+  if (!res.ok) throw new ApiError(res.status, String(data.code), String(data.detail), [], data);
+  return data as T;
+}
+
+/** Public multipart POST with text fields and an optional file (module 2's registration form). No session. */
+export async function submitMultipart<T>(path: string, fields: Record<string, string>, file?: File | null): Promise<T> {
+  const form = new FormData();
+  Object.entries(fields).forEach(([k, v]) => form.append(k, v));
+  if (file) form.append('photo', file);
+  const res = await fetch(path, { method: 'POST', body: form, credentials: 'same-origin', headers: { Accept: 'application/json' } });
+  const text = await res.text();
+  const data = (text ? JSON.parse(text) : {}) as Record<string, unknown>;
+  if (!res.ok) throw new ApiError(res.status, String(data.code ?? 'ERROR'), String(data.detail ?? 'Something went wrong.'), [], data);
+  return data as T;
+}
+
+// ---- API types: generated from the server's OpenAPI contract (web/openapi.json -> src/api-types.ts) ----
+// Don't hand-write API shapes here; change the Java records, then regenerate (see ApiContractIT).
+
+
+type Schemas = components['schemas'];
+
+export type Me = Schemas['Me'];
+export type NextStep = Schemas['NextStep'];
+export type TournamentSummary = Schemas['TournamentSummary'];
+export type TournamentDetail = Schemas['TournamentDetail'];
+export type Rules = Schemas['Rules'];
+export type RuleValue = number | string | boolean | number[] | string[] | null;
+export type Impact = Schemas['Impact'];
+export type Lock = Schemas['Lock'];
+export type RulesView = Schemas['RulesView'];
+export type Preview = Schemas['Preview'];
+export type Team = Schemas['TeamView'];
+export type PriceGroup = Schemas['PriceGroup'];
+export type TemplateSummary = Schemas['TemplateSummary'];
+export type Credentials = Schemas['Credentials'];
+export type Access = Schemas['AccessView'];
+export type PublicSummary = Schemas['PublicSummary'];
+export type OrganizerRow = Schemas['OrganizerRow'];
+export type AdminTournament = Schemas['AdminTournament'];
+
+// ---- module 2: registration and payments ----
+export type RegistrationInfo = Schemas['RegistrationInfo'];
+export type RegisterResult = Schemas['RegisterResult'];
+export type Applicant = Schemas['ApplicantView'];
+export type BulkApproveResult = Schemas['BulkApproveResult'];
+export type AlreadyRecorded = Schemas['AlreadyRecorded'];
+export type PoolStatus = Schemas['PoolStatus'];
+export type ReplacementCandidate = Schemas['ReplacementCandidate'];
+export type RefundView = Schemas['RefundView'];
+
+// ---- module 3: auction and squads ----
+export type AuctionStateView = Schemas['AuctionStateView'];
+export type AuctionTeamView = Schemas['AuctionTeamView'];
+export type AuctionEventView = Schemas['AuctionEventView'];
+export type AuctionCloseResult = Schemas['AuctionCloseResult'];
+export type PublicAuctionView = Schemas['PublicAuctionView'];
+export type PublicSquadView = Schemas['PublicSquadView'];
+export type SquadView = Schemas['SquadView'];
+export type SquadMemberView = Schemas['SquadMemberView'];
+export type SquadPurseEntryView = Schemas['SquadPurseEntryView'];
+export type SquadReplacementCandidate = Schemas['SquadReplacementCandidate'];
+export type SquadAlreadyRecorded = Schemas['SquadAlreadyRecorded'];
+export type SquadReplaceResult = Schemas['SquadReplaceResult'];
+
+// ---- module 4: fixtures and lineups ----
+export type MatchView = Schemas['MatchView'];
+export type RegenerateResult = Schemas['RegenerateResult'];
+export type EligiblePlayerView = Schemas['EligiblePlayerView'];
+export type LineupSubmitResult = Schemas['LineupSubmitResult'];
+export type PublicMatchView = Schemas['PublicMatchView'];
+export type PublicFixturesView = Schemas['PublicFixturesView'];
+
+// ---- module 5: scoring and corrections ----
+export type MatchScoringView = Schemas['MatchScoringView'];
+export type PublicMatchScoringView = Schemas['PublicMatchScoringView'];
+export type CorrectionRequestView = Schemas['CorrectionRequestView'];
+export type DeliveryView = Schemas['DeliveryView'];
+export type StandingsRow = Schemas['StandingsRow'];
+
+// ---- module 6: viewer portal, standings, outlook, leaderboards ----
+export type StandingsDetailView = Schemas['StandingsDetailView'];
+export type StandingsDetailedRowView = Schemas['StandingsDetailedRowView'];
+export type StandingsTiedGroupView = Schemas['StandingsTiedGroupView'];
+export type QualificationOutlookView = Schemas['QualificationOutlookView'];
+export type TeamOutlookView = Schemas['TeamOutlookView'];
+export type LeaderboardsView = Schemas['LeaderboardsView'];
+export type PlayerMatchLine = Schemas['PlayerMatchLine'];
+export type TopPerformer = Schemas['TopPerformer'];

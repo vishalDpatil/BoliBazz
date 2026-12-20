@@ -1,0 +1,17 @@
+meta {
+  name: Get CSRF cookie
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/auth/me
+  body: none
+  auth: none
+}
+
+tests {
+  test("issues the XSRF-TOKEN cookie", function() {
+    expect(bru.getVar("xsrf")).to.be.a("string");
+  });
+}

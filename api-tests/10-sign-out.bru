@@ -1,0 +1,17 @@
+meta {
+  name: Sign out
+  type: http
+  seq: 21
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/logout
+  body: none
+  auth: none
+}
+
+tests {
+  test("204", function() {
+    expect(res.status).to.equal(204);
+  });
+}

@@ -1,0 +1,20 @@
+meta {
+  name: Pool status reflects the approval
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/api/v1/tournaments/{{tid}}/applicants/pool
+  body: none
+  auth: none
+}
+
+tests {
+  test("at least one batsman approved, pool still open", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.requiredPool).to.equal(64);
+    expect(res.body.approvedCount).to.be.at.least(1);
+    expect(res.body.byRole.BATSMAN.approved).to.be.at.least(1);
+  });
+}

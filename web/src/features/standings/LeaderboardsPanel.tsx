@@ -1,0 +1,152 @@
+import { useState } from 'react';
+import type { LeaderboardsView, PlayerMatchLine } from '../../api';
+import '../scoring/match-center.css';
+
+type BoardTab = 'runs' | 'wickets' | 'mvp';
+
+function oversText(balls: number): string {
+  return `${Math.floor(balls / 6)}.${balls % 6}`;
+}
+
+export function LeaderboardsPanel({ data }: { data: LeaderboardsView }) {
+  const [tab, setTab] = useState<BoardTab>('runs');
+  const [showAll, setShowAll] = useState(false);
+  const [selected, setSelected] = useState<{ name: string; team: string; lines: PlayerMatchLine[] } | null>(null);
+
+  const list = tab === 'runs' ? data.mostRuns : tab === 'wickets' ? data.mostWickets : data.mvp;
+  const visible = showAll ? list : list.slice(0, 5);
+  const leader = list[0];
+
+  const capTone = tab === 'runs' ? 'orange' : tab === 'wickets' ? 'purple' : 'gold';
+  const capLabel = tab === 'runs' ? 'Orange Cap Leader' : tab === 'wickets' ? 'Purple Cap Leader' : 'Tournament MVP Leader';
+
+  return (
+    <div>
+      <div className="tabs" role="tablist">
+        <button type="button" className={tab === 'runs' ? 'active' : ''} onClick={() => { setTab('runs'); setShowAll(false); }}>
+          Most runs
+        </button>
+        <button type="button" className={tab === 'wickets' ? 'active' : ''} onClick={() => { setTab('wickets'); setShowAll(false); }}>
+          Most wickets
+        </button>
+        <button type="button" className={tab === 'mvp' ? 'active' : ''} onClick={() => { setTab('mvp'); setShowAll(false); }}>
+          MVP
+        </button>
+      </div>
+
+      {leader && (
+        <section className={`mc-cap-card ${capTone}`}>
+          <div>
+            <p className="mc-eyebrow" style={{ margin: 0 }}>{capLabel}</p>
+            <h2 className="mc-display" style={{ margin: '0.15rem 0 0.1rem', fontSize: '1.5rem' }}>{leader.playerName}</h2>
+            <p className="muted" style={{ margin: 0, fontSize: '0.85rem' }}>
+              {leader.teamName} · {leader.matches} match{leader.matches === 1 ? '' : 'es'}
+            </p>
+          </div>
+          <div className="mc-cap-stat">
+            {tab === 'runs' && 'runs' in leader && <>{leader.runs} <span style={{ fontSize: '0.9rem', color: 'var(--muted)' }}>runs</span></>}
+            {tab === 'wickets' && 'wickets' in leader && <>{leader.wickets} <span style={{ fontSize: '0.9rem', color: 'var(--muted)' }}>wkts</span></>}
+            {tab === 'mvp' && 'mvpPoints' in leader && <>{leader.mvpPoints} <span style={{ fontSize: '0.9rem', color: 'var(--muted)' }}>pts</span></>}
+          </div>
+        </section>
+      )}
+
+      <section className="card table-scroll">
+        {list.length === 0 ? (
+          <p className="muted">No Official match statistics recorded yet.</p>
+        ) : (
+          <>
+            <table className="data-table">
+              <thead>
+                {tab === 'runs' && (
+                  <tr>
+                    <th>#</th><th>Player</th><th className="num">M</th><th className="num">Runs</th><th className="num">Balls</th><th className="num">SR</th>
+                  </tr>
+                )}
+                {tab === 'wickets' && (
+                  <tr>
+                    <th>#</th><th>Player</th><th className="num">M</th><th className="num">Wkts</th><th className="num">Ov</th><th className="num">Econ</th>
+                  </tr>
+                )}
+                {tab === 'mvp' && (
+                  <tr>
+                    <th>#</th><th>Player</th><th className="num">M</th><th className="num">Runs</th><th className="num">Wkts</th><th className="num">Dots</th><th className="num">MVP</th>
+                  </tr>
+                )}
+              </thead>
+              <tbody>
+                {visible.map((r) => (
+                  <tr key={r.squadMemberId}>
+                    <td>{r.rank}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="secondary"
+                        style={{ minHeight: 36, padding: '0.15rem 0.4rem', border: 'none', textAlign: 'left' }}
+                        onClick={() => setSelected({ name: r.playerName, team: r.teamName, lines: r.matchLines })}
+                      >
+                        <strong>{r.playerName}</strong> <span className="muted" style={{ fontSize: '0.8rem' }}>· {r.teamName}</span>
+                      </button>
+                    </td>
+                    <td className="num">{r.matches}</td>
+                    {tab === 'runs' && 'runs' in r && 'ballsFaced' in r && (
+                      <>
+                        <td className="num"><strong>{r.runs}</strong></td>
+                        <td className="num">{r.ballsFaced}</td>
+                        <td className="num">{r.strikeRate.toFixed(1)}</td>
+                      </>
+                    )}
+                    {tab === 'wickets' && 'wickets' in r && 'legalBalls' in r && (
+                      <>
+                        <td className="num"><strong>{r.wickets}</strong></td>
+                        <td className="num">{oversText(r.legalBalls)}</td>
+                        <td className="num">{r.economy.toFixed(2)}</td>
+                      </>
+                    )}
+                    {tab === 'mvp' && 'mvpPoints' in r && (
+                      <>
+                        <td className="num">{r.runs}</td>
+                        <td className="num">{r.wickets}</td>
+                        <td className="num">{r.dots}</td>
+                        <td className="num"><strong>{r.mvpPoints}</strong></td>
+                      </>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {list.length > 5 && (
+              <div style={{ marginTop: '0.8rem' }}>
+                <button type="button" className="secondary" onClick={() => setShowAll(!showAll)}>
+                  {showAll ? 'Show top 5' : `Show all (${list.length})`}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      {selected && (
+        <section className="card">
+          <div className="row spread">
+            <h2 style={{ margin: 0 }}>{selected.name} ({selected.team})</h2>
+            <button type="button" className="secondary" onClick={() => setSelected(null)}>Close</button>
+          </div>
+          <ul className="teamlist" style={{ marginTop: '0.5rem' }}>
+            {selected.lines.map((l) => (
+              <li key={l.matchId}>
+                <div style={{ flex: 1 }}>
+                  <strong>{l.matchLabel}</strong>
+                  <p className="muted" style={{ margin: 0, fontSize: '0.85rem' }}>
+                    Bat: {l.runs} ({l.ballsFaced}b{l.out && l.dismissalSummary ? `, ${l.dismissalSummary}` : ''}) · Bowl: {l.wickets}/{l.runsConceded} ({oversText(l.legalBallsBowled)} ov, {l.dots} dots)
+                  </p>
+                </div>
+                <strong>{l.mvpPoints} MVP</strong>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,31 @@
+meta {
+  name: Player self-registers (AC-REG-01)
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/v1/register/{{registrationToken}}
+  body: multipartForm
+  auth: none
+}
+
+body:multipart-form {
+  name: Rohit Bruno
+  phone: 9000000001
+  declaredBatting: true
+  declaredBowling: false
+  submittedBy: SELF
+}
+
+script:post-response {
+  bru.setVar("applicantId", res.body.applicantId);
+  bru.setVar("applicantPhone", "9000000001");
+}
+
+tests {
+  test("201 submitted, fee quoted", function() {
+    expect(res.status).to.equal(201);
+    expect(res.body.message).to.contain("500");
+  });
+}

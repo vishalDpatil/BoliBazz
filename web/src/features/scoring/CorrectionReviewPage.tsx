@@ -1,0 +1,187 @@
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router-dom';
+import { ApiError, api, type CorrectionRequestView, type MatchScoringView } from '../../api';
+import { CLASSIFICATION_LABEL, MATCH_STATUS_LABEL } from './shared';
+import './match-center.css';
+
+/**
+ * S29: organizer correction review. Original vs proposed, approve/reject; a second, distinct void-approval
+ * prompt (C-70) when `requiresVoidApproval` is set; return/confirm scorecard; reopen an Official result. LLD §B.6.
+ */
+export function CorrectionReviewPage() {
+  const { tid, matchId } = useParams();
+  const qc = useQueryClient();
+  const base = `/api/v1/tournaments/${tid}/matches/${matchId}/scoring`;
+  const scoring = useQuery({ queryKey: ['scoring', base], queryFn: () => api<MatchScoringView>(base) });
+
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [voidPrompt, setVoidPrompt] = useState<{ correctionId: string; classification?: string } | null>(null);
+  const [reopenReason, setReopenReason] = useState('');
+  const [returnReason, setReturnReason] = useState('');
+  const [newWinnerTeamId, setNewWinnerTeamId] = useState('');
+
+  function setView(v: MatchScoringView) {
+    qc.setQueryData(['scoring', base], v);
+  }
+
+  async function post<T>(path: string, body?: unknown): Promise<T | null> {
+    setBusy(true); setError(null);
+    const version = scoring.data?.version;
+    const headers = version != null ? { 'If-Match': String(version) } : undefined;
+    try {
+      return await api<T>(`${base}${path}`, { method: 'POST', body, headers });
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function decide(correctionId: string, approve: boolean, approveVoid?: boolean) {
+    setBusy(true); setError(null);
+    try {
+      const r = await api<CorrectionRequestView>(`${base}/corrections/${correctionId}/decide`, {
+        method: 'POST', body: { approve, approveVoid },
+      });
+      if (approve && r.requiresVoidApproval && approveVoid === undefined) {
+        setVoidPrompt({ correctionId, classification: r.classification });
+        return;
+      }
+      setVoidPrompt(null);
+      qc.invalidateQueries({ queryKey: ['scoring', base] });
+      qc.invalidateQueries({ queryKey: ['deliveries', base] });
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'VOID_APPROVAL_REQUIRED') {
+        setVoidPrompt({ correctionId, classification: String(e.body.classification ?? '') });
+        return;
+      }
+      setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function returnScorecard() {
+    const v = await post<MatchScoringView>('/return', { reason: returnReason });
+    if (v) setView(v);
+  }
+
+  async function confirmResult() {
+    const v = await post<MatchScoringView>('/confirm');
+    if (v) setView(v);
+  }
+
+  async function reopen() {
+    const v = await post<MatchScoringView>('/reopen', { reason: reopenReason });
+    if (v) { setView(v); setReopenReason(''); }
+  }
+
+  /** BR-COR-07: picks a new winner for a reopened bracket result - bracket protection via `replaceWinner`. */
+  async function replaceWinner() {
+    const v = await post<MatchScoringView>('/reopen/winner', { newWinnerTeamId });
+    if (v) { setView(v); setNewWinnerTeamId(''); }
+  }
+
+  if (!scoring.data) return <p className="muted">Loading…</p>;
+  const match = scoring.data;
+  const correction = match.pendingCorrection;
+
+  return (
+    <div>
+      <div className="mc-page-header">
+        <div>
+          <p className="mc-eyebrow">Match Integrity</p>
+          <h2 className="mc-display" style={{ margin: 0, fontSize: '1.6rem' }}>Correction review</h2>
+        </div>
+        <div className="row">
+          <span className="status-pill warn">{MATCH_STATUS_LABEL[match.status] ?? match.status}</span>
+          <Link className="button secondary sm" to="../scoring">Back to scoring</Link>
+        </div>
+      </div>
+      {error && <div className="alert error" role="alert">{error}</div>}
+
+      {!correction && (
+        <div className="card">
+          <p className="muted" style={{ margin: 0 }}>No correction is currently pending.</p>
+        </div>
+      )}
+
+      {correction && (
+        <div className="card" style={{ borderColor: 'var(--amber, #f59e0b)' }}>
+          <div className="row spread" style={{ marginBottom: '0.6rem' }}>
+            <h3 style={{ margin: 0 }}>Pending correction</h3>
+            <span className="status-pill warn">
+              Proposed by {correction.proposedBy === 'SCORER' ? 'the scorer' : 'the organizer'}
+            </span>
+          </div>
+          <p style={{ marginTop: 0 }}><strong>Reason:</strong> {correction.reason}</p>
+          <div className="grid2">
+            <div className="card" style={{ background: 'var(--card-2, #131c31)' }}>
+              <h4 style={{ marginTop: 0, color: 'var(--muted)' }}>Original</h4>
+              <pre className="mc-mono" style={{ whiteSpace: 'pre-wrap', margin: 0, fontSize: '0.84rem' }}>{JSON.stringify(correction.original, null, 2)}</pre>
+            </div>
+            <div className="card" style={{ background: 'var(--card-2, #131c31)', borderColor: 'rgba(34, 197, 94, 0.35)' }}>
+              <h4 style={{ marginTop: 0, color: 'var(--green-2, #22c55e)' }}>Proposed</h4>
+              <pre className="mc-mono" style={{ whiteSpace: 'pre-wrap', margin: 0, fontSize: '0.84rem' }}>{JSON.stringify(correction.proposed, null, 2)}</pre>
+            </div>
+          </div>
+
+          {voidPrompt?.correctionId === correction.id ? (
+            <div className="alert error" role="alert">
+              <p>
+                This correction {CLASSIFICATION_LABEL[voidPrompt.classification ?? ''] ?? 'changes later balls'} —
+                approving it also voids every later ball from this point. This needs its own, separate approval.
+              </p>
+              <div className="row">
+                <button onClick={() => decide(correction.id, true, true)} disabled={busy}>Approve the voiding too</button>
+                <button className="secondary" onClick={() => decide(correction.id, true, false)} disabled={busy}>
+                  Approve correction, keep later balls
+                </button>
+                <button className="secondary" onClick={() => setVoidPrompt(null)} disabled={busy}>Cancel</button>
+              </div>
+            </div>
+          ) : (
+            <div className="row">
+              <button onClick={() => decide(correction.id, true)} disabled={busy}>Approve</button>
+              <button className="secondary" onClick={() => decide(correction.id, false)} disabled={busy}>Reject</button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {match.status === 'AWAITING_CONFIRMATION' && (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Scorecard awaiting confirmation</h3>
+          <div className="row">
+            <input value={returnReason} onChange={(e) => setReturnReason(e.target.value)} placeholder="Return reason" />
+            <button className="secondary" onClick={returnScorecard} disabled={busy || !returnReason}>Return for correction</button>
+            <button onClick={confirmResult} disabled={busy}>Confirm Official result</button>
+          </div>
+        </div>
+      )}
+
+      {match.status === 'OFFICIAL' && (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Reopen this Official result</h3>
+          <div className="row">
+            <input value={reopenReason} onChange={(e) => setReopenReason(e.target.value)} placeholder="Reason (required)" />
+            <button onClick={reopen} disabled={busy || !reopenReason}>Reopen</button>
+          </div>
+        </div>
+      )}
+
+      {match.status === 'UNDER_CORRECTION' && !correction && (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Replace the winner (bracket match)</h3>
+          <div className="row">
+            <input value={newWinnerTeamId} onChange={(e) => setNewWinnerTeamId(e.target.value)} placeholder="New winner (team id)" />
+            <button onClick={replaceWinner} disabled={busy || !newWinnerTeamId}>Replace winner</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

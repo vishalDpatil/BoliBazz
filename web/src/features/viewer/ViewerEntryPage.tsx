@@ -1,0 +1,51 @@
+import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api, ApiError } from '../../api';
+import '../scoring/match-center.css';
+
+export function ViewerEntryPage() {
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const navigate = useNavigate();
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      await api('/api/v1/viewer/resolve', { method: 'POST', body: { code } });
+      navigate(`/v/${code.replace(/[\s-]/g, '').toUpperCase()}`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not check the code.');
+    }
+  }
+
+  return (
+    <main className="page narrow">
+      <div className="mc-viewer-hero">
+        <p className="mc-eyebrow">BoliBazz · Viewer Portal</p>
+        <h1 className="mc-display" style={{ marginTop: 0 }}>Watch a tournament</h1>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Enter the 8-character viewer code shared by your tournament organizer for live scores, fixtures, and auction updates.
+        </p>
+        {error && <div className="alert error" role="alert" style={{ textAlign: 'left' }}>{error}</div>}
+        <form className="card" onSubmit={submit} style={{ textAlign: 'left', marginBottom: 0 }}>
+          <div className="field">
+            <label htmlFor="vc">Viewer code</label>
+            <input
+              id="vc"
+              className="mc-mono"
+              style={{ fontSize: '1.15rem', letterSpacing: '0.12em', textAlign: 'center' }}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="K7MQ X3PA"
+              autoCapitalize="characters"
+              autoComplete="off"
+              required
+            />
+          </div>
+          <button type="submit" style={{ width: '100%' }}>Watch</button>
+        </form>
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Viewer summary never exposes applicant phone numbers (BR-ACC-02 pattern)
+  type: http
+  seq: 20
+}
+
+get {
+  url: {{baseUrl}}/api/v1/viewer/{{viewerCode}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("no applicant phone numbers in the public summary", function() {
+    expect(res.status).to.equal(200);
+    const text = JSON.stringify(res.body);
+    expect(text).to.not.contain("9000000001");
+    expect(text).to.not.contain("9000000002");
+    expect(text).to.not.contain("applicant");
+  });
+}

@@ -1,0 +1,160 @@
+# Frontend source: web/src/features/teams
+
+Part of the BoliBazz full-source export. Each file below is exact. Recreate with `python docs/rebuild/restore_from_docs.py <folder>` or copy by hand.
+
+| File | Lines |
+|---|---|
+| `web/src/features/teams/TeamsPage.tsx` | 148 |
+
+<!-- FILE: web/src/features/teams/TeamsPage.tsx -->
+### `web/src/features/teams/TeamsPage.tsx`
+```tsx
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router-dom';
+import { api, ApiError, upload, type Team } from '../../api';
+import { TeamBadge } from '../../components';
+
+export function TeamsPage() {
+  const { tid } = useParams();
+  const teams = useQuery({ queryKey: ['teams', tid], queryFn: () => api<Team[]>(`/api/v1/tournaments/${tid}/teams`) });
+  if (!teams.data) return <p className="muted">Loading teams…</p>;
+  const logoCount = teams.data.filter((t) => !!t.logoUrl).length;
+  return (
+    <div>
+      <section className="hero-banner" style={{ marginBottom: '1rem' }}>
+        <div className="eyebrow">Franchise Roster</div>
+        <h1 style={{ margin: '0.15rem 0 0.3rem' }}>Teams</h1>
+        <p className="muted" style={{ margin: 0 }}>
+          The number of teams is set in Setup. Logos: JPEG, PNG or WebP up to 5 MB, cropped to a square.
+        </p>
+        <div className="stat-grid" style={{ marginTop: '0.85rem' }}>
+          <div className="stat-card">
+            <span className="muted">Franchises</span>
+            <span className="kpi-value">{teams.data.length}</span>
+          </div>
+          <div className="stat-card">
+            <span className="muted">Logos uploaded</span>
+            <span className="kpi-value">{logoCount}/{teams.data.length}</span>
+          </div>
+        </div>
+      </section>
+
+      <ul className="teamlist">
+        {teams.data.map((t) => <TeamRow key={t.id} tid={tid!} team={t} />)}
+      </ul>
+
+      <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
+        <div>
+          <strong>Done naming your teams?</strong>
+          <p className="muted" style={{ margin: '0.15rem 0 0', fontSize: '0.9rem' }}>
+            Next, grab your Player Registration Link &amp; Tournament Code or review registered players.
+          </p>
+        </div>
+        <div className="btn-row">
+          <Link className="button sm" to={`/t/${tid}/access`}>Share &amp; Access (Links &amp; Code) →</Link>
+          <Link className="button secondary sm" to={`/t/${tid}/applicants`}>Applicants →</Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TeamRow({ tid, team }: { tid: string; team: Team }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState(team.name);
+  const [code, setCode] = useState(team.shortCode);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const dirty = name !== team.name || code !== team.shortCode;
+
+  async function save() {
+    setError(null);
+    try {
+      await api<Team>(`/api/v1/tournaments/${tid}/teams/${team.id}`, {
+        method: 'PATCH',
+        body: { name, shortCode: code },
+        headers: { 'If-Match': String(team.version) },
+      });
+      setSaved(true);
+      qc.invalidateQueries({ queryKey: ['teams', tid] });
+      qc.invalidateQueries({ queryKey: ['tournaments'] });
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not save.');
+    }
+  }
+
+  return (
+    <li
+      className="card"
+      style={{
+        flexWrap: 'wrap',
+        alignItems: 'flex-end',
+        gap: '0.75rem',
+        padding: '1rem 1.1rem',
+        marginBottom: '0.75rem',
+      }}
+    >
+      <div className="row" style={{ alignItems: 'center', gap: '0.65rem', alignSelf: 'center' }}>
+        <span className="status-pill" style={{ fontFamily: "'JetBrains Mono', ui-monospace, monospace" }}>
+          #{team.position}
+        </span>
+        <TeamBadge shortCode={code || '?'} logoUrl={team.logoUrl} />
+      </div>
+
+      <div style={{ flex: 1, minWidth: 160 }}>
+        <label htmlFor={`n-${team.id}`} className="muted" style={{ fontWeight: 500, fontSize: '0.82rem' }}>
+          Team {team.position} name
+        </label>
+        <input id={`n-${team.id}`} value={name} maxLength={30} onChange={(e) => { setName(e.target.value); setSaved(false); }} />
+      </div>
+
+      <div style={{ width: 96 }}>
+        <label htmlFor={`c-${team.id}`} className="muted" style={{ fontWeight: 500, fontSize: '0.82rem' }}>
+          Code
+        </label>
+        <input
+          id={`c-${team.id}`}
+          value={code}
+          maxLength={4}
+          style={{ fontFamily: "'JetBrains Mono', ui-monospace, monospace", fontWeight: 700, letterSpacing: '0.08em', textAlign: 'center' }}
+          onChange={(e) => { setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, '')); setSaved(false); }}
+        />
+      </div>
+
+      <div className="btn-row" style={{ alignItems: 'center' }}>
+        <button onClick={save} disabled={!dirty}>Save</button>
+        <label className="button secondary" style={{ margin: 0, fontWeight: 500 }}>
+          {team.logoUrl ? 'Change logo' : 'Add logo'}
+          <input type="file" accept="image/jpeg,image/png,image/webp" style={{ position: 'absolute', left: -9999 }}
+                 onChange={async (e) => {
+                   const file = e.target.files?.[0];
+                   e.target.value = '';
+                   if (!file) return;
+                   if (file.size > 5 * 1024 * 1024) {
+                     setError('The image is bigger than 5 MB. Choose a smaller one.');
+                     return;
+                   }
+                   setError(null);
+                   try {
+                     await upload<Team>(`/api/v1/tournaments/${tid}/teams/${team.id}/logo`, file);
+                     qc.invalidateQueries({ queryKey: ['teams', tid] });
+                   } catch (err) {
+                     setError(err instanceof ApiError ? err.message : 'Upload failed.');
+                   }
+                 }} />
+        </label>
+        {team.logoUrl && (
+          <button className="secondary" onClick={async () => {
+            await api(`/api/v1/tournaments/${tid}/teams/${team.id}/logo`, { method: 'DELETE' });
+            qc.invalidateQueries({ queryKey: ['teams', tid] });
+          }}>Remove logo</button>
+        )}
+        {saved && !dirty && <span className="tick">✓ Saved</span>}
+      </div>
+
+      {error && <div className="alert error" role="alert" style={{ width: '100%', marginBottom: 0 }}>{error}</div>}
+    </li>
+  );
+}
+```

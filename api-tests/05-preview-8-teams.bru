@@ -1,0 +1,28 @@
+meta {
+  name: Preview 8 teams (AC-SET-01)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/tournaments/{{tid}}/rules/preview
+  body: json
+  auth: none
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  const r = JSON.parse(bru.getVar("rules"));
+  r.teamCount = 8;
+  req.setBody(r);
+}
+
+tests {
+  test("48 -> 64 and 15 -> 28", function() {
+    expect(res.body.changes.requiredPool).to.eql([48, 64]);
+    expect(res.body.changes.leagueMatches).to.eql([15, 28]);
+  });
+}

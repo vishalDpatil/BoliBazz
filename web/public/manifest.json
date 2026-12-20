@@ -1,0 +1,16 @@
+{
+  "name": "BoliBazz – box-cricket tournaments",
+  "short_name": "BoliBazz",
+  "description": "Run local box-cricket tournaments: registrations, auction, fixtures, live scores.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#040711",
+  "theme_color": "#060913",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,1 @@
+ALTER TABLE applicant ADD COLUMN jersey_size VARCHAR(8) NULL DEFAULT 'M';

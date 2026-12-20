@@ -1,0 +1,33 @@
+{
+  "name": "bolibazz-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "gen:api": "openapi-typescript openapi.json -o src/api-types.ts --properties-required-by-default",
+    "build": "npm run gen:api && tsc -b && vite build",
+    "typecheck": "npm run gen:api && tsc -b",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.62.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "~5.7.2",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^6.0.5",
+    "vitest": "^4.1.12"
+  }
+}

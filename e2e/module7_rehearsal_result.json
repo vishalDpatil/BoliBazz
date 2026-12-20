@@ -1,0 +1,53 @@
+{
+  "tid": "01a293c0-b2d3-77e2-abc3-7be42e3100da",
+  "viewerCode": "Y8QCE8V4",
+  "totalSquadPlayers": 48,
+  "round2AutoSales": 6,
+  "officialMatches": 16,
+  "championResult": null,
+  "topStandings": [
+    {
+      "team": "Mumbai Mavericks",
+      "played": 5,
+      "won": 5,
+      "points": 10,
+      "nrr": 5.0
+    },
+    {
+      "team": "Delhi Daredevils",
+      "played": 5,
+      "won": 4,
+      "points": 8,
+      "nrr": 3.0
+    },
+    {
+      "team": "Chennai Chargers",
+      "played": 5,
+      "won": 3,
+      "points": 6,
+      "nrr": 1.0
+    },
+    {
+      "team": "Bengaluru Blazers",
+      "played": 5,
+      "won": 2,
+      "points": 4,
+      "nrr": -1.0
+    },
+    {
+      "team": "Kolkata Knights",
+      "played": 5,
+      "won": 1,
+      "points": 2,
+      "nrr": -3.0
+    },
+    {
+      "team": "Hyderabad Hawks",
+      "played": 5,
+      "won": 0,
+      "points": 0,
+      "nrr": -5.0
+    }
+  ],
+  "elapsedSeconds": 625.83
+}

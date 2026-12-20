@@ -1,0 +1,18 @@
+meta {
+  name: Create scorer login
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/tournaments/{{tid}}/access/scorer
+  body: none
+  auth: none
+}
+
+tests {
+  test("temporary password shown once", function() {
+    expect(res.status).to.equal(201);
+    expect(res.body.temporaryPassword).to.have.length(12);
+  });
+}

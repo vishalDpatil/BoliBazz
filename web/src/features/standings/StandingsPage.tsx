@@ -1,0 +1,120 @@
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useParams } from 'react-router-dom';
+import {
+  api,
+  ApiError,
+  type QualificationOutlookView,
+  type StandingsDetailView,
+  type StandingsTiedGroupView,
+} from '../../api';
+import { StandingsAndOutlookPanel } from './StandingsPanel';
+
+/** S31: organizer standings, per-match NRR detail, recorded random draw, and qualification outlook. */
+export function StandingsPage() {
+  const { tid } = useParams();
+  const qc = useQueryClient();
+  const standings = useQuery({
+    queryKey: ['standings-detail', tid],
+    queryFn: () => api<StandingsDetailView>(`/api/v1/tournaments/${tid}/standings/detail`),
+  });
+  const outlook = useQuery({
+    queryKey: ['outlook', tid],
+    queryFn: () => api<QualificationOutlookView>(`/api/v1/tournaments/${tid}/outlook`),
+  });
+
+  if (!standings.data) return <p className="muted">Loading standings…</p>;
+
+  const drawSection = standings.data.unresolvedTiedGroups.length > 0 && (
+    <DrawRecorder
+      tid={tid!}
+      groups={standings.data.unresolvedTiedGroups}
+      onRecorded={() => {
+        qc.invalidateQueries({ queryKey: ['standings-detail', tid] });
+        qc.invalidateQueries({ queryKey: ['outlook', tid] });
+        qc.invalidateQueries({ queryKey: ['fixtures', tid] });
+      }}
+    />
+  );
+
+  return (
+    <StandingsAndOutlookPanel
+      standings={standings.data}
+      outlook={outlook.data}
+      drawSection={drawSection}
+    />
+  );
+}
+
+function DrawRecorder({
+  tid,
+  groups,
+  onRecorded,
+}: {
+  tid: string;
+  groups: StandingsTiedGroupView[];
+  onRecorded: () => void;
+}) {
+  const group = groups[0];
+  const [order, setOrder] = useState<string[]>(group.teamIds);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const nameOf = (id: string) => {
+    const i = group.teamIds.indexOf(id);
+    return i >= 0 ? group.teamNames[i] : id;
+  };
+
+  function move(idx: number, dir: -1 | 1) {
+    const next = [...order];
+    const target = idx + dir;
+    if (target < 0 || target >= next.length) return;
+    [next[idx], next[target]] = [next[target], next[idx]];
+    setOrder(next);
+  }
+
+  async function submit() {
+    setError(null);
+    setSaving(true);
+    try {
+      await api(`/api/v1/tournaments/${tid}/standings/draw`, {
+        method: 'POST',
+        body: { tiedGroupKey: group.tiedGroupKey, orderedTeamIds: order, reason },
+      });
+      onRecorded();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not record draw.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2 style={{ marginTop: 0 }}>Record random draw</h2>
+      <p className="muted" style={{ marginTop: 0 }}>
+        Order the tied teams below as drawn, enter a reason, and save.
+      </p>
+      {error && <div className="alert error" role="alert">{error}</div>}
+      <ul className="teamlist">
+        {order.map((id, idx) => (
+          <li key={id} className="spread">
+            <span><strong>{idx + 1}. {nameOf(id)}</strong></span>
+            <div className="row">
+              <button type="button" className="secondary" disabled={idx === 0} onClick={() => move(idx, -1)}>Up</button>
+              <button type="button" className="secondary" disabled={idx === order.length - 1} onClick={() => move(idx, 1)}>Down</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="field" style={{ marginTop: '0.8rem' }}>
+        <label htmlFor="draw-reason">Reason / draw note</label>
+        <input id="draw-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Coin toss by organizer" />
+      </div>
+      <button type="button" disabled={saving || !reason.trim()} onClick={submit}>
+        {saving ? 'Saving…' : 'Save draw result'}
+      </button>
+    </section>
+  );
+}

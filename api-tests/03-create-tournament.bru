@@ -1,0 +1,33 @@
+meta {
+  name: Create tournament
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/tournaments
+  body: json
+  auth: none
+}
+
+body:json {
+  { "name": "Bruno Cup {{runId}}", "source": { "type": "DEFAULTS" } }
+}
+
+script:pre-request {
+  const hex = () => Math.floor(Math.random() * 16).toString(16);
+  const uuid = "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, hex);
+  req.setHeader("Idempotency-Key", uuid);
+  bru.setVar("runId", String(Date.now()).slice(-6));
+}
+
+script:post-response {
+  bru.setVar("tid", res.body.id);
+}
+
+tests {
+  test("201 created in setup", function() {
+    expect(res.status).to.equal(201);
+    expect(res.body.stage).to.equal("SETUP");
+  });
+}

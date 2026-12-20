@@ -1,0 +1,13 @@
+.git
+.github
+.claude
+.vscode
+app/target
+app/.local-data
+web/node_modules
+web/dist
+docs
+e2e
+api-tests
+output
+*.log
