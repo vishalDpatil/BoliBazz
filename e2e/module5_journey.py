@@ -3,6 +3,7 @@ import sys
 import json
 import time
 import uuid
+from datetime import datetime
 from playwright.sync_api import sync_playwright, expect
 
 BASE = os.environ.get("BASE", "http://localhost:8080")
@@ -68,22 +69,23 @@ with sync_playwright() as p:
     wctx, w = phone()
 
     state = {}
+    state["admin_user"] = os.environ.get("BOLIBAZZ_AUDIT_USERNAME", "admin")
+    state["admin_password"] = os.environ.get("BOLIBAZZ_AUDIT_PASSWORD", "")
+    state["org_user"] = "scorerorg" + datetime.now().strftime("%m%d%H%M%S")
+    state["tournament_name"] = "Module 5 Active Scorer Cup " + datetime.now().strftime("%Y%m%d-%H%M%S")
 
     def s1():
         a.goto(BASE + "/")
         a.wait_for_url("**/login")
-        a.fill("#username", "admin")
-        a.fill("#password", "change-me-first")
+        a.fill("#username", state["admin_user"])
+        a.fill("#password", state["admin_password"])
         a.click("button[type=submit]")
-        a.wait_for_url("**/change-password")
-        a.fill("#current", "change-me-first")
-        a.fill("#next", "silly wicketkeeper 2026")
-        a.click("button[type=submit]")
-        a.wait_for_selector("text=No tournaments yet")
+        a.wait_for_url("**/")
+        a.wait_for_selector("text=My tournaments")
 
         a.click("text=Admin")
         a.wait_for_selector("text=Add organizer")
-        a.fill("#ou", "scorerorg")
+        a.fill("#ou", state["org_user"])
         a.fill("#od", "Demo Organizer")
         a.fill("#op", "9876500005")
         a.click("button:has-text('Add organizer')")
@@ -93,7 +95,7 @@ with sync_playwright() as p:
 
     def s2():
         o.goto(BASE + "/login")
-        o.fill("#username", "scorerorg")
+        o.fill("#username", state["org_user"])
         o.fill("#password", state["org_pw"])
         o.click("button[type=submit]")
         o.wait_for_url("**/change-password")
@@ -102,7 +104,7 @@ with sync_playwright() as p:
         o.click("button[type=submit]")
         o.wait_for_selector("text=My tournaments")
 
-        o.fill("#tname", "Module 5 Demo Cup")
+        o.fill("#tname", state["tournament_name"])
         o.click("button:has-text('Create tournament')")
         o.wait_for_url("**/setup")
         o.wait_for_selector("#f-teamCount")

@@ -1,5 +1,7 @@
 # BoliBazz
 
+[![CI](https://github.com/vishalDpatil/BoliBazz/actions/workflows/ci.yml/badge.svg)](https://github.com/vishalDpatil/BoliBazz/actions/workflows/ci.yml)
+
 Mobile-friendly PWA for local box-cricket tournaments. Requirements and design live in `docs/`.
 
 Current state: **Modules 1–6** are implemented (see `docs/development-tracker.md` for milestone status):
@@ -89,3 +91,11 @@ docs/       requirements, architecture, demo notes, decision log, development tr
 api-tests/  Bruno API collection
 e2e/        Playwright browser journeys and HTTP smoke scripts
 ```
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development rules and verification commands. Report suspected vulnerabilities privately according to [SECURITY.md](SECURITY.md); do not open a public issue with sensitive details.
+
+## License
+
+No software license has been selected for this repository yet. Until the owner adds one, do not assume that the code may be reused or redistributed.

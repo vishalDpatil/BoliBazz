@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest an improvement to BoliBazz
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or user need
+      description: What user or operator problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the desired outcome without prescribing implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: rules
+    attributes:
+      label: Business rules and acceptance criteria
+      description: Include any requirements, edge cases, privacy, or access-control implications.
+    validations:
+      required: true
+

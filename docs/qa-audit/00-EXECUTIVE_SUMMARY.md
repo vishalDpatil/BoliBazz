@@ -6,7 +6,7 @@ Scope: repository, requirements, automated tests, build configuration and runtim
 
 ## Current verdict
 
-**Not ready for production approval based on the evidence currently available.** The complete staging auction and tournament simulation now pass, but concurrency, recovery, dedicated mobile scorer usability, broader browser coverage and production deployment controls remain incomplete. The live Docker/browser pass previously confirmed and fixed one public viewer defect.
+**Not ready for production approval based on the evidence currently available.** The complete staging auction and tournament simulation now pass, as do bounded concurrency/SSE, restart recovery, frontend tests/lint, and scorer-console browser checks. Remaining release gates are an editable active-match scorer journey on a fresh fixture, broader device/accessibility coverage, failure-injection/backup-restore evidence, and production deployment controls. The live Docker/browser pass previously confirmed and fixed one public viewer defect.
 
 ## Confirmed evidence so far
 
@@ -14,9 +14,9 @@ Scope: repository, requirements, automated tests, build configuration and runtim
 - Flyway validated and applied 12 migrations to PostgreSQL 17.12 on the clean database.
 - The repository contains 173 controller mapping annotations, 142 apparent frontend `path:`/route references, and 149 acceptance criteria in the requirements package.
 - The frontend declares organizer, scorer, viewer, registration and big-screen routes in `web/src/App.tsx`.
-- The project includes substantial Java unit/integration test coverage and separate `e2e` and `api-tests` directories; execution results are pending.
+- The project includes substantial Java unit/integration test coverage and separate `e2e` and `api-tests` directories; the full Maven suite and frontend tests/lint now have fresh passing evidence.
 - A focused backend run passed 68/68 tests across rules, scoring outcomes, standings and qualification outlook.
-- A focused security/ownership/viewer/scorer integration run started the app and all 12 migrations but stalled after context startup; it is incomplete and not counted as passed.
+- The full Maven suite includes fresh security/ownership/viewer/scorer coverage; SSE disconnects during test teardown still emit noisy framework logs but do not fail tests.
 - Browser evidence: organizer login, first-run password setup, tournament creation, setup save, six team renames, public viewer overview and empty-state viewer routes were executed.
 - Confirmed defect `BUG-VIEW-001`: pre-auction public Auction and Big Screen pages stay on `Loading…` because the viewer auction API returns HTTP 404.
 - Connected staging rehearsal evidence: 48 players registered/approved, full auction completed with Round-2 automatic allocation, 16 matches scored to Official, final winner verified, and viewer standings/privacy checks passed.

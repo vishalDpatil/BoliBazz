@@ -29,11 +29,15 @@
 - [x] Ran the repository 800-player auction load test: 800 players seeded, auction start 166 ms, 48 bids averaging 37 ms (max 74 ms), 32 lots closed in 3.681 s, and 60 organizer/viewer state reads in 1.005 s; 1 test passed.
 - [x] Restart/recovery check passed: app and database returned healthy, Flyway remained at v012, and the Module 7 viewer standings endpoint returned HTTP 200 after app restart.
 - [x] Security sanity check passed: unauthenticated `/api/v1/me` returned 401, invalid login returned 403, and responses included `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and no-cache headers.
+- [x] Frontend container gate passed: 10 Vitest tests passed and ESLint exited 0 under Node 22.
+- [x] Scorer browser flow passed: scorer sign-in, 16-fixture Match Center, championship result, and official scorecard/live-scorebug route loaded at the narrow browser viewport.
+- [x] Bounded concurrency/SSE probe passed: 50/50 viewer reads and 10/10 SSE subscriptions returned successfully.
+- [x] Fresh full `./mvnw.cmd verify` passed: frontend production build and 372 Java tests passed, 0 failures/errors/skips.
 
 ## Blocked
 
 - [x] `docker ps`, `docker compose ps`, health, logs, stats and database checks — completed after elevated Docker-pipe access was granted.
-- [ ] Browser-based testing and screenshots — public viewer responsive-width check completed; scorer, player and full screenshot suite remain pending.
+- [ ] Browser-based testing and screenshots — public viewer and scorer checks completed at the available narrow viewport; active editable scorer controls, player journey, accessibility matrix and full screenshot suite remain pending.
 - [x] Connected 48-player auction and complete tournament simulation — Module 7 rehearsal verified through application APIs.
 
 ## Pending
@@ -44,7 +48,7 @@
 - [x] Inspect security response behavior and headers; dedicated CSRF/idempotency/optimistic-lock acceptance coverage exists in the automated suite, but a full manual endpoint matrix remains pending.
 - [ ] Build requirement traceability matrix from 149 ACs.
 - [ ] Complete screen-by-screen and API inventory.
-- [ ] Populate defect, UX, performance, architecture and Docker reports with executable evidence.
+- [x] Populate defect, UX, performance, architecture and Docker reports with executable evidence; remaining gaps are called out rather than marked passed.
 
 ## Current execution notes
 

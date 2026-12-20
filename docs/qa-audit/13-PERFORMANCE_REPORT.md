@@ -11,5 +11,10 @@ The repository's `AuctionLoad800PlayersIT` passed locally with 800 seeded player
 
 The app-container restart/recovery check also passed, with both Compose services healthy and the previously created viewer standings endpoint returning HTTP 200 after restart.
 
-These are local single-run indicators, not production capacity guarantees. Sustained concurrency, SSE fan-out, browser device matrix, and failure-injection recovery remain open.
+Additional bounded probe evidence:
+
+- 50 concurrent viewer standings reads: 50/50 HTTP 200; 720.7 ms wall time, 91.8–540.5 ms request latency.
+- 10 simultaneous SSE subscriptions: 10/10 HTTP 200 with `text/event-stream` and initial data received.
+
+These are local single-run indicators, not production capacity guarantees. Larger sustained load, failure-injection recovery, and production infrastructure capacity remain open. Disconnected SSE clients can produce noisy `AsyncRequestNotUsableException`/`HttpMessageNotWritableException` teardown logs even though the suite passes; this is tracked as a reliability follow-up.
 
