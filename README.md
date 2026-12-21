@@ -27,6 +27,15 @@ From this folder:
 
 Then open <http://localhost:8080>.
 
+Convenience wrappers are available for common tasks:
+
+| Task | Windows | macOS / Linux |
+|---|---|---|
+| Start locally | `.\scripts\dev.ps1` | `./scripts/dev.sh` |
+| Run all verification | `.\scripts\test.ps1` | `./scripts/test.sh` |
+| Lint and typecheck web | `.\scripts\lint.ps1` | `./scripts/lint.sh` |
+| Start Docker Compose | `.\scripts\docker-up.ps1` | `./scripts/docker-up.sh` |
+
 - First sign-in: username `admin`, password `change-me-first`. You'll be asked to set your own password.
 - Data is kept between runs in `app/.local-data/postgres` (embedded PostgreSQL on port 54329, no Docker needed).
   Delete that folder to start from scratch.
@@ -82,15 +91,20 @@ Playwright browser journeys and zero-dependency HTTP smoke scripts live in `e2e/
 BASE=http://localhost:8080 python e2e/smoke_module5.py
 ```
 
+See [e2e/README.md](e2e/README.md) for browser installation, rehearsal scripts, and output rules.
+
 ## Layout
 
 ```
-app/        Spring Boot 4.2 (Java 21): API, security, Flyway migrations (app/src/main/resources/db/migration)
-web/        React 19 + TypeScript + Vite; built into the app JAR
-docs/       requirements, architecture, demo notes, decision log, development tracker
-api-tests/  Bruno API collection
-e2e/        Playwright browser journeys and HTTP smoke scripts
+app/        Spring Boot API, security, services, repositories and Flyway migrations
+web/        React + TypeScript + Vite frontend, built into the app JAR
+docs/       requirements, architecture, operations, QA evidence and research ([index](docs/README.md))
+api-tests/  Bruno REST collection for repeatable API journeys
+e2e/        Playwright browser journeys, HTTP smoke checks and rehearsals
+scripts/    Cross-platform development, test, Docker and database helpers
 ```
+
+For the detailed repository map, see [docs/README.md](docs/README.md) and [docs/qa-audit/README.md](docs/qa-audit/README.md).
 
 ## Contributing and security
 

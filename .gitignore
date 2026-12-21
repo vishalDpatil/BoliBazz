@@ -44,6 +44,7 @@ playwright-report/
 test-results/
 playwright/.cache/
 .playwright/
+e2e/artifacts/
 
 # IDE and editors
 .idea/
@@ -69,3 +70,7 @@ Desktop.ini
 # Database dumps
 *.dump
 *.sql.gz
+
+# Local backups and generated rehearsal output
+backups/
+e2e/*_result.json

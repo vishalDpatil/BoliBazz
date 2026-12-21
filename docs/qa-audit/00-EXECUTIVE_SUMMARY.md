@@ -6,7 +6,7 @@ Scope: repository, requirements, automated tests, build configuration and runtim
 
 ## Current verdict
 
-**Not ready for production approval based on the evidence currently available.** The complete staging auction and tournament simulation now pass, as do bounded concurrency/SSE, restart recovery, frontend tests/lint, and scorer-console browser checks. Remaining release gates are an editable active-match scorer journey on a fresh fixture, broader device/accessibility coverage, failure-injection/backup-restore evidence, and production deployment controls. The live Docker/browser pass previously confirmed and fixed one public viewer defect.
+**Not ready for production approval based on the evidence currently available.** The complete staging auction and tournament simulation now pass, as do bounded concurrency/SSE, restart recovery, backup/restore, bounded database outage/recovery, frontend build/lint evidence, scorer-console checks, a full isolated organizer browser rehearsal, an active-match scorer API rehearsal, and a 114-check Playwright matrix across Chromium, Firefox and WebKit. Remaining release gates are physical browser/device and screen-reader coverage, broader failure-injection coverage, off-site backup verification, and production deployment controls. The live Docker/browser pass previously confirmed and fixed one public viewer defect; this pass fixed a WCAG contrast defect.
 
 ## Confirmed evidence so far
 

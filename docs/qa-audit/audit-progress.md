@@ -33,11 +33,23 @@
 - [x] Scorer browser flow passed: scorer sign-in, 16-fixture Match Center, championship result, and official scorecard/live-scorebug route loaded at the narrow browser viewport.
 - [x] Bounded concurrency/SSE probe passed: 50/50 viewer reads and 10/10 SSE subscriptions returned successfully.
 - [x] Fresh full `./mvnw.cmd verify` passed: frontend production build and 372 Java tests passed, 0 failures/errors/skips.
+- [x] Active scorer API rehearsal passed on an isolated local tournament: scorer login/password setup, toss/live state, suspend/resume, valid `ONE` ball entry, and correction proposal; organizer view confirmed the pending correction and linked delivery.
+- [x] Real Playwright browser matrix passed: Chromium, Firefox and WebKit at desktop/tablet/mobile; 114 checks passed, 0 failed, 3 WebKit keyboard warnings; axe-core found no final WCAG A/AA violations after the contrast fix.
+- [x] Browser PWA checks passed: manifest found, service worker registered at `/`, responsive overflow absent, and scorer/viewer access restrictions verified.
+- [x] Clean full organizer browser rehearsal passed with no problems: setup, registration/approval, auction preparation, toss, scoring, suspend/resume, correction review/approval, innings transition, Official result, viewer scorecard, standings and privacy.
+- [x] Bounded failure-injection drill passed: stopping Postgres made the DB-backed viewer request unavailable; restarting Postgres restored health and the same viewer request returned HTTP 200 with intact LIVE data.
+- [x] App-crash recovery drill passed: killing the app container made the viewer unavailable; restarting the app restored health and the same LIVE scorecard returned HTTP 200 with intact score data.
+- [x] Combined restart drill passed: stopping both app and PostgreSQL, then starting the full Compose stack, restored both services healthy and preserved the LIVE scorecard (`HTTP 200`, 1 run, 1 legal ball).
+- [x] Organizer accessibility follow-up passed: setup, teams, applicants, auction, fixtures and standings at desktop/mobile; 12 checks, zero axe violations and no horizontal overflow.
+- [x] Investigated the three WebKit keyboard warnings: scorer anchors are visible and `tabIndex: 0` with valid hrefs; the warning is specific to Playwright WebKit synthetic Tab behavior on this Windows runner and remains a manual Safari/iOS gate.
+- [x] Backup/restore drill re-run on Windows Docker: dump created, temporary marker removed, restore completed, `RESTORED_VALUE=backup-ok`, and the app returned to healthy.
+- [x] Production-config sanity checks passed locally: unauthenticated `/api/v1/auth/me` returned 401, Swagger UI returned 404 with Swagger disabled, security headers were present, and the XSRF-TOKEN cookie was issued.
 
 ## Blocked
 
 - [x] `docker ps`, `docker compose ps`, health, logs, stats and database checks — completed after elevated Docker-pipe access was granted.
-- [ ] Browser-based testing and screenshots — public viewer and scorer checks completed at the available narrow viewport; active editable scorer controls, player journey, accessibility matrix and full screenshot suite remain pending.
+- [x] Browser-based testing and screenshots — active scorer/live-scoring/viewer matrix completed across three engines and three viewports; organizer first-use, physical devices and screen-reader checks remain pending.
+- [ ] Fresh frontend test/lint run from the host — blocked because no active Node.js version is configured; the prior Docker/Maven verification included the frontend build and earlier Vitest/ESLint checks.
 - [x] Connected 48-player auction and complete tournament simulation — Module 7 rehearsal verified through application APIs.
 
 ## Pending

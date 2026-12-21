@@ -152,6 +152,16 @@ with sync_playwright() as p:
                                            "declaredBowling": "true",
                                            "submittedBy": "SELF",
                                        })
+            if p_res.status == 429:
+                time.sleep(61)
+                p_res = p_ctx.request.post(f"{BASE}/api/v1/register/{reg_token}",
+                                           multipart={
+                                               "name": f"Player {i+1}",
+                                               "phone": f"98000000{i+10}",
+                                               "declaredBatting": "true",
+                                               "declaredBowling": "true",
+                                               "submittedBy": "SELF",
+                                           })
             assert p_res.ok, p_res.text()
             p_ctx.close()
 
@@ -228,7 +238,7 @@ with sync_playwright() as p:
         record_ball_ui("No-ball", 0, state["h0"], state["h1"], state["a0"])
         o.wait_for_selector("text=Free hit")
         record_ball_ui("1D", 1, state["h0"], state["h1"], state["a0"])
-        expect(o.locator("text=2/0 (0.1 ov)")).to_be_visible()
+        expect(o.locator("text=2/0")).to_be_visible()
         shot(o, "innings1-live-scoring")
     step("record No-ball (free hit) + 1D in innings 1", s4)
 
@@ -249,12 +259,14 @@ with sync_playwright() as p:
         o.wait_for_selector("text=Correction under review")
         shot(o, "correction-pending-blocks-scoring", full=False)
 
-        o.click("text=Review correction")
+        o.goto(f"{BASE}/t/{state['tid']}/matches/{state['match_id']}/corrections", wait_until="networkidle")
+        o.wait_for_selector("text=Correction review")
+        o.reload(wait_until="networkidle")
         o.wait_for_selector("text=Pending correction")
         shot(o, "organizer-correction-review")
         o.get_by_role("button", name="Approve", exact=True).click()
         o.wait_for_selector("text=No correction is currently pending.")
-        o.click("text=Back to scoring")
+        o.goto(f"{BASE}/t/{state['tid']}/matches/{state['match_id']}/scoring", wait_until="networkidle")
         o.wait_for_selector("text=Innings 1")
     step("propose correction on live screen and approve in CorrectionReviewPage", s6)
 

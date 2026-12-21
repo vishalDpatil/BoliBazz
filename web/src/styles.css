@@ -805,12 +805,12 @@ input::placeholder, textarea::placeholder { color: #64748b; }
   background: var(--card-2);
   color: var(--muted);
 }
-.status-pill.ok { background: var(--green-bg); color: var(--green-2); border-color: rgba(34, 197, 94, 0.45); }
+.status-pill.ok { background: var(--green-bg); color: var(--emerald); border-color: rgba(34, 197, 94, 0.45); }
 .status-pill.warn { background: var(--amber-bg); color: var(--gold); border-color: rgba(245, 158, 11, 0.45); }
 .status-pill.bad { background: var(--red-bg); color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); }
 .status-pill.live {
   background: rgba(16, 185, 129, 0.16);
-  color: var(--green-2);
+  color: var(--emerald);
   border-color: rgba(34, 197, 94, 0.55);
 }
 

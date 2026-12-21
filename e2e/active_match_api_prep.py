@@ -68,19 +68,24 @@ for team, values in zip(teams, [("Strikers", "STR"), ("Kings", "KNG"), ("Titans"
 access = call("GET", f"/api/v1/tournaments/{tid}/access")
 registration_token = access["registrationUrl"].rstrip("/").split("/")[-1]
 for index in range(6):
-    applicant_session = requests.Session()
-    applicant_session.get(BASE + "/", timeout=30)
-    response = applicant_session.post(
-        BASE + f"/api/v1/register/{registration_token}",
-        files={
-            "name": (None, f"Active Player {index + 1}"),
-            "phone": (None, f"98100000{index + 1}"),
-            "declaredBatting": (None, "true"),
-            "declaredBowling": (None, "true"),
-            "submittedBy": (None, "SELF"),
-        },
-        timeout=30,
-    )
+    while True:
+        applicant_session = requests.Session()
+        applicant_session.get(BASE + "/", timeout=30)
+        response = applicant_session.post(
+            BASE + f"/api/v1/register/{registration_token}",
+            files={
+                "name": (None, f"Active Player {index + 1}"),
+                "phone": (None, f"98100000{index + 1}"),
+                "declaredBatting": (None, "true"),
+                "declaredBowling": (None, "true"),
+                "submittedBy": (None, "SELF"),
+            },
+            timeout=30,
+        )
+        if response.status_code != 429:
+            break
+        print("registration rate limit reached; waiting 61 seconds")
+        time.sleep(61)
     if not response.ok:
         raise RuntimeError(f"registration {index + 1}: {response.status_code} {response.text[:300]}")
 

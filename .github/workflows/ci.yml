@@ -32,5 +32,8 @@ jobs:
       - name: Lint frontend
         working-directory: web
         run: npm run lint
+      - name: Typecheck frontend
+        working-directory: web
+        run: npm run typecheck
       # Unit + integration tests (embedded PostgreSQL) and the React build into the JAR.
       - run: ./mvnw -B verify
