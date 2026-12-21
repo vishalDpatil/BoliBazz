@@ -25,9 +25,9 @@ The full production-like container stack defined in [docker-compose.yml](../../d
 
 ---
 
-## 2. Full 48-Player Tournament Rehearsal (`e2e/module7_rehearsal.py`)
+## 2. Full 48-Player Tournament Rehearsal (`e2e/journeys/module7_rehearsal.py`)
 
-Executed [e2e/module7_rehearsal.py](../../e2e/module7_rehearsal.py) against `http://localhost:8080` (`Module 7 Staging Cup 2026`, `LEAGUE_PLAYOFFS` / `TOP2`, 6 teams × 8 players, 2 overs/side):
+Executed [e2e/journeys/module7_rehearsal.py](../../e2e/journeys/module7_rehearsal.py) against `http://localhost:8080` (`Module 7 Staging Cup 2026`, `LEAGUE_PLAYOFFS` / `TOP2`, 6 teams × 8 players, 2 overs/side):
 
 | Phase | Verified Behavior | Result |
 |---|---|---|
@@ -54,7 +54,7 @@ Verified against the live `bolibazz-db-1` PostgreSQL 17 container immediately af
    - Command: `.\scripts\restore-db.ps1 .\backups\bolibazz-20261217T064551Z.sql.gz` (`psql -v ON_ERROR_STOP=1`).
    - Verified zero SQL errors and `tournament` row count restored to `1`.
 4. **Post-Restore Application Integrity Check**:
-   - Command: `python e2e/module7_rehearsal.py --mode verify --tid 01a282bf-8c58-7759-8b92-05d73b3c3c0b --viewer-code ZA37TUKJ`
+   - Command: `python e2e/journeys/module7_rehearsal.py --mode verify --tid 01a282bf-8c58-7759-8b92-05d73b3c3c0b --viewer-code ZA37TUKJ`
    - Result: `POST-RESTORE VERIFY OK` — confirmed all `48` squad players, `6` Round 2 automatic sales, `16` `OFFICIAL` matches, and 6-team public viewer standings (`Mumbai Mavericks` 10 pts / +5.0 NRR down to `Hyderabad Hawks` 0 pts / -5.0 NRR) matched pre-backup state.
 
 ---

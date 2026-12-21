@@ -1,4 +1,4 @@
-import type { components } from './api-types';
+import type { components } from './generated/api-types';
 
 // Thin fetch wrapper: sends the CSRF header and turns Problem Details into ApiError.
 
@@ -88,7 +88,7 @@ export async function submitMultipart<T>(path: string, fields: Record<string, st
   return data as T;
 }
 
-// ---- API types: generated from the server's OpenAPI contract (web/openapi.json -> src/api-types.ts) ----
+// ---- API types: generated from the server's OpenAPI contract (web/openapi.json -> src/generated/api-types.ts) ----
 // Don't hand-write API shapes here; change the Java records, then regenerate (see ApiContractIT).
 
 

@@ -22,7 +22,7 @@
 
 ## Module 7 connected rehearsal — verified
 
-Executed `e2e/module7_rehearsal.py` against the local Docker deployment using normal registration, organizer, auction, fixture, scoring and public viewer APIs.
+Executed `e2e/journeys/module7_rehearsal.py` against the local Docker deployment using normal registration, organizer, auction, fixture, scoring and public viewer APIs.
 
 - 48 players registered and approved: 16 batsmen, 16 bowlers, 16 all-rounders.
 - Registration rate limiting was honored: 5 submissions per minute; registration/approval took 614.8 seconds.
@@ -30,5 +30,5 @@ Executed `e2e/module7_rehearsal.py` against the local Docker deployment using no
 - 16 matches completed and became Official in 625.6 seconds.
 - Final was officially won by Mumbai Mavericks over Delhi Daredevils.
 - Viewer standings and privacy checks passed; no phone, registration fee, refund or pending-applicant fields were exposed.
-- Result evidence: `e2e/module7_rehearsal_result.json`.
+- Result evidence: `e2e/journeys/module7_rehearsal_result.json`.
 

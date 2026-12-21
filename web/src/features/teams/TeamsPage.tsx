@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, upload, type Team } from '../../api';
-import { TeamBadge } from '../../components';
+import { TeamBadge } from '../../shared/ui/components';
 
 export function TeamsPage() {
   const { tid } = useParams();

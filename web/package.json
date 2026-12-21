@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "gen:api": "openapi-typescript openapi.json -o src/api-types.ts --properties-required-by-default",
+    "gen:api": "openapi-typescript openapi.json -o src/generated/api-types.ts --properties-required-by-default",
     "build": "npm run gen:api && tsc -b && vite build",
     "typecheck": "npm run gen:api && tsc -b",
     "lint": "eslint src",

@@ -5,7 +5,7 @@ Use this page as the map for the repository documentation.
 ## Start here
 
 - [Project README](../README.md) — run the application, tests, Docker Compose, and API journeys.
-- [Development tracker](development-tracker.md) — current module and milestone status.
+- [Development tracker](planning/development-tracker.md) — current module and milestone status.
 - [Decision log](decision-log.md) — confirmed product and business decisions.
 - [Requirements index](requirements/00-README.md) — product requirements, workflows, edge cases, and acceptance criteria.
 - [Contributing guide](../CONTRIBUTING.md) — repository rules and verification expectations.
@@ -17,7 +17,7 @@ Use this page as the map for the repository documentation.
 | --- | --- |
 | Understand product behavior | `requirements/` and `decision-log.md` |
 | Understand the system design | `architecture/` |
-| Run or operate the application | `PROD-GO-LIVE.md`, `architecture/15-module-8-production-readiness.md` |
+| Run or operate the application | `operations/PROD-GO-LIVE.md`, `architecture/15-module-8-production-readiness.md` |
 | Review quality and test evidence | `qa-audit/` |
 | Reconstruct the implementation from documentation | `rebuild/00-REBUILD-GUIDE.md` |
 | Review prior market research | `research/` |

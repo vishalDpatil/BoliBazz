@@ -73,4 +73,4 @@ Desktop.ini
 
 # Local backups and generated rehearsal output
 backups/
-e2e/*_result.json
+e2e/**/*_result.json

@@ -30,7 +30,7 @@ The requirements package describes a complete MVP, including big-screen auction 
 | `docs/requirements/` | Product requirements, business rules, workflows, edge cases, acceptance criteria. |
 | `docs/architecture/` | Technical architecture, module designs, staging and production readiness. |
 | `docs/rebuild/` | Exact source export, database/API/code maps, and restoration guide. |
-| `docs/development-tracker.md` | Milestone history and owner acceptance status. |
+| `docs/planning/development-tracker.md` | Milestone history and owner acceptance status. |
 | `docs/decision-log.md` | Confirmed business decisions and change history. |
 
 The app is a modular monolith: feature packages have clear boundaries, run in one deployable, and use plain Java rule engines for complex auction, fixture and scoring calculations. React is built into the Spring Boot JAR. PostgreSQL and append-only Flyway migrations hold the system of record.
@@ -59,7 +59,7 @@ The implementation is organized as eight modules, with product work completed be
 | 7. Staging rehearsal | Docker rehearsal, realistic tournament journey, backup and restore drill | Local rehearsal complete; public staging approval pending |
 | 8. Production readiness | Security, operations, recovery and go-live checklist | Readiness documents drafted; deployment needs separate approval |
 
-Use `docs/development-tracker.md` for detailed module checklists and the recorded test/demo history. The exact source export in `docs/rebuild/` was generated later than some planning documents; where milestone counts or implementation details differ, treat that export as the code snapshot and the tracker as milestone history. Confirm status against the actual checkout before making release decisions.
+Use `docs/planning/development-tracker.md` for detailed module checklists and the recorded test/demo history. The exact source export in `docs/rebuild/` was generated later than some planning documents; where milestone counts or implementation details differ, treat that export as the code snapshot and the tracker as milestone history. Confirm status against the actual checkout before making release decisions.
 
 ## Next implementation and review work
 

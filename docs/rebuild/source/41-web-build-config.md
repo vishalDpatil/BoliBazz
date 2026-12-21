@@ -21,7 +21,7 @@ import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 
 export default tseslint.config(
-  { ignores: ['dist/**', 'src/api-types.ts'] },
+  { ignores: ['dist/**', 'src/generated/api-types.ts'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -4046,7 +4046,7 @@ export default tseslint.config(
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "gen:api": "openapi-typescript openapi.json -o src/api-types.ts --properties-required-by-default",
+    "gen:api": "openapi-typescript openapi.json -o src/generated/api-types.ts --properties-required-by-default",
     "build": "npm run gen:api && tsc -b && vite build",
     "typecheck": "npm run gen:api && tsc -b",
     "lint": "eslint src",

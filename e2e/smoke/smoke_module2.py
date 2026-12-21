@@ -1,13 +1,13 @@
 """Fast, browser-free API smoke test for Module 2 (registration and payments).
 
-Exercises the same journey as e2e/module2_journey.py and the Bruno collection's module-2 leg, but over
+Exercises the same journey as e2e/journeys/module2_journey.py and the Bruno collection's module-2 leg, but over
 plain HTTP with the `requests` library: admin bootstrap, organizer creation, tournament setup, a public
 registration, idempotent payment verification, approval, release-with-refund, the refunds ledger, and
 the private-data check on the viewer endpoint. Useful when you want to check the backend quickly without
 installing a browser. Needs a fresh database and an app instance reachable at BASE below, with
 BOLIBAZZ_ADMIN_USERNAME=admin and BOLIBAZZ_ADMIN_INITIAL_PASSWORD=change-me-first set when it started.
 
-Run: python e2e/smoke_module2.py (or set BASE=http://localhost:8099)
+Run: python e2e/smoke/smoke_module2.py (or set BASE=http://localhost:8099)
 """
 import os, sys, requests
 

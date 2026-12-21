@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate } from 'react-router-dom';
 import { api, type MatchView } from '../../api';
-import { BrandMark, SignOutButton } from '../../components';
+import { BrandMark, SignOutButton } from '../../shared/ui/components';
 import { useMe } from '../auth/useMe';
 import { ChampionsWall } from '../fixtures/ChampionsWall';
 import { PlayoffBracket } from '../fixtures/PlayoffBracket';

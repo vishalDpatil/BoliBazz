@@ -20,7 +20,7 @@ The three warnings are WebKit match-center keyboard traversals. DOM inspection c
 
 ## Functional coverage
 
-The completed Module 7 API rehearsal was reused rather than rerun against the existing data: 48 players, six teams, auction constraints and purse enforcement, mandatory allocation, 16 official fixtures, standings and results. The result is recorded in [module7_rehearsal_result.json](../../e2e/module7_rehearsal_result.json).
+The completed Module 7 API rehearsal was reused rather than rerun against the existing data: 48 players, six teams, auction constraints and purse enforcement, mandatory allocation, 16 official fixtures, standings and results. The result is recorded in [module7_rehearsal_result.json](../../e2e/journeys/module7_rehearsal_result.json).
 
 The browser pass additionally verified:
 

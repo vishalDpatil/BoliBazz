@@ -1,7 +1,7 @@
 # BoliBazz — Production Go-Live Runbook
 
 > **Status:** **Not production-ready.** The local build and automated suites pass, but documented acceptance gaps and a live staging rehearsal remain open. Public or production deployment still requires the separate approvals in `AGENTS.md` #9.  
-> **See also:** [15-module-8-production-readiness.md](architecture/15-module-8-production-readiness.md) for the full architecture, Flyway migration inventory (`V001`–`V011`), and rollback design.
+> **See also:** [15-module-8-production-readiness.md](../architecture/15-module-8-production-readiness.md) for the full architecture, Flyway migration inventory (`V001`–`V011`), and rollback design.
 
 ---
 

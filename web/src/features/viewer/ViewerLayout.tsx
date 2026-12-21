@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
 import { api, ApiError, type PublicSummary } from '../../api';
-import { BrandMark } from '../../components';
+import { BrandMark } from '../../shared/ui/components';
 import { useTournamentStream } from './useTournamentStream';
 
 /** S34: unified viewer portal shell (`/v/{code}/*`) with live SSE status indicator, section tabs, and mobile bottom dock. */

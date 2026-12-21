@@ -67,7 +67,7 @@ of this module.
 
 ## 6. Known gaps, left open on purpose
 
-- No scripted Playwright journey for Module 3 yet (unlike `e2e/module2_journey.py` for Module 2) — this pass was
+- No scripted Playwright journey for Module 3 yet (unlike `e2e/journeys/module2_journey.py` for Module 2) — this pass was
   a manual, one-action-at-a-time verification. Worth adding for regression coverage, especially since it's what
   caught bug 4 above; a static review alone did not.
 - The 800-player load/timing test (P-40, deferred from this module's design pass) is still outstanding — the

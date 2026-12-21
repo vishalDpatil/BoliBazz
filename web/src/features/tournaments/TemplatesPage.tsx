@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api, ApiError, type TemplateSummary } from '../../api';
-import { BrandMark, SignOutButton } from '../../components';
+import { BrandMark, SignOutButton } from '../../shared/ui/components';
 
 export function TemplatesPage() {
   const qc = useQueryClient();

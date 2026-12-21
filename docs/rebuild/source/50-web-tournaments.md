@@ -15,7 +15,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api, ApiError, type TemplateSummary } from '../../api';
-import { BrandMark, SignOutButton } from '../../components';
+import { BrandMark, SignOutButton } from '../../shared/ui/components';
 
 export function TemplatesPage() {
   const qc = useQueryClient();
@@ -91,7 +91,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError, type Access, type TournamentDetail, type TournamentSummary } from '../../api';
-import { BrandMark, SignOutButton } from '../../components';
+import { BrandMark, SignOutButton } from '../../shared/ui/components';
 import { useTournamentStream } from '../viewer/useTournamentStream';
 
 /** Header with the tournament switcher (S5) and section tabs. The URL carries the current tournament. */
@@ -254,7 +254,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError, newKey, type TemplateSummary, type TournamentDetail, type TournamentSummary } from '../../api';
 import { useMe } from '../auth/useMe';
-import { BrandMark, SignOutButton } from '../../components';
+import { BrandMark, SignOutButton } from '../../shared/ui/components';
 
 type SourceType = 'DEFAULTS' | 'TOURNAMENT' | 'TEMPLATE';
 

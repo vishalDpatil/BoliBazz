@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { api, ApiError, type Access, type Credentials } from '../../api';
-import { TempPassword } from '../../components';
+import { TempPassword } from '../../shared/ui/components';
 
 export function AccessPage() {
   const { tid } = useParams();

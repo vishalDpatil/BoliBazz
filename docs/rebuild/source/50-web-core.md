@@ -6,11 +6,11 @@ Part of the BoliBazz full-source export. Each file below is exact. Recreate with
 |---|---|
 | `web/src/App.tsx` | 105 |
 | `web/src/api.ts` | 163 |
-| `web/src/components.tsx` | 85 |
+| `web/src/shared/ui/components.tsx` | 85 |
 | `web/src/main.tsx` | 25 |
 | `web/src/shared/labels.ts` | 13 |
 | `web/src/shared/useAction.ts` | 28 |
-| `web/src/styles.css` | 1094 |
+| `web/src/shared/styles.css` | 1094 |
 | `web/src/vite-env.d.ts` | 1 |
 
 <!-- FILE: web/src/App.tsx -->
@@ -216,7 +216,7 @@ export async function submitMultipart<T>(path: string, fields: Record<string, st
   return data as T;
 }
 
-// ---- API types: generated from the server's OpenAPI contract (web/openapi.json -> src/api-types.ts) ----
+// ---- API types: generated from the server's OpenAPI contract (web/openapi.json -> src/generated/api-types.ts) ----
 // Don't hand-write API shapes here; change the Java records, then regenerate (see ApiContractIT).
 
 
@@ -291,8 +291,8 @@ export type PlayerMatchLine = Schemas['PlayerMatchLine'];
 export type TopPerformer = Schemas['TopPerformer'];
 ```
 
-<!-- FILE: web/src/components.tsx -->
-### `web/src/components.tsx`
+<!-- FILE: web/src/shared/ui/components.tsx -->
+### `web/src/shared/ui/components.tsx`
 ```tsx
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -462,8 +462,8 @@ export function useAction() {
 }
 ```
 
-<!-- FILE: web/src/styles.css -->
-### `web/src/styles.css`
+<!-- FILE: web/src/shared/styles.css -->
+### `web/src/shared/styles.css`
 ```css
 /* BoliBazz design system: calm match-day controls, vivid score moments. */
 

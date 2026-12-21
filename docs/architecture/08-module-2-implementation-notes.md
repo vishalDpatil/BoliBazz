@@ -24,7 +24,7 @@ Implements: [07 module 2 LLD](07-module-2-registration-and-payments-lld.md).
 | Setup screen gained the three Module 2 rules that had no control before this session: registration fee (already there), **photo required**, and the **refund policy** for a pre-auction withdrawal and for releasing a paid-but-unapproved player | §3, this session |
 | Screens S11–S17: public registration form + confirmation; organizer Applicants list with status filter, pool banner, approve/edit/close dialogs, and a refunds ledger | §8 |
 | TestNG alongside the existing JUnit 5 suite (P-38), one Surefire run, no separate provider configuration needed | this session |
-| Bruno collection extended with a module-2 leg; a real-browser Playwright demo (`e2e/module2_journey.py`) | this session |
+| Bruno collection extended with a module-2 leg; a real-browser Playwright demo (`e2e/journeys/module2_journey.py`) | this session |
 
 ## 2. Decisions resolved this session
 
@@ -41,7 +41,7 @@ Implements: [07 module 2 LLD](07-module-2-registration-and-payments-lld.md).
 | # | Choice | Why |
 |---|--------|-----|
 | T-9 | TestNG runs via Surefire's own JUnit Platform bridge (Surefire 3.6+): adding `org.testng:testng` as a test dependency is the *entire* change needed. No second `<execution>`, no `<provider>` parameter, no `surefire-testng`/`surefire-junit-platform` plugin dependency. | The originally planned "second Surefire execution scoped to the registration package" turned out unnecessary; JUnit 5 and TestNG tests already coexist correctly in one execution. Confirmed by running the full suite (137 tests, both frameworks) with the plugin's default configuration unchanged. |
-| T-10 | `ApplicantDtos.PriceGroupRequest` renamed to `SetPriceGroupRequest` | It shared a simple class name with `SetupExtrasService.PriceGroupRequest` (an unrelated record with different fields, `{name, price}`). springdoc-openapi keys schemas by simple name, so the two collided in the generated OpenAPI contract; one silently got the wrong shape in `web/src/api-types.ts`. Found while reviewing the regenerated contract before building the frontend against it, not by a test — there is no automated check for this class of bug yet. |
+| T-10 | `ApplicantDtos.PriceGroupRequest` renamed to `SetPriceGroupRequest` | It shared a simple class name with `SetupExtrasService.PriceGroupRequest` (an unrelated record with different fields, `{name, price}`). springdoc-openapi keys schemas by simple name, so the two collided in the generated OpenAPI contract; one silently got the wrong shape in `web/src/generated/api-types.ts`. Found while reviewing the regenerated contract before building the frontend against it, not by a test — there is no automated check for this class of bug yet. |
 | T-11 | Applicant photos reuse `LogoImages.process` (crop-to-square PNG, metadata stripped) with `kind = PHOTO` in the shared `image` table | Same pipeline as team logos; no second image-processing class |
 | T-12 | Registration rate limiting is a second `FailureRateLimiter` bean (`registrationLimiter`), same pattern as the existing viewer/sign-in limiters | Reuse, not a new mechanism |
 | T-13 | `TournamentService.owned`/`ownedForUpdate`/`requireNotArchived` made `public` so the `registration` package can reuse the same ownership checks | Keeps tournament isolation (BR-ACC-02: unauthorized access is 404, never 403) in one place rather than duplicating it |
@@ -56,12 +56,12 @@ Implements: [07 module 2 LLD](07-module-2-registration-and-payments-lld.md).
 | `RegistrationIT` (8) | TestNG | AC-REG-01 (helper submission private to the organizer), AC-REG-02 (C-67 payment gate), AC-REG-03/E-02 (double payment confirmation is one row), AC-REG-04 (organizer edit), AC-REG-05/06/07/08 (photo on submission, private until approved then public by viewer code, required-photo setting, photo replace with no orphan image row) |
 | `ApprovalIT` (5) | TestNG | AC-APP-02/E-14 (the pool-capacity-exceeded approval is blocked), AC-APP-03 (role-declared enforcement), AC-APP-04/05 (role-minimum feasibility end to end), AC-APP-06 (role-maximum end to end), AC-APP-07 (price-group assignment, locked after the auction starts) |
 | `WithdrawalAndRefundIT` (6) | TestNG | AC-WDR-01/02 (withdrawal reopens a place, blocked after the auction starts), AC-FEE-01/02/03/04 (default refund, release refund, organizer override with a required reason, repeated refund request records only one row) |
-| `ApiContractIT` (1) | JUnit 5 | The committed `web/src/api-types.ts` matches the live `/v3/api-docs` contract |
+| `ApiContractIT` (1) | JUnit 5 | The committed `web/src/generated/api-types.ts` matches the live `/v3/api-docs` contract |
 
 Also run against a live jar (real PostgreSQL, real HTTP, no mocks), outside the automated suite:
 
-- An 18-check API smoke test (`e2e/smoke_module2.py`) through the whole registration → payment → approval → release → refunds → viewer-privacy path, as a fast check that doesn't need a browser.
-- A 13-step real-browser demo through the actual React screens (`e2e/module2_journey.py`), phone-size Chromium, screenshots in [docs/demo/module-2](../demo/module-2/README.md). It found and fixed the schema collision, the tabs overlap, and the missing Setup fields listed above.
+- An 18-check API smoke test (`e2e/smoke/smoke_module2.py`) through the whole registration → payment → approval → release → refunds → viewer-privacy path, as a fast check that doesn't need a browser.
+- A 13-step real-browser demo through the actual React screens (`e2e/journeys/module2_journey.py`), phone-size Chromium, screenshots in [docs/demo/module-2](../demo/module-2/README.md). It found and fixed the schema collision, the tabs overlap, and the missing Setup fields listed above.
 
 ## 5. How to review
 

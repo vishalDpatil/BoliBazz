@@ -396,7 +396,7 @@ export function ViewerEntryPage() {
 import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
 import { api, ApiError, type PublicSummary } from '../../api';
-import { BrandMark } from '../../components';
+import { BrandMark } from '../../shared/ui/components';
 import { useTournamentStream } from './useTournamentStream';
 
 /** S34: unified viewer portal shell (`/v/{code}/*`) with live SSE status indicator, section tabs, and mobile bottom dock. */
@@ -504,7 +504,7 @@ export function ViewerLayout() {
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, type PublicFixturesView, type PublicSummary } from '../../api';
-import { TeamBadge } from '../../components';
+import { TeamBadge } from '../../shared/ui/components';
 import { ChampionsWall } from '../fixtures/ChampionsWall';
 import { FORMAT_LABEL } from '../../shared/labels';
 import '../scoring/match-center.css';

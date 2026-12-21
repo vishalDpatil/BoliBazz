@@ -4,7 +4,7 @@
 
 Mobile-friendly PWA for local box-cricket tournaments. Requirements and design live in `docs/`.
 
-Current state: **Modules 1–6** are implemented (see `docs/development-tracker.md` for milestone status):
+Current state: **Modules 1–6** are implemented (see `docs/planning/development-tracker.md` for milestone status):
 - **Module 1 — Ownership and setup** (accepted): accounts, tournaments, impact preview, teams/logos, price groups, viewer code, registration link, scorer login, archive/delete, PWA.
 - **Module 2 — Registration and payments**: public registration, fee verification, approvals, withdrawals, and refunds ledger.
 - **Module 3 — Auction and squads**: live bidding, undo, purse/top-ups, auto-assignment, Big Screen display, and squad management.
@@ -85,10 +85,10 @@ Run the app as above, then in `web/`: `npm install` and `npm run dev`, and open 
 
 ## End-to-end & smoke scripts (`e2e/`)
 
-Playwright browser journeys and zero-dependency HTTP smoke scripts live in `e2e/` (for example `e2e/smoke_module2.py`, `e2e/smoke_module5.py`, `e2e/module5_journey.py`). Set `BASE` (defaults to `http://localhost:8080`) when running against a non-default port:
+Playwright browser journeys and zero-dependency HTTP smoke scripts live in `e2e/` (for example `e2e/smoke/smoke_module2.py`, `e2e/smoke/smoke_module5.py`, `e2e/journeys/module5_journey.py`). Set `BASE` (defaults to `http://localhost:8080`) when running against a non-default port:
 
 ```
-BASE=http://localhost:8080 python e2e/smoke_module5.py
+BASE=http://localhost:8080 python e2e/smoke/smoke_module5.py
 ```
 
 See [e2e/README.md](e2e/README.md) for browser installation, rehearsal scripts, and output rules.
