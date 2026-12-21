@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -66,5 +67,15 @@ class ImpactCalculatorTest {
     void customPatternNeedsOneBowlerPerEntry() {
         Rules r = RulesValidatorTest.match(8, 8, 4, Rules.BowlingPatternType.CUSTOM, List.of(2, 1, 1));
         assertThat(ImpactCalculator.calculate(r).bowlersNeeded()).isEqualTo(3);
+    }
+
+    @Test
+    void AC_SET_05_minimumSpendUsesTheCheapestConfiguredPriceGroup() {
+        Rules r = Rules.defaults();
+
+        Impact i = ImpactCalculator.calculate(r, Set.of(800, 300));
+
+        assertThat(i.auctionPoints()).isEqualTo(60_000L);
+        assertThat(i.minimumSpend()).isEqualTo(14_400L);
     }
 }

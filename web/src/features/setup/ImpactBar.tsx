@@ -79,7 +79,7 @@ export function ImpactBar({
           {impact.knockoutMatches != null && <ImpactRow label="Knockout matches" k="knockoutMatches" value={impact.knockoutMatches} changes={changes} />}
           <ImpactRow label="Total matches" k="totalMatches" value={impact.totalMatches} changes={changes} />
           <ImpactRow label="Points in the auction" k="auctionPoints" value={impact.auctionPoints} changes={changes} />
-          <ImpactRow label="Minimum spend at base price" k="minimumSpend" value={impact.minimumSpend} changes={changes} />
+          <ImpactRow label="Minimum spend at cheapest price" k="minimumSpend" value={impact.minimumSpend} changes={changes} />
           <ImpactRow label="Bowlers needed per innings" k="bowlersNeeded" value={impact.bowlersNeeded} changes={changes} />
         </dl>
       </details>

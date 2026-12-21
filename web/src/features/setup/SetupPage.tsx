@@ -9,7 +9,7 @@ import { ManageCard, PriceGroupsCard } from './SetupExtras';
 
 type Progress = { nextStep: { label: string; link: string } };
 
-const ADVANCED_SECTIONS = new Set(['Paid purse top-ups', 'League points']);
+const PRIMARY_SECTIONS = new Set(['Format', 'Teams and squads', 'Auction (virtual points)']);
 
 export function SetupPage() {
   const { tid } = useParams();
@@ -169,7 +169,7 @@ export function SetupPage() {
           .filter((f) => f.key !== 'soloRunCounting' || draft.lastBatterPlaysAlone === true);
         const sectionErrorCount = visibleFields.filter((f) => !!errorFor(f.key)).length;
         const sectionLocked = visibleFields.some((f) => !!(locks[f.key]?.reason ?? archived));
-        const isAdvanced = ADVANCED_SECTIONS.has(s.title);
+        const isAdvanced = !PRIMARY_SECTIONS.has(s.title);
         const grid = (
           <div className="grid2">
             {visibleFields.map((f) => (
@@ -220,6 +220,8 @@ export function SetupPage() {
         );
       })}
 
+      <PriceGroupsCard tid={tid!} locked={locks.purse?.reason ?? (archived ? 'Archived' : undefined)} />
+
       <section className="card">
         <div className="row spread" style={{ gap: '0.8rem', flexWrap: 'wrap' }}>
           <div>
@@ -238,12 +240,9 @@ export function SetupPage() {
 
       <details className="card">
         <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: '1.05rem' }}>
-          Advanced: Price groups, Save as template, Archive &amp; Delete <span className="muted" style={{ fontSize: '0.85rem', fontWeight: 400 }}>(click to expand)</span>
+          More tournament options <span className="muted" style={{ fontSize: '0.85rem', fontWeight: 400 }}>(templates, archive and delete)</span>
         </summary>
-        <div style={{ marginTop: '0.85rem' }}>
-          <PriceGroupsCard tid={tid!} locked={locks.purse?.reason ?? (archived ? 'Archived' : undefined)} />
-          <ManageCard tid={tid!} />
-        </div>
+        <div style={{ marginTop: '0.85rem' }}><ManageCard tid={tid!} /></div>
       </details>
 
       <ImpactBar

@@ -208,8 +208,8 @@ public class TournamentService {
                 warnings.add(teamRemovalWarning(draft.teamCount(), lost));
             }
         }
-        Impact before = ImpactCalculator.calculate(saved.rules());
-        Impact after = ImpactCalculator.calculate(draft);
+        Impact before = ImpactCalculator.calculate(saved.rules(), groupPrices(tid).values());
+        Impact after = ImpactCalculator.calculate(draft, groupPrices(tid).values());
         return new Preview(after, violations, warnings, ImpactCalculator.changes(before, after));
     }
 
@@ -357,7 +357,7 @@ public class TournamentService {
             warnings.add(Violation.of("teams", "DEFAULT_TEAM_NAMES", defaultNamesMessage(defaults)));
         }
         return new RulesView(saved.rules(), saved.version(), LockPolicy.locks(milestones(t)),
-                ImpactCalculator.calculate(saved.rules()), warnings);
+                ImpactCalculator.calculate(saved.rules(), groupPrices(t.id()).values()), warnings);
     }
 
     private Progress progress(TournamentRow t) {

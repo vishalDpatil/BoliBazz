@@ -34,7 +34,7 @@ class PriceGroupsAndLogosIT extends IntegrationTest {
     }
 
     @Test
-    void expensiveGroupWarnsAndCheapGroupLowersTheMinimumPurse() {
+    void AC_SET_05_expensiveGroupWarnsAndCheapGroupLowersTheMinimumPurse() {
         Organizer vikas = newOrganizer("vikas");
         ApiClient api = vikas.api();
         UUID tid = createTournament(api, "Diwali Cup");
@@ -45,6 +45,7 @@ class PriceGroupsAndLogosIT extends IntegrationTest {
         // Purse 3,500 is below 8 x 500, but a Bronze group at 400 makes 8 x 400 = 3,200 possible.
         api.post("/api/v1/tournaments/" + tid + "/price-groups", "{\"name\":\"Bronze\",\"price\":400}").expect(201);
         JsonNode view = api.get("/api/v1/tournaments/" + tid + "/rules").json();
+        assertThat(view.get("impact").get("minimumSpend").asLong()).isEqualTo(19_200L);
         ObjectNode rules = (ObjectNode) JsonMapper.builder().build().readTree(view.get("rules").toString());
         rules.put("purse", 3500);
         api.put("/api/v1/tournaments/" + tid + "/rules", rules.toString(), "If-Match", view.get("version").asString()).expect(200);
