@@ -11,6 +11,8 @@ export function PriceGroupsCard({ tid, locked }: { tid: string; locked?: string 
   const groups = useQuery({ queryKey: ['price-groups', tid], queryFn: () => api<PriceGroup[]>(`/api/v1/tournaments/${tid}/price-groups`) });
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingPrice, setEditingPrice] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   async function act(fn: () => Promise<unknown>) {
@@ -23,6 +25,22 @@ export function PriceGroupsCard({ tid, locked }: { tid: string; locked?: string 
     } catch (e) {
       setError(errText(e));
       return false;
+    }
+  }
+
+  function startEditing(g: PriceGroup) {
+    setEditingId(g.id);
+    setEditingPrice(String(g.price));
+    setError(null);
+  }
+
+  async function savePrice(g: PriceGroup) {
+    if (!editingPrice) return;
+    if (await act(() => api(`/api/v1/tournaments/${tid}/price-groups/${g.id}`, {
+      method: 'PATCH', body: { name: g.name, price: Number(editingPrice) }, headers: { 'If-Match': String(g.version) },
+    }))) {
+      setEditingId(null);
+      setEditingPrice('');
     }
   }
 
@@ -52,26 +70,31 @@ export function PriceGroupsCard({ tid, locked }: { tid: string; locked?: string 
       )}
       <ul className="teamlist">
         {groups.data?.map((g) => (
-          <li key={g.id} className="row spread" style={{ padding: '0.7rem 0.2rem' }}>
-            <span className="row" style={{ gap: '0.6rem' }}>
-              <strong>{g.name}</strong>
-              <span
-                className="status-pill warn"
-                style={{ fontFamily: "'JetBrains Mono', ui-monospace, monospace", fontVariantNumeric: 'tabular-nums' }}
-              >
-                {g.price.toLocaleString('en-IN')} pts
+          <li key={g.id} className="price-group-row" style={{ padding: '0.7rem 0.2rem' }}>
+            {editingId === g.id ? (
+              <div className="row spread" style={{ gap: '0.6rem', width: '100%', flexWrap: 'wrap' }}>
+                <strong>{g.name}</strong>
+                <div className="row" style={{ gap: '0.45rem' }}>
+                  <input aria-label={`Price for ${g.name}`} inputMode="numeric" value={editingPrice}
+                         onChange={(e) => setEditingPrice(e.target.value.replace(/\D/g, ''))}
+                         style={{ width: 120 }} />
+                  <button type="button" className="sm" disabled={!!locked || !editingPrice} onClick={() => savePrice(g)}>Save</button>
+                  <button type="button" className="secondary sm" onClick={() => setEditingId(null)}>Cancel</button>
+                </div>
+              </div>
+            ) : <>
+              <span className="row" style={{ gap: '0.6rem' }}>
+                <strong>{g.name}</strong>
+                <span className="status-pill warn" style={{ fontFamily: "'JetBrains Mono', ui-monospace, monospace", fontVariantNumeric: 'tabular-nums' }}>
+                  {g.price.toLocaleString('en-IN')} pts
+                </span>
               </span>
-            </span>
-            <span className="row">
-              <button className="secondary sm" disabled={!!locked} onClick={() => {
-                const p = window.prompt(`New price for ${g.name}`, String(g.price));
-                if (p) act(() => api(`/api/v1/tournaments/${tid}/price-groups/${g.id}`, {
-                  method: 'PATCH', body: { name: g.name, price: Number(p) }, headers: { 'If-Match': String(g.version) },
-                }));
-              }}>Change price</button>
-              <button className="secondary sm" disabled={!!locked} onClick={() => window.confirm(`Remove ${g.name}?`)
+              <span className="row">
+                <button type="button" className="secondary sm" disabled={!!locked} onClick={() => startEditing(g)}>Change price</button>
+                <button type="button" className="secondary sm" disabled={!!locked} onClick={() => window.confirm(`Remove ${g.name}?`)
                 && act(() => api(`/api/v1/tournaments/${tid}/price-groups/${g.id}`, { method: 'DELETE' }))}>Remove</button>
-            </span>
+              </span>
+            </>}
           </li>
         ))}
       </ul>

@@ -40,6 +40,7 @@ const ViewerLayout = lazyNamed(() => import('./features/viewer/ViewerLayout'), '
 const ViewerEntryPage = lazyNamed(() => import('./features/viewer/ViewerEntryPage'), 'ViewerEntryPage');
 const ViewerOverviewPage = lazyNamed(() => import('./features/viewer/ViewerOverviewPage'), 'ViewerOverviewPage');
 const PublicSquadsPage = lazyNamed(() => import('./features/viewer/PublicSquadsPage'), 'PublicSquadsPage');
+const ChampionsWallPreviewPage = lazyNamed(() => import('./features/fixtures/ChampionsWallPreviewPage'), 'ChampionsWallPreviewPage');
 
 /** Organizer screens: signed in, password already changed. */
 function RequireOrganizer({ children }: { children: ReactNode }) {
@@ -62,6 +63,7 @@ export function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/change-password" element={<ChangePasswordPage />} />
             <Route path="/v" element={<ViewerEntryPage />} />
+            <Route path="/preview/champions-wall" element={<ChampionsWallPreviewPage />} />
             <Route path="/v/:code/big-screen" element={<BigScreenPage />} />
             <Route path="/v/:code" element={<ViewerLayout />}>
               <Route index element={<ViewerOverviewPage />} />

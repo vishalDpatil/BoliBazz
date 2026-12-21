@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Collection;
 
 /** Pure calculation of the impact numbers (LLD §5.3). Shared by preview and save, so both always agree. */
 public final class ImpactCalculator {
@@ -14,6 +15,15 @@ public final class ImpactCalculator {
     }
 
     public static Impact calculate(Rules r) {
+        return calculate(r, List.of());
+    }
+
+    /**
+     * Calculates setup impact with the optional price-group prices included.
+     * A group price replaces the default base price, so the cheapest possible
+     * full squad uses the lowest configured price across the default and groups.
+     */
+    public static Impact calculate(Rules r, Collection<Integer> groupPrices) {
         Integer teams = r.teamCount();
         Integer squad = r.squadSize();
         Integer pool = (teams != null && squad != null) ? teams * squad : null;
@@ -56,7 +66,16 @@ public final class ImpactCalculator {
         }
 
         Long auctionPoints = (teams != null && r.purse() != null) ? (long) teams * r.purse() : null;
-        Long minimumSpend = (pool != null && r.basePrice() != null) ? (long) pool * r.basePrice() : null;
+        Integer cheapestPrice = r.basePrice();
+        if (cheapestPrice != null && groupPrices != null) {
+            Integer defaultPrice = cheapestPrice;
+            cheapestPrice = groupPrices.stream()
+                    .filter(Objects::nonNull)
+                    .min(Integer::compareTo)
+                    .map(price -> Math.min(price, defaultPrice))
+                    .orElse(defaultPrice);
+        }
+        Long minimumSpend = (pool != null && cheapestPrice != null) ? (long) pool * cheapestPrice : null;
         Long topupPerTeam = (r.topupMax() != null && r.topupPoints() != null) ? (long) r.topupMax() * r.topupPoints() : null;
 
         return new Impact(pool, rolePool, leagueMatches, leagueRounds, playoffMatches, knockoutMatches, knockoutRounds,
