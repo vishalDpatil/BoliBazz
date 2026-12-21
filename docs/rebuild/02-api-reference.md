@@ -1,7 +1,7 @@
 # 02 — HTTP API reference
 
-Generated from `web/openapi.json` (springdoc, ordered by keys). The React app generates `src/api-types.ts` from this file with
-`openapi-typescript openapi.json -o src/api-types.ts --properties-required-by-default`.
+Generated from `web/openapi.json` (springdoc, ordered by keys). The React app generates `src/generated/api-types.ts` from this file with
+`openapi-typescript openapi.json -o src/generated/api-types.ts --properties-required-by-default`.
 
 **Cross-cutting contract (applies to every endpoint):**
 - Base path `/api/v1`. JSON. Errors are RFC 9457 Problem Details with `code` and, for validation, `violations[] {field, code, message}` (plain-English messages).

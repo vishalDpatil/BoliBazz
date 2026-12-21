@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError, type Access, type TournamentDetail, type TournamentSummary } from '../../api';
-import { BrandMark, SignOutButton } from '../../components';
+import { BrandMark, SignOutButton } from '../../shared/ui/components';
 import { useTournamentStream } from '../viewer/useTournamentStream';
 
 /** Header with the tournament switcher (S5) and section tabs. The URL carries the current tournament. */

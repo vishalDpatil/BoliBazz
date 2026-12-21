@@ -75,7 +75,7 @@ Limits: a service worker needs HTTPS in production (localhost is exempt); the pl
 ## 5. Added after review (2026-12-13)
 
 - **C-65 lock-out per device** (owner chose option B): wrong passwords lock that username on that device only; unknown usernames are counted the same way. `PasswordCheckTest` (4). Counters live in server memory (one server); V005 removed the old account-wide columns.
-- **API types generated from the server**: `web/openapi.json` is the contract, `npm run build` generates `web/src/api-types.ts` from it, and `ApiContractIT` fails if the server API and the contract differ. To accept an intended change: `mvnw -pl app test -Dskip.web=true -Dtest=ApiContractIT -Dbolibazz.updateApi=true`.
+- **API types generated from the server**: `web/openapi.json` is the contract, `npm run build` generates `web/src/generated/api-types.ts` from it, and `ApiContractIT` fails if the server API and the contract differ. To accept an intended change: `mvnw -pl app test -Dskip.web=true -Dtest=ApiContractIT -Dbolibazz.updateApi=true`.
 - **Real-browser demo**: 17-step phone-size journey in Chromium, all passing, screenshots in [docs/demo/module-1](../demo/module-1/README.md). It found and fixed one phone layout problem (the Impact panel hid the form; now a one-line bar).
 
 Accepted 2026-12-13 (C-66). Moved to module 7 (staging): Docker Compose and the backup/restore drill. Not yet confirmed: a run on Windows.

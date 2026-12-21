@@ -15,7 +15,7 @@ Status: **Pre-go-live documentation only — NO deployment executed (per `AGENTS
 > - `app/src/main/java/com/bolibazz/identity/AuthController.java`, `AdminBootstrap.java`
 > - `app/src/main/java/com/bolibazz/tournament/DatabaseBackup.java`, `LifecycleService.java`, `TournamentService.java`
 > - `.github/workflows/ci.yml`
-> - `docs/architecture/02-technical-architecture-and-cost.md`, `05-development-plan.md`, and `docs/development-tracker.md`
+> - `docs/architecture/02-technical-architecture-and-cost.md`, `05-development-plan.md`, and `docs/planning/development-tracker.md`
 
 ---
 

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../api';
-import { BrandMark } from '../../components';
+import { BrandMark } from '../../shared/ui/components';
 import { useMe } from '../auth/useMe';
 
 export function ChangePasswordPage() {

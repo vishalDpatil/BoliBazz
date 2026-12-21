@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, type PublicFixturesView, type PublicSummary } from '../../api';
-import { TeamBadge } from '../../components';
+import { TeamBadge } from '../../shared/ui/components';
 import { ChampionsWall } from '../fixtures/ChampionsWall';
 import { FORMAT_LABEL } from '../../shared/labels';
 import '../scoring/match-center.css';
@@ -37,13 +37,22 @@ export function ViewerOverviewPage() {
 
   return (
     <>
-      <div className="mc-page-header">
+      <section className="viewer-hero">
         <div>
-          <p className="mc-eyebrow">Tournament Hub · Viewing (read-only)</p>
-          <h1 className="mc-display" style={{ margin: 0 }}>{s.tournamentName}</h1>
+          <p className="mc-eyebrow">Tournament hub · live portal</p>
+          <h1 className="mc-display viewer-hero-title">{s.tournamentName}</h1>
+          <p className="viewer-hero-subtitle">Follow every fixture, squad and score from one place.</p>
+          <div className="viewer-hero-actions">
+            <Link className="button" to={`/v/${enc}/fixtures`}>View fixtures</Link>
+            <Link className="button secondary" to={`/v/${enc}/standings`}>See standings</Link>
+          </div>
         </div>
-        <span className="status-pill ok"><span className="live-dot" aria-hidden /> Live Portal</span>
-      </div>
+        <div className="viewer-hero-badge">
+          <span className="live-dot" aria-hidden />
+          <strong>Live portal</strong>
+          <span>Read-only viewing</span>
+        </div>
+      </section>
 
       {fixtures.data && (
         <ChampionsWall
@@ -116,16 +125,6 @@ export function ViewerOverviewPage() {
           <strong>Leaderboards</strong>
           <span>Most runs, wickets &amp; MVP</span>
         </Link>
-      </div>
-
-      <div className="broadcast-ticker" role="status" aria-live="polite">
-        <span className="broadcast-ticker-tag">BROADCAST LIVE</span>
-        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {s.tournamentName} · {FORMAT_LABEL[s.format] ?? s.format} · {s.teamCount} Teams · {i.totalMatches} Matches · {s.oversPerSide} Overs/Side
-        </span>
-        <span className="mc-mono" style={{ color: 'var(--cyan)', fontSize: '0.78rem', flexShrink: 0 }}>
-          {s.purse.toLocaleString('en-IN')} PTS PURSE
-        </span>
       </div>
 
       <section className="card">

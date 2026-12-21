@@ -17,7 +17,7 @@ Part of the BoliBazz full-source export. Each file below is exact. Recreate with
 ```tsx
 import { Link } from 'react-router-dom';
 import type { MatchView, PublicMatchView } from '../../api';
-import { TeamBadge } from '../../components';
+import { TeamBadge } from '../../shared/ui/components';
 import '../scoring/match-center.css';
 
 type AnyMatch = PublicMatchView | MatchView;

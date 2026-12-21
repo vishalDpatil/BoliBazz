@@ -173,6 +173,66 @@ h3 {
 }
 .hero-banner h1 { margin: 0.2rem 0 0.35rem; }
 
+/* Organizer landing: a calm control-room entrance instead of a plain list. */
+.organizer-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  justify-content: space-between;
+  gap: 2rem;
+  min-height: 280px;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  margin-bottom: 1rem;
+  border: 1px solid rgba(112, 214, 161, 0.28);
+  border-radius: 22px;
+  background:
+    linear-gradient(105deg, rgba(16, 42, 31, 0.98) 0%, rgba(16, 28, 24, 0.92) 58%, rgba(20, 43, 36, 0.8) 100%),
+    var(--card);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.34);
+}
+.organizer-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(120deg, transparent 35%, rgba(240, 196, 103, 0.08) 50%, transparent 65%);
+  transform: translateX(-80%);
+  animation: organizer-sheen 1.4s ease-out 300ms both;
+}
+.organizer-hero-copy { position: relative; z-index: 1; max-width: 620px; align-self: center; }
+.organizer-hero h1 { max-width: 11ch; margin: 0.35rem 0 0.75rem; font-size: clamp(2.3rem, 5vw, 4rem); text-transform: none; letter-spacing: -0.025em; }
+.organizer-hero p { max-width: 48ch; margin: 0; color: var(--muted); font-size: 1.05rem; }
+.organizer-hero-mark { position: relative; width: 230px; flex: 0 0 230px; display: grid; place-items: center; align-self: stretch; }
+.organizer-hero-ring { position: absolute; border: 1px solid rgba(112, 214, 161, 0.3); border-radius: 50%; transform: rotate(-20deg) skewX(-12deg); }
+.organizer-hero-ring.ring-one { width: 210px; height: 132px; }
+.organizer-hero-ring.ring-two { width: 150px; height: 92px; border-color: rgba(240, 196, 103, 0.58); transform: rotate(22deg) skewX(-12deg); }
+.organizer-hero-ball { position: relative; z-index: 1; color: var(--gold); font-size: 4rem; line-height: 1; text-shadow: 0 0 28px rgba(240, 196, 103, 0.45); }
+.organizer-hero-label { position: absolute; right: 0; bottom: 0.2rem; color: rgba(242, 247, 243, 0.44); font-size: 0.65rem; line-height: 1.15; letter-spacing: 0.12em; text-align: right; }
+.organizer-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-bottom: 1.5rem; }
+.organizer-stats > div { display: flex; align-items: baseline; gap: 0.55rem; padding: 0.9rem 1rem; border-left: 2px solid var(--green-2); background: rgba(16, 28, 24, 0.5); }
+.organizer-stat-value { font-family: var(--font-display); font-size: 1.8rem; font-weight: 800; color: var(--ink); }
+.organizer-stat-label { color: var(--muted); font-size: 0.82rem; }
+.organizer-section-heading { margin-top: 0.2rem; }
+.organizer-section-heading h2 { margin: 0.2rem 0 0; font-size: 1.75rem; text-transform: none; }
+.create-tournament-card { scroll-margin-top: 1rem; }
+.create-tournament-card h2 { margin: 0.2rem 0 0.35rem; text-transform: none; }
+@keyframes organizer-sheen { to { transform: translateX(80%); } }
+
+@media (max-width: 620px) {
+  .organizer-hero { min-height: 0; padding: 1.35rem; }
+  .organizer-hero-mark { position: absolute; width: 150px; height: 150px; right: -20px; top: 0.4rem; opacity: 0.62; }
+  .organizer-hero-ring.ring-one { width: 145px; height: 92px; }
+  .organizer-hero-ring.ring-two { width: 105px; height: 65px; }
+  .organizer-hero-ball { font-size: 2.6rem; }
+  .organizer-hero-label { display: none; }
+  .organizer-hero h1 { max-width: 9ch; font-size: 2.45rem; }
+  .organizer-hero p { max-width: 30ch; font-size: 0.95rem; }
+  .organizer-stats { gap: 0.45rem; }
+  .organizer-stats > div { display: block; padding: 0.7rem; }
+  .organizer-stat-value { display: block; font-size: 1.45rem; }
+  .organizer-stat-label { display: block; font-size: 0.72rem; }
+}
+
 /* Broadcast Live Ticker */
 .broadcast-ticker {
   display: flex;

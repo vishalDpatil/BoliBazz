@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError, newKey, type TemplateSummary, type TournamentDetail, type TournamentSummary } from '../../api';
 import { useMe } from '../auth/useMe';
-import { BrandMark, SignOutButton } from '../../components';
+import { BrandMark, SignOutButton } from '../../shared/ui/components';
 
 type SourceType = 'DEFAULTS' | 'TOURNAMENT' | 'TEMPLATE';
 
@@ -63,14 +63,38 @@ export function TournamentsPage() {
       </header>
 
       <main className="page">
-        <div className="page-header">
-          <div>
-            <div className="eyebrow">Organizer Console</div>
-            <h1>{archived ? 'Archived tournaments' : 'My tournaments'}</h1>
+        <section className="organizer-hero">
+          <div className="organizer-hero-copy">
+            <span className="eyebrow">Organizer console</span>
+            <h1>{archived ? 'Your tournament archive' : 'Make match day memorable.'}</h1>
+            <p>Everything you need to run a beautiful, fair tournament—from the first registration to the final scorecard.</p>
+            <div className="btn-row">
+              <a className="button" href="#create-tournament">Create a tournament</a>
+              <button className="secondary sm" onClick={() => setArchived(!archived)}>
+                {archived ? 'Show active tournaments' : 'View archive'}
+              </button>
+            </div>
           </div>
-          <button className="secondary sm" onClick={() => setArchived(!archived)}>
-            {archived ? 'Show active' : 'Show archived'}
-          </button>
+          <div className="organizer-hero-mark" aria-hidden="true">
+            <span className="organizer-hero-ring ring-one" />
+            <span className="organizer-hero-ring ring-two" />
+            <span className="organizer-hero-ball">●</span>
+            <span className="organizer-hero-label">LIVE<br />SPORTS<br />CONTROL</span>
+          </div>
+        </section>
+
+        <section className="organizer-stats" aria-label="Tournament summary">
+          <div><span className="organizer-stat-value">{all.data?.length ?? '—'}</span><span className="organizer-stat-label">Total events</span></div>
+          <div><span className="organizer-stat-value">{list.data?.length ?? '—'}</span><span className="organizer-stat-label">{archived ? 'Archived' : 'Active now'}</span></div>
+          <div><span className="organizer-stat-value">{templates.data?.length ?? '—'}</span><span className="organizer-stat-label">Saved templates</span></div>
+        </section>
+
+        <div className="page-header organizer-section-heading">
+          <div>
+            <div className="eyebrow">Your events</div>
+            <h2>{archived ? 'Archived tournaments' : 'Active tournaments'}</h2>
+          </div>
+          <span className="muted">Pick up where you left off</span>
         </div>
 
         {list.isLoading && <p className="muted">Loading…</p>}
@@ -99,12 +123,12 @@ export function TournamentsPage() {
           </div>
         ))}
 
-        <h2>New tournament</h2>
-        <form onSubmit={submit} className="card card-elevated">
+        <form id="create-tournament" onSubmit={submit} className="create-tournament-card card card-elevated">
           <div className="card-header">
             <div>
-              <div className="eyebrow">Launch Event</div>
-              <h3>Create a new tournament</h3>
+              <div className="eyebrow">Start fresh</div>
+              <h2>Create your next tournament</h2>
+              <p className="muted">Set the foundation now. Fine-tune teams, rules and access when you’re ready.</p>
             </div>
           </div>
           {create.error && (

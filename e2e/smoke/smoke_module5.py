@@ -5,7 +5,7 @@ Exercises: toss -> NO_BALL (free hit) + 1D -> suspend/resume -> correction propo
 manual end-innings (1 -> 2 with target) -> innings-2 chase -> submit -> confirm -> Official standings ->
 public viewer scorecard privacy check.
 
-Run against a running server (e.g. BASE=http://localhost:8095 python e2e/smoke_module5.py).
+Run against a running server (e.g. BASE=http://localhost:8095 python e2e/smoke/smoke_module5.py).
 """
 import http.cookiejar
 import json

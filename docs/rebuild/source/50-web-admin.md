@@ -13,7 +13,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api, ApiError, type AdminTournament, type Credentials, type OrganizerRow } from '../../api';
-import { BrandMark, SignOutButton, TempPassword } from '../../components';
+import { BrandMark, SignOutButton, TempPassword } from '../../shared/ui/components';
 
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong.');
 

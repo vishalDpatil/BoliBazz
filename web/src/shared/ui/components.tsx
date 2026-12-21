@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { api, type Credentials } from './api';
+import { api, type Credentials } from '../../api';
 
 /** Stadium-broadcast brand crest + wordmark. */
 export function BrandMark({ subtitle }: { subtitle?: string }) {
