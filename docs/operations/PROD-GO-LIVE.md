@@ -1,7 +1,7 @@
 # BoliBazz — Production Go-Live Runbook
 
 > **Status:** **Not production-ready.** The local build and automated suites pass, but documented acceptance gaps and a live staging rehearsal remain open. Public or production deployment still requires the separate approvals in `AGENTS.md` #9.  
-> **See also:** [15-module-8-production-readiness.md](../architecture/15-module-8-production-readiness.md) for the full architecture, Flyway migration inventory (`V001`–`V011`), and rollback design.
+> **See also:** [15-module-8-production-readiness.md](../architecture/15-module-8-production-readiness.md) for the full architecture, Flyway migration inventory (`V001`–`V012`), and rollback design.
 
 ---
 
@@ -9,11 +9,11 @@
 
 | Check | Status | Notes |
 |---|---|---|
-| Full Maven verify (`.\mvnw.cmd -B verify`) | **Passed** | **371/371** backend unit/integration tests + `npm ci` + `npm run build` + JAR package; local run 2026-12-18, JDK 25 compiling Java 21 release |
+| Full Maven verify (`.\mvnw.cmd -B verify`) | **Passed** | **372/372** backend unit/integration tests + `npm ci` + `npm run build` + JAR package; local run 2026-12-21, JDK 25 compiling Java 21 release |
 | Frontend tests (`vitest run`) | **Passed** | **9/9** tests; local run 2026-12-18 |
 | Frontend lint (`eslint src`) | **Passed** | 0 errors |
-| Docker backup/restore drill (`postgres:17-alpine`) | **Passed** | `backup-db.ps1` & `restore-db.ps1` verified (`RESTORED_VALUE=backup-ok`) |
-| Docker `HEALTHCHECK` (`Dockerfile`) | **Configured** | Probes `/` (`200 OK`) instead of the authenticated `/api/v1/auth/me`; local image/container health was not rerun in this verification |
+| Docker backup/restore drill (`postgres:17-alpine`) | **Passed** | Fresh backup decompressed and restored into an isolated probe database; 15 tournaments restored |
+| Docker `HEALTHCHECK` (`Dockerfile`) | **Configured and exercised** | Probes `/` (`200 OK`) instead of the authenticated `/api/v1/auth/me`; app and database containers recovered after controlled restarts |
 | Docker Swagger default (`docker-compose.yml`) | **Hardened** | `BOLIBAZZ_SWAGGER_ENABLED` defaults to `false` |
 | Security headers (`SecurityConfig.java`) | **Hardened** | `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, cookie-to-header CSRF |
 
@@ -22,8 +22,8 @@
 
 ### Open Release Blockers
 - The acceptance test file `app/src/test/java/com/bolibazz/scoring/CorrectionAcceptanceIT.java` explicitly marks playoff reseeding/fixed qualification messaging, unresolved playoff reasons, abandoned knockout advancement, lineup-locked replacements, and pairs-only run counting as not implemented. Verify and close these cases before production use.
-- The browser journeys under `e2e/` were not executed in this verification: the machine has no Python runtime/Playwright installation available. Backend API integration tests and frontend unit tests do not replace browser E2E.
-- The local run did not include a Docker build, backup/restore drill, staging deployment, real browser/mobile pass, or owner operational rehearsal. Complete those release gates before calling this production-ready.
+- Browser testing is partially complete: the public viewer matrix covered Chromium, Firefox and WebKit at desktop, tablet and mobile sizes with 27 route checks, zero axe violations, no overflow and manifest discovery. Organizer/scorer browser journeys remain blocked until valid local credentials are supplied.
+- Controlled app restart, database outage/recovery, isolated backup/restore and public viewer checks passed locally. Physical devices, real screen readers, manual Safari/iOS, off-site backup delivery, broader infrastructure failure drills and owner operational approval remain open release gates.
 
 ---
 
@@ -86,7 +86,7 @@ bolibazz.example.com {
    ```bash
    docker compose up -d --build
    ```
-3. **Watch startup & Flyway migrations (`V001`–`V011`)**:
+3. **Watch startup & Flyway migrations (`V001`–`V012`)**:
    ```bash
    docker compose logs -f app
    ```
