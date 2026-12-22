@@ -53,7 +53,7 @@ export function SquadsPage() {
   if (!squads.data) return <p className="muted">Loading squads…</p>;
 
   return (
-    <div className="auction-shell">
+    <div className="auction-shell match-ops-screen squads-screen">
       {!finished && <div className="alert warn">Withdraw and Find replacement are enabled once the auction finishes.</div>}
       {notice && <p className="tick">✓ {notice}</p>}
       {error && <div className="alert error" role="alert">{error}</div>}

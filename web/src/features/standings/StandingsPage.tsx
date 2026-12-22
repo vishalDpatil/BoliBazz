@@ -7,6 +7,7 @@ import {
   type QualificationOutlookView,
   type StandingsDetailView,
   type StandingsTiedGroupView,
+  type Team,
 } from '../../api';
 import { StandingsAndOutlookPanel } from './StandingsPanel';
 
@@ -22,6 +23,11 @@ export function StandingsPage() {
     queryKey: ['outlook', tid],
     queryFn: () => api<QualificationOutlookView>(`/api/v1/tournaments/${tid}/outlook`),
   });
+  const teams = useQuery({
+    queryKey: ['teams', tid],
+    queryFn: () => api<Team[]>(`/api/v1/tournaments/${tid}/teams`),
+  });
+  const teamLogos = new Map((teams.data ?? []).map((t) => [t.id, t.logoUrl]));
 
   if (!standings.data) return <p className="muted">Loading standings…</p>;
 
@@ -38,11 +44,14 @@ export function StandingsPage() {
   );
 
   return (
-    <StandingsAndOutlookPanel
-      standings={standings.data}
-      outlook={outlook.data}
-      drawSection={drawSection}
-    />
+    <div className="screen standings-screen">
+      <StandingsAndOutlookPanel
+        standings={standings.data}
+        outlook={outlook.data}
+        drawSection={drawSection}
+        teamLogos={teamLogos}
+      />
+    </div>
   );
 }
 

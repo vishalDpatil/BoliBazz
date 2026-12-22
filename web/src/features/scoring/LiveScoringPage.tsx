@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ApiError, api, newKey, type CorrectionRequestView, type DeliveryView, type MatchScoringView } from '../../api';
+import { ApiError, api, newKey, type CorrectionRequestView, type DeliveryView, type MatchScoringView, type MatchView } from '../../api';
 import { useAction } from '../../shared/useAction';
 import { BallHistoryList } from './BallHistoryList';
 import {
@@ -32,6 +32,24 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
 
   const scoring = useQuery({ queryKey: ['scoring', base], queryFn: () => api<MatchScoringView>(base) });
   const deliveries = useQuery({ queryKey: ['deliveries', base], queryFn: () => api<DeliveryView[]>(`${base}/deliveries`) });
+  const roster = useQuery({
+    queryKey: ['roster', base],
+    queryFn: () => api<{ squadMemberId: string; name: string; teamId: string }[]>(`${base}/roster`),
+  });
+  const fixturesList = useQuery({
+    queryKey: [scope === 'organizer' ? 'fixtures' : 'scorer-fixtures', scope === 'organizer' ? tid : 'scorer'],
+    queryFn: () => api<MatchView[]>(scope === 'organizer' ? `/api/v1/tournaments/${tid}/fixtures` : '/api/v1/scorer/fixtures'),
+  });
+  const currentFixture = fixturesList.data?.find((f) => f.id === matchId);
+  const tossTeams = [currentFixture?.homeTeam, currentFixture?.awayTeam]
+    .filter((t): t is NonNullable<typeof t> => Boolean(t?.teamId && t?.name))
+    .map((t) => ({ teamId: t.teamId, name: t.name }));
+  const rosterList = roster.data ?? [];
+  const rosterNames = new Map(rosterList.map((r) => [r.squadMemberId, r.name]));
+  const playerName = (id: string | null | undefined) => (id ? (rosterNames.get(id) ?? id) : '—');
+  const battingTeamId = scoring.data?.battingTeamId ?? null;
+  const battingRoster = battingTeamId ? rosterList.filter((r) => r.teamId === battingTeamId) : rosterList;
+  const bowlingRoster = battingTeamId ? rosterList.filter((r) => r.teamId !== battingTeamId) : rosterList;
   // Scorer route sits outside any layout, so it opens its own live stream; organizer gets it from TournamentLayout.
   const scorerMe = useQuery({
     queryKey: ['scorer-me'],
@@ -157,9 +175,14 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
     setRuns(control === 'RUNS' ? '1' : '0');
     setDismissalType(control === 'BOX_OUT' ? 'BOX_OUT' : 'RUN_OUT');
     setDismissedWho('striker');
-    setBallStriker(match?.striker ?? '');
-    setBallNonStriker(match?.nonStriker ?? '');
-    setBallBowler(match?.bowler ?? '');
+    setBallStriker((prev) => match?.striker ?? (battingRoster.some((p) => p.squadMemberId === prev) ? prev : ''));
+    setBallNonStriker((prev) => match?.nonStriker ?? (battingRoster.some((p) => p.squadMemberId === prev) ? prev : ''));
+    setBallBowler((prev) => match?.bowler ?? (bowlingRoster.some((p) => p.squadMemberId === prev) ? prev : ''));
+  }
+
+  function swapStrike() {
+    setBallStriker(ballNonStriker);
+    setBallNonStriker(ballStriker);
   }
 
   const isWicket = pendingControl === 'WICKET' || pendingControl === 'BOX_OUT';
@@ -320,15 +343,15 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
           <div className="mc-crease-strip">
             <div className="mc-crease-item">
               <span className="mc-crease-label">Striker *</span>
-              <span className="mc-crease-val">{match.striker ?? '—'}</span>
+              <span className="mc-crease-val">{playerName(match.striker)}</span>
             </div>
             <div className="mc-crease-item">
               <span className="mc-crease-label">Non-striker</span>
-              <span className="mc-crease-val">{match.nonStriker ?? '—'}</span>
+              <span className="mc-crease-val">{playerName(match.nonStriker)}</span>
             </div>
             <div className="mc-crease-item">
               <span className="mc-crease-label">Bowler</span>
-              <span className="mc-crease-val">{match.bowler ?? '—'}</span>
+              <span className="mc-crease-val">{playerName(match.bowler)}</span>
             </div>
           </div>
         )}
@@ -354,7 +377,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
               </div>
             </div>
           )}
-          <TossForm onSubmit={submitToss} battingTeamId={match.battingTeamId} busy={busy} />
+          <TossForm onSubmit={submitToss} battingTeamId={match.battingTeamId} teams={tossTeams} busy={busy} />
         </>
       )}
 
@@ -397,7 +420,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
           <div className="row spread">
             <p className="mc-eyebrow" style={{ margin: 0 }}>Ball-by-ball keypad</p>
             <span className="muted" style={{ fontSize: '0.8rem' }}>
-              Striker {match.striker ?? '—'} · Non-striker {match.nonStriker ?? '—'} · Bowler {match.bowler ?? '—'}
+              Striker {playerName(match.striker)} · Non-striker {playerName(match.nonStriker)} · Bowler {playerName(match.bowler)}
             </span>
           </div>
           <div className="mc-keypad">
@@ -425,16 +448,43 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                   <input id="runs" type="number" min={0} value={runs} onChange={(e) => setRuns(e.target.value)} />
                 </div>
                 <div className="field">
-                  <label htmlFor="ball-bowler">Bowler (squad member id)</label>
-                  <input id="ball-bowler" value={ballBowler} onChange={(e) => setBallBowler(e.target.value)} />
+                  <label htmlFor="ball-bowler">Bowler</label>
+                  {bowlingRoster.length > 0 ? (
+                    <select id="ball-bowler" value={ballBowler} onChange={(e) => setBallBowler(e.target.value)}>
+                      <option value="">Select bowler…</option>
+                      {bowlingRoster.map((p) => (
+                        <option key={p.squadMemberId} value={p.squadMemberId}>{p.name}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input id="ball-bowler" value={ballBowler} onChange={(e) => setBallBowler(e.target.value)} />
+                  )}
                 </div>
                 <div className="field">
-                  <label htmlFor="ball-striker">Striker (squad member id)</label>
-                  <input id="ball-striker" value={ballStriker} onChange={(e) => setBallStriker(e.target.value)} />
+                  <label htmlFor="ball-striker">Striker</label>
+                  {battingRoster.length > 0 ? (
+                    <select id="ball-striker" value={ballStriker} onChange={(e) => setBallStriker(e.target.value)}>
+                      <option value="">Select striker…</option>
+                      {battingRoster.map((p) => (
+                        <option key={p.squadMemberId} value={p.squadMemberId}>{p.name}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input id="ball-striker" value={ballStriker} onChange={(e) => setBallStriker(e.target.value)} />
+                  )}
                 </div>
                 <div className="field">
-                  <label htmlFor="ball-non-striker">Non-striker (squad member id)</label>
-                  <input id="ball-non-striker" value={ballNonStriker} onChange={(e) => setBallNonStriker(e.target.value)} />
+                  <label htmlFor="ball-non-striker">Non-striker</label>
+                  {battingRoster.length > 0 ? (
+                    <select id="ball-non-striker" value={ballNonStriker} onChange={(e) => setBallNonStriker(e.target.value)}>
+                      <option value="">Select non-striker…</option>
+                      {battingRoster.map((p) => (
+                        <option key={p.squadMemberId} value={p.squadMemberId}>{p.name}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input id="ball-non-striker" value={ballNonStriker} onChange={(e) => setBallNonStriker(e.target.value)} />
+                  )}
                 </div>
                 {isWicket && (
                   <>
@@ -456,10 +506,11 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                 )}
               </div>
               <p className="muted" style={{ fontSize: '0.82rem', marginTop: 0 }}>
-                After a wicket, edit the Striker/Non-striker field above to the incoming batter's id before recording the ball.
+                After a wicket, choose the incoming batter above before recording the ball.
               </p>
               <div className="row">
                 <button onClick={confirmBall} disabled={busy}>Record ball</button>
+                <button type="button" className="secondary" onClick={swapStrike} disabled={busy}>Swap strike</button>
                 <button className="secondary" onClick={() => setPendingControl(null)} disabled={busy}>Cancel</button>
               </div>
             </div>

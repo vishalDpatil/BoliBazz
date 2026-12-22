@@ -25,7 +25,7 @@ export function RegistrationFormPage() {
 
   if (info.error instanceof ApiError && info.error.status === 404) {
     return (
-      <main className="page narrow">
+      <main className="page narrow public-form-screen registration-screen">
         <h1>Registration</h1>
         <div className="alert error" role="alert">This registration link isn't active. Check it with the organizer.</div>
       </main>
@@ -35,7 +35,7 @@ export function RegistrationFormPage() {
 
   if (result) {
     return (
-      <main className="page narrow">
+      <main className="page narrow public-form-screen registration-screen">
         <div className="hero-banner" style={{ marginBottom: '1rem' }}>
           <div className="eyebrow">Player Registration</div>
           <h1 style={{ margin: '0.15rem 0 0' }}>{info.data.tournamentName}</h1>
@@ -75,7 +75,7 @@ export function RegistrationFormPage() {
   }
 
   return (
-    <main className="page narrow">
+    <main className="page narrow public-form-screen registration-screen">
       <div className="hero-banner" style={{ marginBottom: '1rem' }}>
         <div className="row spread" style={{ marginBottom: '0.25rem' }}>
           <div className="eyebrow">Player Registration · Active Pool</div>

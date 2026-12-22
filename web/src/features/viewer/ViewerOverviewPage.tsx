@@ -36,7 +36,7 @@ export function ViewerOverviewPage() {
   const i = s.impact;
 
   return (
-    <>
+    <div className="viewer-screen viewer-overview-screen">
       <section className="viewer-hero">
         <div>
           <p className="mc-eyebrow">Tournament hub · live portal</p>
@@ -143,6 +143,6 @@ export function ViewerOverviewPage() {
         </ul>
       </section>
       <p className="muted" style={{ fontSize: '0.82rem' }}>As of {new Date(s.asOf).toLocaleString('en-IN')}</p>
-    </>
+    </div>
   );
 }

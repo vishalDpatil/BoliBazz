@@ -30,7 +30,7 @@ export function ChangePasswordPage() {
   const ready = next.length >= 10;
 
   return (
-    <main className="page narrow" style={{ paddingTop: '2.5rem' }}>
+    <main className="page narrow auth-screen password-screen" style={{ paddingTop: '2.5rem' }}>
       <div className="hero-banner">
         <div style={{ marginBottom: '0.5rem' }}>
           <BrandMark />

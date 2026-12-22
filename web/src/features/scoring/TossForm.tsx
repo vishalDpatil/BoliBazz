@@ -1,20 +1,38 @@
 import { useState } from 'react';
 
-export function TossForm({ onSubmit, battingTeamId, busy }: {
+export function TossForm({ onSubmit, battingTeamId, teams, busy }: {
   onSubmit: (wonByTeamId: string, decision: string) => void;
   battingTeamId: string | null | undefined;
+  teams?: { teamId: string; name: string }[];
   busy: boolean;
 }) {
   const [wonByTeamId, setWonByTeamId] = useState(battingTeamId ?? '');
   const [decision, setDecision] = useState('BAT');
+  const hasTeams = Boolean(teams && teams.length > 0);
   return (
     <div className="card">
       <p className="mc-eyebrow">Pre-match setup</p>
       <h3 style={{ marginTop: 0 }}>Toss</h3>
       <div className="grid2">
         <div className="field">
-          <label htmlFor="toss-team">Won by (team id)</label>
-          <input id="toss-team" value={wonByTeamId} onChange={(e) => setWonByTeamId(e.target.value)} />
+          <label htmlFor="toss-team">Won by</label>
+          {hasTeams ? (
+            <div className="row" role="group" aria-label="Toss winner" style={{ gap: '0.5rem' }}>
+              {teams!.map((t) => (
+                <button
+                  key={t.teamId}
+                  type="button"
+                  className={wonByTeamId === t.teamId ? '' : 'secondary'}
+                  aria-pressed={wonByTeamId === t.teamId}
+                  onClick={() => setWonByTeamId(t.teamId)}
+                >
+                  {t.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <input id="toss-team" value={wonByTeamId} onChange={(e) => setWonByTeamId(e.target.value)} />
+          )}
         </div>
         <div className="field">
           <label htmlFor="toss-decision">Decision</label>

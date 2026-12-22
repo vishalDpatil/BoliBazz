@@ -383,7 +383,7 @@ public class TournamentService {
                     case "scorer" -> "Create the scorer login";
                     default -> i.label();
                 }, i.link()))
-                .orElse(new NextStep("Share the viewer code. Registrations open in module 2.", base + "/access"));
+                .orElse(new NextStep("Open registration or start the auction.", base + "/access"));
         return new Progress(items, next);
     }
 

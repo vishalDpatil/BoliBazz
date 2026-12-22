@@ -12,7 +12,7 @@ export function ExportsPage() {
   });
 
   return (
-    <div>
+    <div className="screen utility-screen exports-screen">
       <section className="card">
         <p className="mc-eyebrow">Match Center · Exports</p>
         <h2 className="mc-display" style={{ marginTop: 0 }}>Tournament downloads</h2>

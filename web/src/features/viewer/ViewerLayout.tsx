@@ -30,8 +30,8 @@ export function ViewerLayout() {
   const reconnecting = streamStatus === 'reconnecting';
 
   return (
-    <>
-      <header className="topbar">
+    <div className="viewer-shell">
+      <header className="viewer-topbar topbar">
         <div className="inner">
           <Link to={`/v/${enc}`} className="row" style={{ gap: '0.55rem', minWidth: 0, flex: 1, flexWrap: 'nowrap' }}>
             <BrandMark />
@@ -46,13 +46,13 @@ export function ViewerLayout() {
           </span>
         </div>
       </header>
-      <main className="page">
+      <main className="page viewer-page">
         <nav className="tabs" aria-label="Viewer sections">
-          <NavLink end to={`/v/${enc}`}>Overview</NavLink>
-          <NavLink to={`/v/${enc}/auction`}>Auction</NavLink>
-          <NavLink to={`/v/${enc}/squads`}>Squads</NavLink>
-          <NavLink to={`/v/${enc}/fixtures`}>Fixtures</NavLink>
-          <NavLink to={`/v/${enc}/standings`}>Standings</NavLink>
+          <NavLink className="mobile-dup" end to={`/v/${enc}`}>Overview</NavLink>
+          <NavLink className="mobile-dup" to={`/v/${enc}/auction`}>Auction</NavLink>
+          <NavLink className="mobile-dup" to={`/v/${enc}/squads`}>Squads</NavLink>
+          <NavLink className="mobile-dup" to={`/v/${enc}/fixtures`}>Fixtures</NavLink>
+          <NavLink className="mobile-dup" to={`/v/${enc}/standings`}>Standings</NavLink>
           <NavLink to={`/v/${enc}/leaderboards`}>Leaderboards</NavLink>
           <NavLink to={`/v/${enc}/exports`}>Exports</NavLink>
           <NavLink to={`/v/${enc}/big-screen`}>Big screen</NavLink>
@@ -98,6 +98,6 @@ export function ViewerLayout() {
           <span>Standings</span>
         </NavLink>
       </nav>
-    </>
+    </div>
   );
 }

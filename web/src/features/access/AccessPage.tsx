@@ -45,14 +45,14 @@ export function AccessPage() {
 
   const sc = access.data.scorer;
   return (
-    <div>
-      <div className="page-header">
+    <div className="screen access-screen">
+      <div className="screen-hero page-header">
         <div className="eyebrow">Tournament Code, Player Link &amp; Scorer</div>
         <h1>Share &amp; Access</h1>
       </div>
       {error && <div className="alert error" role="alert">{error}</div>}
 
-      <section className="card card-elevated">
+      <section className="access-card card card-elevated">
         <div className="card-header">
           <h2 style={{ margin: 0 }}>Viewer code (Tournament code)</h2>
           <span className="status-pill live">Public · Read-only</span>
@@ -80,7 +80,7 @@ export function AccessPage() {
         </div>
       </section>
 
-      <section className="card">
+      <section className="access-card card">
         {/* Keep <h2>Registration link</h2> followed immediately by two <p>s for E2E selector `h2:has-text('Registration link') + p + p` */}
         <h2 style={{ marginTop: 0 }}>Registration link</h2>
         <p className="muted">Share this Player Registration Link with players &amp; helpers so they can apply online.</p>
@@ -104,7 +104,7 @@ export function AccessPage() {
         </div>
       </section>
 
-      <section className="card">
+      <section className="access-card card">
         <div className="card-header">
           <h2 style={{ margin: 0 }}>Scorer login</h2>
           {sc ? (
