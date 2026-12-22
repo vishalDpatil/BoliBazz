@@ -39,7 +39,7 @@ export function LoginPage() {
   }
 
   return (
-    <main className="page narrow" style={{ paddingTop: '2.5rem' }}>
+    <main className="page narrow auth-screen login-screen" style={{ paddingTop: '2.5rem' }}>
       <div className="hero-banner" style={{ textAlign: 'center' }}>
         <div style={{ display: 'inline-flex', marginBottom: '0.5rem' }}>
           <BrandMark subtitle="Tournament Broadcast & Auction" />

@@ -10,8 +10,8 @@ export function TeamsPage() {
   if (!teams.data) return <p className="muted">Loading teams…</p>;
   const logoCount = teams.data.filter((t) => !!t.logoUrl).length;
   return (
-    <div>
-      <section className="hero-banner" style={{ marginBottom: '1rem' }}>
+    <div className="screen teams-screen">
+      <section className="screen-hero hero-banner" style={{ marginBottom: '1rem' }}>
         <div className="eyebrow">Franchise Roster</div>
         <h1 style={{ margin: '0.15rem 0 0.3rem' }}>Teams</h1>
         <p className="muted" style={{ margin: 0 }}>
@@ -29,11 +29,15 @@ export function TeamsPage() {
         </div>
       </section>
 
-      <ul className="teamlist">
+      <div className="screen-section-heading">
+        <div><span className="eyebrow">Team directory</span><h2>Give every team a clear identity</h2></div>
+        <span className="muted">Names and short codes are used across fixtures and scorecards.</span>
+      </div>
+      <ul className="teamlist team-directory">
         {teams.data.map((t) => <TeamRow key={t.id} tid={tid!} team={t} />)}
       </ul>
 
-      <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
+      <div className="card next-step-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
         <div>
           <strong>Done naming your teams?</strong>
           <p className="muted" style={{ margin: '0.15rem 0 0', fontSize: '0.9rem' }}>

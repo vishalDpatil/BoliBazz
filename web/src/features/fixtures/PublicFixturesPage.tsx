@@ -27,7 +27,7 @@ export function PublicFixturesPage() {
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 3).toUpperCase() || 'TB';
 
   return (
-    <>
+    <div className="viewer-screen public-fixtures-screen">
       <div className="mc-page-header">
         <div>
           <p className="mc-eyebrow">Match Center · Viewing (read-only)</p>
@@ -104,6 +104,6 @@ export function PublicFixturesPage() {
           )}
         </section>
       ))}
-    </>
+    </div>
   );
 }

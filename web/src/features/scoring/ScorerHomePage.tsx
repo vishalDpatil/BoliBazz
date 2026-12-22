@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate } from 'react-router-dom';
-import { api, type MatchView } from '../../api';
-import { BrandMark, SignOutButton } from '../../shared/ui/components';
+import { api, type MatchView, type PublicSummary } from '../../api';
+import { BrandMark, SignOutButton, TeamBadge } from '../../shared/ui/components';
 import { useMe } from '../auth/useMe';
 import { ChampionsWall } from '../fixtures/ChampionsWall';
 import { PlayoffBracket } from '../fixtures/PlayoffBracket';
@@ -44,6 +44,13 @@ export function ScorerHomePage() {
 
   const viewerCode = scorerMe.data?.viewerCode ?? undefined;
   const streamStatus = useTournamentStream(viewerCode, scorerMe.data?.tournamentId);
+  const encCode = viewerCode ? encodeURIComponent(viewerCode) : null;
+  const viewerSummary = useQuery({
+    queryKey: ['viewer', viewerCode],
+    queryFn: () => api<PublicSummary>(`/api/v1/viewer/${encCode}`),
+    enabled: Boolean(encCode),
+  });
+  const logoByName = new Map((viewerSummary.data?.teams ?? []).map((t) => [t.name, t.logoUrl ?? null]));
 
   if (me.isLoading) return <p className="page muted">Loading…</p>;
   if (!me.data) return <Navigate to="/login" replace />;
@@ -59,7 +66,6 @@ export function ScorerHomePage() {
   }
   const stages = [...byStage.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
   const reconnecting = streamStatus === 'reconnecting';
-  const encCode = viewerCode ? encodeURIComponent(viewerCode) : null;
 
   return (
     <>
@@ -89,7 +95,7 @@ export function ScorerHomePage() {
         </div>
       </header>
 
-      <main className="page">
+      <main className="page utility-screen scorer-home-screen">
         <div className="mc-page-header">
           <div>
             <p className="mc-eyebrow">Match Center · Scorer Console</p>
@@ -141,14 +147,14 @@ export function ScorerHomePage() {
                     <li key={m.id} className="mc-fixture-item">
                       <div className="mc-fixture-head">
                         <div className="mc-matchup">
-                          <span className="badge sm" aria-hidden>{initials(home)}</span>
+                          <TeamBadge shortCode={initials(home)} logoUrl={logoByName.get(home) ?? null} size="sm" />
                           {m.bye ? (
                             <strong>{home} (bye)</strong>
                           ) : (
                             <>
                               <strong>{home}</strong>
                               <span className="mc-vs-pill">v</span>
-                              <span className="badge sm" aria-hidden>{initials(away)}</span>
+                              <TeamBadge shortCode={initials(away)} logoUrl={logoByName.get(away) ?? null} size="sm" />
                               <strong>{away}</strong>
                             </>
                           )}

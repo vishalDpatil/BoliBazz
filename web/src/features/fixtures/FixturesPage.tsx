@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ApiError, api, type MatchView, type RegenerateResult, type RulesView } from '../../api';
+import { ApiError, api, type MatchView, type RegenerateResult, type RulesView, type Team } from '../../api';
+import { TeamBadge } from '../../shared/ui/components';
 import { ChampionsWall } from './ChampionsWall';
 import { PlayoffBracket } from './PlayoffBracket';
 import { STAGE_LABEL, STATUS_LABEL } from './shared';
@@ -15,6 +16,8 @@ export function FixturesPage() {
   const qc = useQueryClient();
   const fixtures = useQuery({ queryKey: ['fixtures', tid], queryFn: () => api<MatchView[]>(`/api/v1/tournaments/${tid}/fixtures`) });
   const rules = useQuery({ queryKey: ['rules', tid], queryFn: () => api<RulesView>(`/api/v1/tournaments/${tid}/rules`) });
+  const teams = useQuery({ queryKey: ['teams', tid], queryFn: () => api<Team[]>(`/api/v1/tournaments/${tid}/teams`) });
+  const teamLogos = new Map((teams.data ?? []).map((t) => [t.id, t.logoUrl]));
   const [walkoverMatch, setWalkoverMatch] = useState<MatchView | null>(null);
   const [confirmRegen, setConfirmRegen] = useState(false);
   const [impact, setImpact] = useState<{ added: number; removed: number } | null>(null);
@@ -64,7 +67,7 @@ export function FixturesPage() {
   const format = rules.data?.rules.format;
 
   return (
-    <div>
+    <div className="screen fixtures-screen">
       {error && <div className="alert error" role="alert">{error}</div>}
       <div className="mc-page-header">
         <div>
@@ -115,7 +118,7 @@ export function FixturesPage() {
               </div>
               <ul className="mc-fixture-list">
                 {rows.map((m) => (
-                  <FixtureRow key={m.id} tid={tid!} match={m} onSave={saveSchedule} onWalkover={() => setWalkoverMatch(m)} />
+                  <FixtureRow key={m.id} tid={tid!} match={m} teamLogos={teamLogos} onSave={saveSchedule} onWalkover={() => setWalkoverMatch(m)} />
                 ))}
               </ul>
             </div>
@@ -149,8 +152,8 @@ function groupByStageAndRound(matches: MatchView[]): [string, [number | string, 
   });
 }
 
-function FixtureRow({ tid, match, onSave, onWalkover }: {
-  tid: string; match: MatchView; onSave: (m: MatchView, date: string, time: string, court: string) => void; onWalkover: () => void;
+function FixtureRow({ tid, match, teamLogos, onSave, onWalkover }: {
+  tid: string; match: MatchView; teamLogos: Map<string, string | null>; onSave: (m: MatchView, date: string, time: string, court: string) => void; onWalkover: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [date, setDate] = useState(match.date ?? '');
@@ -168,10 +171,10 @@ function FixtureRow({ tid, match, onSave, onWalkover }: {
     <li className="mc-fixture-item">
       <div className="mc-fixture-head">
         <div className="mc-matchup">
-          <span className="badge sm" aria-hidden>{initials(home)}</span>
+          <TeamBadge shortCode={initials(home)} logoUrl={match.homeTeam ? (teamLogos.get(match.homeTeam.teamId) ?? null) : null} size="sm" />
           <strong>{home}</strong>
           <span className="mc-vs-pill">v</span>
-          {!match.bye && <span className="badge sm" aria-hidden>{initials(away)}</span>}
+          {!match.bye && <TeamBadge shortCode={initials(away)} logoUrl={match.awayTeam ? (teamLogos.get(match.awayTeam.teamId) ?? null) : null} size="sm" />}
           <strong>{away}</strong>
         </div>
         <span className={`status-pill ${statusTone}`}>

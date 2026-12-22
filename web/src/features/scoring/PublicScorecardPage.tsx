@@ -67,7 +67,7 @@ export function PublicScorecardPage() {
   const hasAnyCard = match.battingCard.length > 0 || match.bowlingCard.length > 0;
 
   return (
-    <>
+    <div className="viewer-screen public-scorecard-screen">
       <div className="mc-page-header">
         <div>
           <p className="mc-eyebrow">Match Center · Live Scorecard</p>
@@ -273,6 +273,6 @@ export function PublicScorecardPage() {
         </table>
       </div>
       {(standings.data ?? []).length === 0 && <p className="muted">No standings yet.</p>}
-    </>
+    </div>
   );
 }

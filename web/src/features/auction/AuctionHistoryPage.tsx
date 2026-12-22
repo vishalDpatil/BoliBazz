@@ -60,7 +60,7 @@ export function AuctionHistoryPage() {
     (!minAmount || (e.amount ?? 0) >= Number(minAmount)));
 
   return (
-    <div className="auction-shell">
+    <div className="auction-shell match-ops-screen auction-history-screen">
       <div className="card">
         <div className="row spread" style={{ marginBottom: '0.8rem' }}>
           <h2 style={{ margin: 0 }}>Auction Event Log</h2>

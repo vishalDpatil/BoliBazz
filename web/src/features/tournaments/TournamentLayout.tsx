@@ -36,14 +36,12 @@ export function TournamentLayout() {
   }
 
   return (
-    <>
-      <header className="topbar">
-        <div className="inner">
-          <Link to="/" aria-label="BoliBazz home">
-            <BrandMark />
-          </Link>
-          <div className="row">
-            <label className="row" style={{ margin: 0, fontWeight: 400 }}>
+    <div className="organizer-shell">
+      <header className="organizer-topbar">
+        <div className="organizer-topbar-inner">
+          <Link to="/" aria-label="BoliBazz home"><BrandMark subtitle="Organizer" /></Link>
+          <div className="organizer-topbar-actions">
+            <label className="tournament-switcher">
               <span className="sr-only">Current tournament</span>
               <select aria-label="Current tournament" value={tid} onChange={(e) => navigate(`/t/${e.target.value}/${section}`)}>
                 {(list.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -53,68 +51,62 @@ export function TournamentLayout() {
           </div>
         </div>
       </header>
-      <main className="page">
-        <div className="page-header">
-          <div>
-            <div className="eyebrow">Tournament Control</div>
-            <h1>{current.data?.name ?? '…'}</h1>
-          </div>
-          <div className="row" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
-            {access.data && (
-              <>
-                <button
-                  type="button"
-                  className="secondary sm"
-                  title="Copy Tournament / Viewer Code"
-                  onClick={() => copyQuick('code', access.data!.viewerCode)}
-                  style={{ fontFamily: "'JetBrains Mono', ui-monospace, monospace" }}
-                >
-                  {copied === 'code' ? 'Code copied!' : `Code: ${access.data.viewerCode}`}
-                </button>
-                <button
-                  type="button"
-                  className="secondary sm"
-                  title="Copy Player Registration Link"
-                  onClick={() => copyQuick('reg', access.data!.registrationUrl)}
-                >
-                  {copied === 'reg' ? 'Player link copied!' : 'Copy player link'}
-                </button>
-                <a
-                  className="button secondary sm"
-                  href={`/v/${encodeURIComponent(access.data.viewerCode)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Open viewer
-                </a>
-                <span className={`status-pill ${reconnecting ? 'warn' : 'live'}`}>
-                  <span className={`live-dot${reconnecting ? ' reconnecting' : ''}`} aria-hidden />
-                  {reconnecting ? 'Reconnecting…' : 'Live'}
-                </span>
-              </>
-            )}
+      <div className="organizer-body">
+        <aside className="organizer-sidebar" aria-label="Tournament navigation">
+          <div className="sidebar-tournament">
+            <span className="sidebar-kicker">Current tournament</span>
+            <strong>{current.data?.name ?? 'Loading…'}</strong>
             {current.data?.stage && (
               <span className="status-pill ok">
-                {current.data.stage === 'SETUP' ? 'Setting up' : current.data.stage}
+                {current.data.stage === 'SETUP' ? 'Setting up' : current.data.stage === 'AUCTION' ? 'Auction' : 'Matches'}
               </span>
             )}
           </div>
-        </div>
-        <nav className="tabs" aria-label="Tournament sections">
-          <NavLink to="setup">Setup</NavLink>
-          <NavLink to="teams">Teams</NavLink>
-          <NavLink to="applicants">Applicants</NavLink>
-          <NavLink to="auction">Auction</NavLink>
-          <NavLink to="auction-history">History</NavLink>
-          <NavLink to="squads">Squads</NavLink>
-          <NavLink to="fixtures">Fixtures</NavLink>
-          <NavLink to="standings">Standings</NavLink>
-          <NavLink to="leaderboards">Leaderboards</NavLink>
-          <NavLink to="exports">Exports</NavLink>
-          <NavLink to="access">Share &amp; Access</NavLink>
-        </nav>
-        <Outlet />
-      </main>
+          <div className="sidebar-group">
+            <span className="sidebar-label">Organize</span>
+            <NavLink to="setup">Overview &amp; setup</NavLink>
+            <NavLink to="teams">Teams</NavLink>
+            <NavLink to="applicants">Applicants</NavLink>
+            <NavLink to="access">Share &amp; access</NavLink>
+          </div>
+          <div className="sidebar-group">
+            <span className="sidebar-label">Run tournament</span>
+            <NavLink to="auction">Auction</NavLink>
+            <NavLink to="auction-history">Auction history</NavLink>
+            <NavLink to="squads">Squads</NavLink>
+            <NavLink to="fixtures">Fixtures</NavLink>
+            <NavLink to="standings">Standings</NavLink>
+            <NavLink to="leaderboards">Leaderboards</NavLink>
+          </div>
+          <div className="sidebar-group sidebar-group-last">
+            <span className="sidebar-label">More</span>
+            <NavLink to="exports">Exports</NavLink>
+          </div>
+        </aside>
+        <main className="page organizer-page">
+          <div className="organizer-page-header">
+            <div>
+              <div className="eyebrow">{section === 'setup' ? 'Start here' : 'Tournament control'}</div>
+              <h1>{current.data?.name ?? '…'}</h1>
+            </div>
+            <div className="organizer-quick-actions">
+              {access.data && (
+                <>
+                  <button type="button" className="secondary sm" title="Copy Tournament / Viewer Code" onClick={() => copyQuick('code', access.data!.viewerCode)} style={{ fontFamily: "'JetBrains Mono', ui-monospace, monospace" }}>
+                    {copied === 'code' ? 'Code copied!' : `Code: ${access.data.viewerCode}`}
+                  </button>
+                  <button type="button" className="secondary sm" title="Copy Player Registration Link" onClick={() => copyQuick('reg', access.data!.registrationUrl)}>
+                    {copied === 'reg' ? 'Player link copied!' : 'Copy player link'}
+                  </button>
+                  <a className="button secondary sm" href={`/v/${encodeURIComponent(access.data.viewerCode)}`} target="_blank" rel="noreferrer">Open viewer</a>
+                  <span className={`status-pill ${reconnecting ? 'warn' : 'live'}`}><span className={`live-dot${reconnecting ? ' reconnecting' : ''}`} aria-hidden />{reconnecting ? 'Reconnecting…' : 'Live'}</span>
+                </>
+              )}
+            </div>
+          </div>
+          <Outlet />
+        </main>
+      </div>
       <nav className="mobile-dock" aria-label="Quick organizer navigation">
         <NavLink to="setup">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -152,6 +144,6 @@ export function TournamentLayout() {
           <span>Fixtures</span>
         </NavLink>
       </nav>
-    </>
+    </div>
   );
 }

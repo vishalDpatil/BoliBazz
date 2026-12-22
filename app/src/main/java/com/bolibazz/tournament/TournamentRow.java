@@ -13,7 +13,7 @@ public record TournamentRow(UUID id, UUID ownerId, String name, String status, S
     }
 
     public String stage() {
-        if (firstTossAt != null) {
+        if (firstTossAt != null || firstOfficialLeagueResultAt != null || firstOfficialResultAt != null) {
             return "MATCHES";
         }
         if (auctionStartedAt != null) {

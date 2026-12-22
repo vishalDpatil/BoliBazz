@@ -10,6 +10,23 @@ import { ManageCard, PriceGroupsCard } from './SetupExtras';
 type Progress = { nextStep: { label: string; link: string } };
 
 const PRIMARY_SECTIONS = new Set(['Format', 'Teams and squads', 'Auction (virtual points)']);
+const QUICK_FIELDS = new Set<RuleKey>([
+  'format', 'teamCount', 'squadSize', 'playingSide', 'oversPerSide',
+  'purse', 'basePrice', 'minIncrement',
+]);
+
+type SetupTemplate = 'QUICK' | 'LEAGUE' | 'CUSTOM';
+
+const TEMPLATE_PATCHES: Record<Exclude<SetupTemplate, 'CUSTOM'>, Partial<Rules>> = {
+  QUICK: {
+    format: 'LEAGUE', roundRobin: 'SINGLE', teamCount: 6, squadSize: 8,
+    playingSide: 6, oversPerSide: 10,
+  },
+  LEAGUE: {
+    format: 'LEAGUE', roundRobin: 'DOUBLE', teamCount: 8, squadSize: 12,
+    playingSide: 7, oversPerSide: 20,
+  },
+};
 
 export function SetupPage() {
   const { tid } = useParams();
@@ -21,6 +38,7 @@ export function SetupPage() {
   const archived = tournament.data?.status === 'ARCHIVED';
   const [draft, setDraft] = useState<Rules | null>(null);
   const [patternText, setPatternText] = useState('');
+  const [template, setTemplate] = useState<SetupTemplate>('QUICK');
   const [preview, setPreview] = useState<Preview | null>(null);
   const [message, setMessage] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
   const [saveErrors, setSaveErrors] = useState<Violation[]>([]);
@@ -55,6 +73,12 @@ export function SetupPage() {
     setSaveErrors([]);
     setMessage(null);
     setDraft((d) => ({ ...(d as Rules), [key]: value }) as Rules);
+  }
+
+  function applyTemplate(next: SetupTemplate) {
+    setTemplate(next);
+    if (next === 'CUSTOM') return;
+    setDraft((d) => ({ ...(d as Rules), ...TEMPLATE_PATCHES[next] }) as Rules);
   }
 
   async function save(confirmTeamRemoval = false) {
@@ -161,18 +185,46 @@ export function SetupPage() {
         )}
       </div>
 
+      <section className="setup-quick-start card">
+        <div className="setup-quick-heading">
+          <div>
+            <span className="eyebrow">Start with a shape</span>
+            <h2>Choose how you want to run it</h2>
+            <p className="muted">We’ll fill the common settings for you. You can fine-tune anything later.</p>
+          </div>
+          <span className="status-pill ok">{template === 'CUSTOM' ? 'Custom setup' : 'Quick setup'}</span>
+        </div>
+        <div className="setup-template-grid">
+          <button type="button" className={`setup-template${template === 'QUICK' ? ' selected' : ''}`} onClick={() => applyTemplate('QUICK')}>
+            <span className="setup-template-icon">✦</span>
+            <span><strong>Quick tournament</strong><small>6 teams · single league · 10 overs</small></span>
+            <span className="setup-template-badge">Recommended</span>
+          </button>
+          <button type="button" className={`setup-template${template === 'LEAGUE' ? ' selected' : ''}`} onClick={() => applyTemplate('LEAGUE')}>
+            <span className="setup-template-icon">◎</span>
+            <span><strong>League tournament</strong><small>8 teams · double league · 20 overs</small></span>
+          </button>
+          <button type="button" className={`setup-template${template === 'CUSTOM' ? ' selected' : ''}`} onClick={() => applyTemplate('CUSTOM')}>
+            <span className="setup-template-icon">☷</span>
+            <span><strong>Custom setup</strong><small>Choose every rule yourself</small></span>
+          </button>
+        </div>
+      </section>
+
       {SECTIONS.filter((s) => !s.show || s.show(draft)).map((s) => {
         const visibleFields = s.fields
           .filter((f) => f.key !== 'bowlingPattern' || draft.bowlingPatternType === 'CUSTOM')
           .filter((f) => f.key !== 'roundRobin' || draft.format !== 'KNOCKOUT')
           .filter((f) => f.key !== 'playoffFormat' || draft.format === 'LEAGUE_PLAYOFFS')
           .filter((f) => f.key !== 'soloRunCounting' || draft.lastBatterPlaysAlone === true);
+        const quickFields = visibleFields.filter((f) => QUICK_FIELDS.has(f.key));
+        const detailFields = visibleFields.filter((f) => !QUICK_FIELDS.has(f.key));
         const sectionErrorCount = visibleFields.filter((f) => !!errorFor(f.key)).length;
         const sectionLocked = visibleFields.some((f) => !!(locks[f.key]?.reason ?? archived));
         const isAdvanced = !PRIMARY_SECTIONS.has(s.title);
-        const grid = (
+        const grid = (fields = visibleFields) => (
           <div className="grid2">
-            {visibleFields.map((f) => (
+            {fields.map((f) => (
               <RuleField
                 key={f.key}
                 def={f}
@@ -201,7 +253,7 @@ export function SetupPage() {
                 </span>
               </summary>
               <div style={{ marginTop: '0.85rem', paddingTop: '0.6rem', borderTop: '1px solid var(--line)' }}>
-                {grid}
+                {grid(visibleFields)}
               </div>
             </details>
           );
@@ -215,7 +267,13 @@ export function SetupPage() {
                 {sectionLocked && <span className="status-pill warn">Partial lock</span>}
               </div>
             </div>
-            {grid}
+            {grid(quickFields)}
+            {detailFields.length > 0 && (
+              <details className="setup-inline-advanced" open={detailFields.some((f) => !!errorFor(f.key))}>
+                <summary>More {s.title.toLowerCase()} settings <span>{detailFields.length} available</span></summary>
+                {grid(detailFields)}
+              </details>
+            )}
           </section>
         );
       })}

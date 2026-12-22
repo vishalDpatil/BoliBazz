@@ -60,7 +60,7 @@ export function ApplicantsPage() {
   };
 
   return (
-    <div>
+    <div className="screen applicants-screen">
       <div className="page-header row spread" style={{ alignItems: 'flex-end', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div>
           <div className="eyebrow">Player Pipeline</div>
@@ -92,7 +92,7 @@ export function ApplicantsPage() {
         </div>
       )}
 
-      <aside className="impact" aria-label="Approval pool" style={{ position: 'static', borderRadius: 14, marginTop: 0, marginBottom: '1rem', padding: '1rem 1.1rem' }}>
+      <aside className="impact applicant-pool" aria-label="Approval pool" style={{ position: 'static', borderRadius: 14, marginTop: 0, marginBottom: '1rem', padding: '1rem 1.1rem' }}>
         <div className="row spread" style={{ marginBottom: '0.5rem' }}>
           <p style={{ margin: 0 }}>
             <strong>{pool.data.approvedCount}</strong> of <strong>{pool.data.requiredPool}</strong> places filled
@@ -114,7 +114,7 @@ export function ApplicantsPage() {
         </dl>
       </aside>
 
-      <nav className="tabs" aria-label="Filter by status">
+      <nav className="tabs applicant-filters" aria-label="Filter by status">
         <button className={filter === '' ? 'active' : ''} onClick={() => setFilter('')}>All</button>
         {STATUSES.map((s) => (
           <button key={s} className={filter === s ? 'active' : ''} onClick={() => setFilter(s)}>{STATUS_LABEL[s]}</button>
@@ -124,7 +124,7 @@ export function ApplicantsPage() {
       {applicants.data.length === 0 && (
         <div className="empty-state">No applicants in this view yet.</div>
       )}
-      <ul className="teamlist">
+      <ul className="teamlist applicant-list">
         {applicants.data.map((a) => (
           <ApplicantRow
             key={a.id}

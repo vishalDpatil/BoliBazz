@@ -51,7 +51,7 @@ export function AuctionControlPage() {
   if (!state) return <p className="muted">Loading auction…</p>;
   if (state.status === 'FINISHED') {
     return (
-      <div className="auction-shell">
+      <div className="auction-shell match-ops-screen">
         <div className="card lot-stage broadcast-stage">
           <span className="broadcast-pill gold" style={{ marginBottom: '0.6rem' }}>Complete</span>
           <h2 style={{ margin: '0.2rem 0' }}>Auction finished</h2>
@@ -107,7 +107,7 @@ export function AuctionControlPage() {
     : 0;
 
   return (
-    <div className="auction-shell">
+    <div className="auction-shell match-ops-screen">
       {toast && <div className="alert warn">{toast}</div>}
       {error && <div className="alert error" role="alert">{error}</div>}
 

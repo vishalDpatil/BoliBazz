@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { api, type PublicAuctionView, type PublicFixturesView } from '../../api';
 import { ROLE_LABEL } from '../../shared/labels';
+import { TeamBadge } from '../../shared/ui/components';
 import { useTournamentStream } from '../viewer/useTournamentStream';
 import { BigScreenMatchView } from './BigScreenMatchView';
 import { FinishedSquadCycle } from './FinishedSquadCycle';
@@ -19,19 +20,61 @@ export function BigScreenPage() {
   const explicitMatchId = search.get('matchId');
   const streamStatus = useTournamentStream(code);
 
-  // Keep TV/projector screen awake while Big Screen is open (PRD §6).
+  const [isFullscreen, setIsFullscreen] = useState(() => Boolean(typeof document !== 'undefined' && document.fullscreenElement));
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    } else {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    }
+  };
+
+  // Keep TV/projector screen awake while Big Screen is open (PRD §6) + keyboard 'F' fullscreen shortcut.
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null;
     const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } };
     nav.wakeLock?.request('screen').then((s) => { lock = s; }).catch(() => {});
-    return () => { lock?.release().catch(() => {}); };
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === 'f' && !e.metaKey && !e.ctrlKey && !e.altKey) toggleFullscreen();
+    };
+    document.addEventListener('fullscreenchange', onFs);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      lock?.release().catch(() => {});
+      document.removeEventListener('fullscreenchange', onFs);
+      window.removeEventListener('keydown', onKey);
+    };
   }, []);
 
+  const fsButton = (
+    <button
+      type="button"
+      className="secondary sm bigscreen-fs-btn"
+      onClick={toggleFullscreen}
+      title="Toggle fullscreen (F)"
+      aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+    >
+      {isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+    </button>
+  );
+
   if (explicitMatchId) {
-    return <BigScreenMatchView code={code ?? ''} matchId={explicitMatchId} reconnecting={streamStatus === 'reconnecting'} />;
+    return (
+      <>
+        {fsButton}
+        <BigScreenMatchView code={code ?? ''} matchId={explicitMatchId} reconnecting={streamStatus === 'reconnecting'} />
+      </>
+    );
   }
 
-  return <BigScreenAutoView code={code ?? ''} reconnecting={streamStatus === 'reconnecting'} />;
+  return (
+    <>
+      {fsButton}
+      <BigScreenAutoView code={code ?? ''} reconnecting={streamStatus === 'reconnecting'} />
+    </>
+  );
 }
 
 function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting: boolean }) {
@@ -63,7 +106,7 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
 
   if (!data) {
     return (
-      <main className="page auction-shell">
+      <main className="page auction-shell big-screen-page">
         {reconnecting && <div className="alert warn">Reconnecting…</div>}
         <div className="card lot-stage broadcast-stage big-screen">
           <p className="muted" style={{ fontSize: '1.2rem', margin: 0 }}>Loading…</p>
@@ -84,7 +127,7 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
 
   if (data.status === 'NOT_STARTED') {
     return (
-      <main className="page auction-shell">
+      <main className="page auction-shell big-screen-page">
         {reconnecting && <div className="alert warn">Reconnecting…</div>}
         <div className="card lot-stage broadcast-stage big-screen">
           <span className="broadcast-pill neutral" style={{ marginBottom: '0.8rem' }}>Standby</span>
@@ -103,7 +146,7 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
   const leadingTeamName = lot?.highestBid?.teamName ?? null;
 
   return (
-    <main className="page auction-shell">
+    <main className="page auction-shell big-screen-page">
       {reconnecting && <div className="alert warn" style={{ textAlign: 'center', fontSize: '1.1rem' }}>Reconnecting…</div>}
       {banner && <div className="auction-banner broadcast-banner">{banner}</div>}
 
@@ -133,23 +176,23 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
           <div className="lot-pills">
             <span className="role-pill">{ROLE_LABEL[lot.role] ?? lot.role}</span>
             {lot.priceGroup && <span className="role-pill">{lot.priceGroup}</span>}
-            <span className="role-pill opening">Opening {lot.openingPrice}</span>
+            <span className="role-pill opening">Opening {lot.openingPrice.toLocaleString('en-IN')}</span>
           </div>
 
           <div className={`bid-ticker${lot.highestBid ? '' : ' empty'}`}>
             <div className="bid-ticker-label">{lot.highestBid ? 'Current Highest Bid' : 'Awaiting Opening Bid'}</div>
             {lot.highestBid ? (
               <>
-                <p className="bid-amount">{lot.highestBid.amount}<span className="unit">pts</span></p>
+                <p className="bid-amount">{lot.highestBid.amount.toLocaleString('en-IN')}<span className="unit">pts</span></p>
                 <p className="bid-team">{lot.highestBid.teamName}</p>
               </>
             ) : (
-              <p className="bid-amount no-bid">Opening at {lot.openingPrice}</p>
+              <p className="bid-amount no-bid">Opening at {lot.openingPrice.toLocaleString('en-IN')}</p>
             )}
           </div>
           {data.lastBids.length > 0 && (
             <p className="muted" style={{ fontSize: '1.1rem', margin: '0.8rem 0 0' }}>
-              Last bids: {data.lastBids.map((b) => `${b.teamName} ${b.amount}`).join(' · ')}
+              Last bids: {data.lastBids.map((b) => `${b.teamName} ${b.amount.toLocaleString('en-IN')}`).join(' · ')}
             </p>
           )}
         </div>
@@ -168,10 +211,13 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
           return (
             <div key={t.name} className={`purse-card broadcast-purse${isLeading ? ' leading' : ''}`}>
               <div className="row spread" style={{ gap: '0.4rem' }}>
-                <div className="name">{t.name}</div>
+                <div className="row" style={{ gap: '0.45rem', flexWrap: 'nowrap', minWidth: 0 }}>
+                  <TeamBadge shortCode={t.name.slice(0, 3).toUpperCase()} logoUrl={t.logoUrl ?? null} size="sm" />
+                  <div className="name" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}</div>
+                </div>
                 {isLeading && <span className="broadcast-pill gold" style={{ padding: '0.1rem 0.45rem', fontSize: '0.65rem' }}>Leading</span>}
               </div>
-              <div className="pts">{t.pointsLeft} pts</div>
+              <div className="pts">{t.pointsLeft.toLocaleString('en-IN')} pts</div>
               <div className="muted" style={{ fontSize: '0.82rem' }}>{t.filled}/{t.squadSize} players</div>
               <div className="muted mono-num" style={{ fontSize: '0.78rem' }}>
                 {(['BATSMAN', 'BOWLER', 'ALL_ROUNDER'] as const).map((r) =>

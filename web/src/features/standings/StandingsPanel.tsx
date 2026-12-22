@@ -5,6 +5,7 @@ import type {
   StandingsDetailedRowView,
   TeamOutlookView,
 } from '../../api';
+import { TeamBadge } from '../../shared/ui/components';
 import '../scoring/match-center.css';
 
 function ballsToOvers(balls: number): string {
@@ -24,10 +25,12 @@ export function StandingsAndOutlookPanel({
   standings,
   outlook,
   drawSection,
+  teamLogos,
 }: {
   standings: StandingsDetailView;
   outlook?: QualificationOutlookView;
   drawSection?: React.ReactNode;
+  teamLogos?: Map<string, string | null>;
 }) {
   const [expandedTeam, setExpandedTeam] = useState<string | null>(null);
 
@@ -83,10 +86,17 @@ export function StandingsAndOutlookPanel({
                         <button
                           type="button"
                           className="secondary"
-                          style={{ minHeight: 36, padding: '0.2rem 0.5rem', border: 'none', textAlign: 'left' }}
+                          style={{ minHeight: 36, padding: '0.2rem 0.5rem', border: 'none', textAlign: 'left', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
                           onClick={() => setExpandedTeam(open ? null : r.teamId)}
                           aria-expanded={open}
                         >
+                          {teamLogos && (
+                            <TeamBadge
+                              shortCode={r.teamName.slice(0, 3).toUpperCase()}
+                              logoUrl={teamLogos.get(r.teamName) ?? teamLogos.get(r.teamId) ?? null}
+                              size="sm"
+                            />
+                          )}
                           <strong>{r.teamName}</strong>{' '}
                           <span className="muted" style={{ fontSize: '0.8rem' }}>
                             {r.nrrDetails.length > 0 ? (open ? '▾' : '▸') : ''}
@@ -136,6 +146,11 @@ export function StandingsAndOutlookPanel({
               })}
             </tbody>
           </table>
+        )}
+        {standings.rows.length > 0 && (
+          <p className="muted" style={{ margin: '0.65rem 0 0', fontSize: '0.78rem' }}>
+            NRR = Runs per over scored − Runs per over conceded. Tap a team name for the per-match breakdown.
+          </p>
         )}
       </section>
 

@@ -32,7 +32,7 @@ export function TemplatesPage() {
           </div>
         </div>
       </header>
-      <main className="page">
+      <main className="page utility-screen templates-screen">
         <div className="page-header">
           <div>
             <div className="eyebrow">Reusable Presets</div>
