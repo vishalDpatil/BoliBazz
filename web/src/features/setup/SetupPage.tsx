@@ -242,43 +242,47 @@ export function SetupPage() {
             ))}
           </div>
         );
-        if (isAdvanced) {
-          return (
-            <details key={s.title} className="card" open={sectionErrorCount > 0}>
-              <summary className="row spread" style={{ cursor: 'pointer', listStyle: 'none', fontWeight: 700 }}>
-                <span style={{ fontSize: '1.1rem' }}>{s.title} <span className="muted" style={{ fontSize: '0.85rem', fontWeight: 400 }}>(Optional · click to expand)</span></span>
-                <span className="row" style={{ gap: '0.4rem' }}>
-                  {sectionErrorCount > 0 && <span className="status-pill bad">{sectionErrorCount} issue(s)</span>}
-                  {sectionLocked && <span className="status-pill warn">Partial lock</span>}
-                </span>
-              </summary>
-              <div style={{ marginTop: '0.85rem', paddingTop: '0.6rem', borderTop: '1px solid var(--line)' }}>
-                {grid(visibleFields)}
-              </div>
-            </details>
-          );
-        }
         return (
-          <section key={s.title} className="card">
-            <div className="row spread" style={{ marginBottom: '0.85rem', paddingBottom: '0.6rem', borderBottom: '1px solid var(--line)' }}>
-              <h2 style={{ margin: 0 }}>{s.title}</h2>
-              <div className="row" style={{ gap: '0.4rem' }}>
+          <details key={s.title} className="card" open={sectionErrorCount > 0}>
+            <summary className="row spread" style={{ cursor: 'pointer', listStyle: 'none', fontWeight: 700 }}>
+              <span style={{ fontSize: '1.1rem' }}>
+                {s.title}{' '}
+                <span className="muted" style={{ fontSize: '0.85rem', fontWeight: 400 }}>
+                  ({isAdvanced ? 'Optional · ' : ''}click to expand)
+                </span>
+              </span>
+              <span className="row" style={{ gap: '0.4rem' }}>
                 {sectionErrorCount > 0 && <span className="status-pill bad">{sectionErrorCount} issue(s)</span>}
                 {sectionLocked && <span className="status-pill warn">Partial lock</span>}
-              </div>
+              </span>
+            </summary>
+            <div style={{ marginTop: '0.85rem', paddingTop: '0.6rem', borderTop: '1px solid var(--line)' }}>
+              {isAdvanced ? grid(visibleFields) : (
+                <>
+                  {grid(quickFields)}
+                  {detailFields.length > 0 && (
+                    <details className="setup-inline-advanced" open={detailFields.some((f) => !!errorFor(f.key))}>
+                      <summary>More {s.title.toLowerCase()} settings <span>{detailFields.length} available</span></summary>
+                      {grid(detailFields)}
+                    </details>
+                  )}
+                </>
+              )}
             </div>
-            {grid(quickFields)}
-            {detailFields.length > 0 && (
-              <details className="setup-inline-advanced" open={detailFields.some((f) => !!errorFor(f.key))}>
-                <summary>More {s.title.toLowerCase()} settings <span>{detailFields.length} available</span></summary>
-                {grid(detailFields)}
-              </details>
-            )}
-          </section>
+          </details>
         );
       })}
 
-      <PriceGroupsCard tid={tid!} locked={locks.purse?.reason ?? (archived ? 'Archived' : undefined)} />
+      <details className="card">
+        <summary className="row spread" style={{ cursor: 'pointer', listStyle: 'none', fontWeight: 700 }}>
+          <span style={{ fontSize: '1.1rem' }}>
+            Price groups <span className="muted" style={{ fontSize: '0.85rem', fontWeight: 400 }}>(click to expand)</span>
+          </span>
+        </summary>
+        <div style={{ marginTop: '0.85rem', paddingTop: '0.6rem', borderTop: '1px solid var(--line)' }}>
+          <PriceGroupsCard tid={tid!} locked={locks.purse?.reason ?? (archived ? 'Archived' : undefined)} />
+        </div>
+      </details>
 
       <section className="card">
         <div className="row spread" style={{ gap: '0.8rem', flexWrap: 'wrap' }}>
@@ -309,6 +313,7 @@ export function SetupPage() {
         blockingCount={blocking.length}
         archived={archived}
         onSave={() => save()}
+        statusMessage={message}
       />
     </div>
   );

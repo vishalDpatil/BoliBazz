@@ -29,12 +29,14 @@ export function ImpactBar({
   blockingCount,
   archived,
   onSave,
+  statusMessage,
 }: {
   impact: Impact;
   changes: Preview['changes'];
   blockingCount: number;
   archived: boolean;
   onSave: () => void;
+  statusMessage?: { kind: 'ok' | 'error' | 'warn'; text: string } | null;
 }) {
   const hasChanges = Object.keys(changes).length > 0;
   return (
@@ -92,6 +94,11 @@ export function ImpactBar({
           >
             Save settings
           </button>
+          {statusMessage && (
+            <span className={`status-pill ${statusMessage.kind === 'ok' ? 'ok' : statusMessage.kind === 'error' ? 'bad' : 'warn'}`} role="status">
+              {statusMessage.kind === 'ok' ? '✓ ' : ''}{statusMessage.text}
+            </span>
+          )}
           {blockingCount > 0 && (
             <span id="why-disabled" className="status-pill bad">
               Fix {blockingCount} problem(s) above to save.

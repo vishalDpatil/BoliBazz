@@ -176,6 +176,16 @@ public class ScoringService {
         }
 
         List<DeliveryRow> rows = deliveries.byMatchAndInnings(tid, matchId, innings);
+        // Guard against recording extra balls after a chase has already succeeded.
+        if (!restoringInnings1 && ("2".equals(innings) || (innings.startsWith("SO") && innings.endsWith("B")))) {
+            String prevInn = "2".equals(innings) ? "1" : innings.substring(0, innings.length() - 1);
+            int targetRuns = inningsRuns(tid, matchId, prevInn) + 1;
+            int currentRuns = CorrectionImpact.recalculate(toBalls(rows)).runs();
+            if (currentRuns >= targetRuns) {
+                throw new ApiException(HttpStatus.CONFLICT, "TARGET_REACHED",
+                        "The target has already been reached. Submit the scorecard to finish the match.");
+            }
+        }
         int nextSequence = rows.size() + 1;
         if (body.ballNumber() != nextSequence) {
             throw ApiException.unprocessable("STALE_BALL_NUMBER", "Someone else already scored this ball. Reload to see it.");
@@ -212,9 +222,17 @@ public class ScoringService {
                 && RunCounting.isCompletedRunControl(control) && runs != null) {
             runs = RunCounting.scoredRuns(runs, true);
         }
+        String dismissal = body.dismissal();
+        UUID dismissedId = body.dismissedSquadMemberId();
+        if (control == Control.RETIRED_HURT) {
+            if (dismissedId == null) {
+                throw ApiException.unprocessable("RETIRED_HURT_BATTER_REQUIRED", "Choose which batter retired hurt.");
+            }
+            dismissal = "RETIRED_HURT";
+        }
         Derived derived;
         try {
-            derived = DeliveryOutcome.derive(control, runs, body.dismissal(), m.freeHitPending());
+            derived = DeliveryOutcome.derive(control, runs, dismissal, m.freeHitPending());
         } catch (IllegalArgumentException e) {
             throw ApiException.unprocessable("BALL_INVALID", e.getMessage());
         }
@@ -225,7 +243,7 @@ public class ScoringService {
             throw ApiException.unprocessable("BOWLER_CONSECUTIVE_OVERS",
                     "The same bowler can't bowl two overs in a row. Pick a different bowler for this over.");
         }
-        // BR-SCO-12: the server decides who faces. Only a wicket (incoming batter) or the first ball takes the client's pair.
+        // BR-SCO-12: the server decides who faces. Only a wicket/retired-hurt (incoming batter) or the first ball takes the client's pair.
         UUID striker = body.strikerSquadMemberId();
         UUID nonStriker = body.nonStrikerSquadMemberId();
         if (prev != null && prev.dismissedSquadMemberId() == null) {
@@ -233,13 +251,34 @@ public class ScoringService {
             striker = ends[0];
             nonStriker = ends[1];
         }
+        if (striker != null && striker.equals(nonStriker)) {
+            throw ApiException.unprocessable("DUPLICATE_BATTER", "Striker and non-striker must be different players.");
+        }
+        if (derived.wicketFalls()) {
+            if (dismissedId == null) {
+                dismissedId = striker;
+            }
+            if (dismissedId == null) {
+                throw ApiException.unprocessable("DISMISSED_BATTER_REQUIRED", "Choose which batter was dismissed.");
+            }
+            boolean isStrikerOnly = "BOWLED".equals(dismissal) || "STUMPED".equals(dismissal) || "BOX_OUT".equals(dismissal);
+            if (isStrikerOnly && nonStriker != null && dismissedId.equals(nonStriker)) {
+                throw ApiException.unprocessable("NON_STRIKER_NOT_ELIGIBLE",
+                        "A non-striker can't be " + dismissal.toLowerCase().replace('_', ' ') + ". Only the striker can.");
+            }
+        } else if (control == Control.RETIRED_HURT && soloBatter) {
+            throw ApiException.unprocessable("RETIRED_HURT_NOT_ALLOWED", "The last batter can't retire hurt.");
+        } else if (control != Control.RETIRED_HURT) {
+            dismissedId = null;
+            dismissal = null;
+        }
         int ballInOver = currentBallInOver(rows, derived.legalBall());
         int sequence = deliveries.nextSequence(tid, matchId, innings);
         boolean confirmedThisOver = m.repeatBowlerConfirmedOver() != null && m.repeatBowlerConfirmedOver() == overNumber;
         deliveries.insert(Ids.newId(), tid, matchId, innings, overNumber, ballInOver, sequence,
                 body.bowlerSquadMemberId(), striker, nonStriker,
                 control.name(), derived.batterRuns(), derived.extraRuns(), derived.legalBall(), derived.freeHitNext(),
-                body.dismissedSquadMemberId(), body.dismissal(), confirmedThisOver, actor.name());
+                dismissedId, dismissal, confirmedThisOver, actor.name());
         claim(tid, matchId, device);
         matches.setFreeHitPending(tid, matchId, derived.freeHitNext());
         advanceInningsIfComplete(tid, m, innings, rules, actor, actorId);
@@ -387,14 +426,24 @@ public class ScoringService {
             throw new ApiException(HttpStatus.CONFLICT, "CORRECTION_PENDING",
                     "Resolve the pending correction before submitting the scorecard.");
         }
+        Rules rules = rulesRepo.find(tid).orElseThrow().rules();
         if ("2".equals(m.currentInnings()) && m.resultType() == null && m.winnerTeamId() == null) {
-            Rules rules = rulesRepo.find(tid).orElseThrow().rules();
             resolveNormalInnings2Outcome(tid, m, rules, true, actor, actorId);
             m = matches.findForUpdate(tid, matchId).orElseThrow(ScoringService::matchNotFound);
             if ("SUPER_OVER".equals(m.status())) {
                 return m;
             }
             expectedVersion = m.version();
+        }
+        boolean requireApproval = !Boolean.FALSE.equals(rules.requireOrganizerResultApproval());
+        if (!requireApproval) {
+            if (!matches.setStatus(tid, matchId, "OFFICIAL", expectedVersion)) {
+                throw staleMatch(tid, matchId);
+            }
+            audit.record(tid, actor, actorId, "SCORECARD_SUBMITTED_AUTO_OFFICIAL", "match", matchId, null, Map.of());
+            events.publish(tid, "MATCH", matchId, "RESULT_OFFICIAL", Map.of());
+            standings.onResultOfficial(tid, matchId);
+            return matches.find(tid, matchId).orElseThrow();
         }
         if (!matches.setStatus(tid, matchId, "AWAITING_CONFIRMATION", expectedVersion)) {
             throw staleMatch(tid, matchId);
@@ -547,7 +596,8 @@ public class ScoringService {
             return false;
         }
         int lineupSize = effectiveLineupSize(tid, match, innings);
-        long wickets = rows.stream().filter(row -> !row.voided() && row.dismissedSquadMemberId() != null).count();
+        long wickets = rows.stream().filter(row -> !row.voided() && row.dismissedSquadMemberId() != null
+                && !"RETIRED_HURT".equals(row.outcome())).count();
         return lineupSize != Integer.MAX_VALUE && wickets == lineupSize - 1L;
     }
 
@@ -581,13 +631,14 @@ public class ScoringService {
 
     private static int currentBallInOver(List<DeliveryRow> rows, boolean legal) {
         DeliveryRow last = lastActive(rows);
-        if (!legal) {
-            return last == null ? 0 : last.ballInOver();
-        }
         if (last == null) {
-            return 1;
+            return legal ? 1 : 0;
         }
-        return last.isLegal() && last.ballInOver() >= 6 ? 1 : last.ballInOver() + 1;
+        boolean startingNewOver = last.isLegal() && last.ballInOver() >= 6;
+        if (!legal) {
+            return startingNewOver ? 0 : last.ballInOver();
+        }
+        return startingNewOver ? 1 : last.ballInOver() + 1;
     }
 
     private static boolean overNumberConfirmed(ScoringMatchRow m, int overNumber) {

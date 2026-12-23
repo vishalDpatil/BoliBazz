@@ -46,19 +46,35 @@ public final class DeliveryOutcome {
             }
             case WIDE -> {
                 // BR-SCO-08: 1 penalty run, 0 legal balls, completed runs added as wide extras.
-                if (freeHitActive && dismissalType != null && !"RUN_OUT".equals(dismissalType)) {
+                boolean wicket = dismissalType != null;
+                if (wicket && !"STUMPED".equals(dismissalType) && !"RUN_OUT".equals(dismissalType)) {
+                    throw new IllegalArgumentException("A wide can only be dismissed by a stumping or a run-out.");
+                }
+                if (freeHitActive && wicket && !"RUN_OUT".equals(dismissalType)) {
                     throw new IllegalArgumentException("A wide on a free hit can only be dismissed by a run-out.");
                 }
-                boolean wicket = dismissalType != null;
-                boolean wicketToBowler = wicket && "STUMPED".equals(dismissalType);
+                boolean isStumped = "STUMPED".equals(dismissalType);
+                int running = isStumped ? 0 : r;
                 // BR-SCO-06: a wide carries a pending free hit forward; it doesn't create a new one.
-                yield new Derived(false, 1 + r, 0, 1 + r, r % 2 == 1, wicket, wicketToBowler, freeHitActive);
+                yield new Derived(false, 1 + running, 0, 1 + running, running % 2 == 1, wicket, isStumped, freeHitActive);
             }
             // BR-SCO-02a: legal ball, striker gets the completed runs, odd runs change ends.
             case RUNS -> new Derived(true, r, r, 0, r % 2 == 1, false, false, false);
+            case RETIRED_HURT -> new Derived(false, 0, 0, 0, false, false, false, freeHitActive);
             case WICKET -> {
-                boolean wicketToBowler = !"RUN_OUT".equals(dismissalType);
-                yield new Derived(true, r, r, 0, false, true, wicketToBowler, false);
+                if (dismissalType == null || dismissalType.isBlank()) {
+                    throw new IllegalArgumentException("Choose a valid dismissal type.");
+                }
+                if (!"BOWLED".equals(dismissalType) && !"STUMPED".equals(dismissalType)
+                        && !"RUN_OUT".equals(dismissalType) && !"BOX_OUT".equals(dismissalType)) {
+                    throw new IllegalArgumentException("Choose a valid dismissal type (Bowled, Stumped, Run out, or Box out).");
+                }
+                if (freeHitActive && !"RUN_OUT".equals(dismissalType)) {
+                    throw new IllegalArgumentException("On a free hit, only a run-out is allowed.");
+                }
+                boolean isRunOut = "RUN_OUT".equals(dismissalType);
+                int scored = isRunOut ? r : 0;
+                yield new Derived(true, scored, scored, 0, isRunOut && scored % 2 == 1, true, !isRunOut, false);
             }
         };
     }

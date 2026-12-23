@@ -4,6 +4,7 @@ import com.bolibazz.fixtures.FixtureDtos.MatchScheduleRequest;
 import com.bolibazz.fixtures.FixtureDtos.MatchTeamRef;
 import com.bolibazz.fixtures.FixtureDtos.MatchView;
 import com.bolibazz.fixtures.FixtureDtos.RegenerateResult;
+import com.bolibazz.fixtures.FixtureDtos.RescheduleRequest;
 import com.bolibazz.fixtures.FixtureDtos.WalkoverRequest;
 import com.bolibazz.fixtures.MatchRepository.MatchRow;
 import com.bolibazz.fixtures.rules.KnockoutBracketGenerator;
@@ -91,9 +92,72 @@ public class FixtureService {
                 created.addAll(insertPlayoffShape(tid, rules, teamRows.size()));
             }
         }
+        int order = 1;
+        for (MatchRow row : matches.list(tid)) {
+            matches.setMatchOrder(tid, row.id(), order++);
+        }
         audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "FIXTURES_REGENERATED", "match", tid,
                 Map.of("removed", removed), Map.of("added", created.size()));
         return new RegenerateResult(views(tid, matches.list(tid)), created.size(), removed);
+    }
+
+    /** Single-match reschedule: updates date/time/court + optional reason + optional move in the play sequence. */
+    @Transactional
+    public List<MatchView> reschedule(SessionUser user, UUID tid, UUID matchId, RescheduleRequest body, int expectedVersion) {
+        TournamentRow t = tournamentService.ownedForUpdate(user, tid);
+        TournamentService.requireNotArchived(t);
+        MatchRow target = matches.findForUpdate(tid, matchId).orElseThrow(FixtureService::matchNotFound);
+        if (target.version() != expectedVersion) {
+            throw staleMatch(target);
+        }
+        if (!"SCHEDULED".equals(target.status()) && !"LINEUPS_SET".equals(target.status())) {
+            throw ApiException.unprocessable("RESCHEDULE_NOT_ALLOWED",
+                    "Only unplayed matches (Scheduled or Lineups set) can be rescheduled.");
+        }
+        String reason = body == null || body.reason() == null || body.reason().isBlank() ? null : body.reason().trim();
+        java.time.LocalDate date = body == null ? target.scheduledDate() : body.date();
+        java.time.LocalTime time = body == null ? target.scheduledTime() : body.time();
+        String court = body == null ? target.court() : (body.court() == null || body.court().isBlank() ? null : body.court().trim());
+        if (!matches.reschedule(tid, matchId, date, time, court, reason, expectedVersion)) {
+            throw staleMatch(target);
+        }
+        String move = body == null || body.move() == null ? "NONE" : body.move().trim().toUpperCase();
+        if (!"NONE".equals(move)) {
+            List<MatchRow> all = new ArrayList<>(matches.list(tid));
+            int idx = -1;
+            for (int i = 0; i < all.size(); i++) {
+                if (all.get(i).id().equals(matchId)) {
+                    idx = i;
+                    break;
+                }
+            }
+            if (idx >= 0) {
+                MatchRow item = all.get(idx);
+                if ("MOVE_LATER".equals(move) && idx + 1 < all.size()) {
+                    all.set(idx, all.get(idx + 1));
+                    all.set(idx + 1, item);
+                } else if ("MOVE_EARLIER".equals(move) && idx - 1 >= 0) {
+                    all.set(idx, all.get(idx - 1));
+                    all.set(idx - 1, item);
+                } else if ("MOVE_END".equals(move)) {
+                    all.remove(idx);
+                    int insertAt = all.size();
+                    for (int i = idx; i < all.size(); i++) {
+                        if (!all.get(i).stage().equals(item.stage())) {
+                            insertAt = i;
+                            break;
+                        }
+                    }
+                    all.add(insertAt, item);
+                }
+                for (int i = 0; i < all.size(); i++) {
+                    matches.setMatchOrder(tid, all.get(i).id(), i + 1);
+                }
+            }
+        }
+        audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "MATCH_RESCHEDULED", "match", matchId,
+                null, Map.of("move", move, "reason", reason == null ? "" : reason));
+        return views(tid, matches.list(tid));
     }
 
     private List<MatchRow> insertLeague(UUID tid, List<UUID> teamIds, Rules rules) {
@@ -300,7 +364,7 @@ public class FixtureService {
         return new MatchView(m.id(), m.stage(), round, m.slotLabel(), ref(m.homeTeamId(), teamNames),
                 m.homePlaceholder(), ref(m.awayTeamId(), teamNames), m.awayPlaceholder(), m.bye(), m.scheduledDate(),
                 m.scheduledTime(), m.court(), m.status(), ref(m.winnerTeamId(), teamNames), m.walkoverReason(),
-                ref(m.repeatBowlerTeamId(), teamNames), m.version());
+                ref(m.repeatBowlerTeamId(), teamNames), m.version(), m.matchOrder(), m.rescheduled(), m.rescheduleReason());
     }
 
     private static MatchTeamRef ref(UUID teamId, Map<UUID, String> teamNames) {

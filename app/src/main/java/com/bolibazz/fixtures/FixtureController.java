@@ -39,6 +39,13 @@ public class FixtureController {
         return fixtures.updateSchedule(user, tid, matchId, body, RequestHeaders.parseVersion(ifMatch));
     }
 
+    @PostMapping("/{matchId}/reschedule")
+    public List<MatchView> reschedule(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid,
+                                      @PathVariable UUID matchId, @RequestHeader("If-Match") String ifMatch,
+                                      @RequestBody(required = false) RescheduleRequest body) {
+        return fixtures.reschedule(user, tid, matchId, body, RequestHeaders.parseVersion(ifMatch));
+    }
+
     @PostMapping("/{matchId}/walkover")
     public MatchView walkover(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid,
                               @PathVariable UUID matchId, @RequestHeader("If-Match") String ifMatch,

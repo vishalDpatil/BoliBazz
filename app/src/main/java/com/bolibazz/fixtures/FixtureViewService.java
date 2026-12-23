@@ -38,7 +38,8 @@ public class FixtureViewService {
         boolean lineupSet = "LINEUPS_SET".equals(m.status()) || m.lineupLockedAt() != null;
         return new PublicMatchView(m.id(), m.stage(), round, m.slotLabel(), ref(m.homeTeamId(), teamNames), m.homePlaceholder(),
                 ref(m.awayTeamId(), teamNames), m.awayPlaceholder(), m.bye(), m.scheduledDate(), m.scheduledTime(),
-                m.court(), m.status(), ref(m.winnerTeamId(), teamNames), m.walkoverReason(), lineupSet);
+                m.court(), m.status(), ref(m.winnerTeamId(), teamNames), m.walkoverReason(), lineupSet,
+                m.matchOrder(), m.rescheduled(), m.rescheduleReason());
     }
 
     private static PublicMatchTeamRef ref(UUID teamId, Map<UUID, String> teamNames) {

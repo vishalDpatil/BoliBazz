@@ -118,6 +118,53 @@ public class DeliveryOutcomeTest {
     }
 
     @Test
+    public void RETIRED_HURT_notWicketNotLegalCarriesFreeHit() {
+        Derived d = DeliveryOutcome.derive(Control.RETIRED_HURT, 0, "RETIRED_HURT", true);
+        assertThat(d.legalBall()).isFalse();
+        assertThat(d.teamRuns()).isZero();
+        assertThat(d.batterRuns()).isZero();
+        assertThat(d.extraRuns()).isZero();
+        assertThat(d.wicketFalls()).isFalse();
+        assertThat(d.wicketToBowler()).isFalse();
+        assertThat(d.strikeChanges()).isFalse();
+        assertThat(d.freeHitNext()).isTrue();
+    }
+
+    @Test
+    public void CRICKET_RULES_bowledForcesZeroRunsAndRejectsFreeHit() {
+        Derived bowled = DeliveryOutcome.derive(Control.WICKET, 2, "BOWLED", false);
+        assertThat(bowled.teamRuns()).isZero();
+        assertThat(bowled.batterRuns()).isZero();
+        assertThat(bowled.wicketToBowler()).isTrue();
+        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WICKET, 0, "BOWLED", true))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WICKET, 0, "STUMPED", true))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WICKET, 0, "BOX_OUT", true))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    public void CRICKET_RULES_wideRejectsBowledAndStumpedForcesZeroRunningRuns() {
+        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WIDE, 0, "BOWLED", false))
+                .isInstanceOf(IllegalArgumentException.class);
+        Derived wideStumped = DeliveryOutcome.derive(Control.WIDE, 2, "STUMPED", false);
+        assertThat(wideStumped.teamRuns()).isEqualTo(1);
+        assertThat(wideStumped.extraRuns()).isEqualTo(1);
+        assertThat(wideStumped.strikeChanges()).isFalse();
+        assertThat(wideStumped.wicketToBowler()).isTrue();
+    }
+
+    @Test
+    public void CRICKET_RULES_runOutOddRunsRotatesStrike() {
+        Derived d = DeliveryOutcome.derive(Control.WICKET, 1, "RUN_OUT", true);
+        assertThat(d.teamRuns()).isEqualTo(1);
+        assertThat(d.strikeChanges()).isTrue();
+        assertThat(d.wicketFalls()).isTrue();
+        assertThat(d.wicketToBowler()).isFalse();
+    }
+
+    @Test
     public void BR_SCO_17_wicket_runOutNotCreditedToBowler() {
         Derived d = DeliveryOutcome.derive(Control.WICKET, 1, "RUN_OUT", false);
         assertThat(d.wicketFalls()).isTrue();

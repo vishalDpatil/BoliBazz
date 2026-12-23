@@ -124,6 +124,7 @@ public class SuperOverService {
 
     private List<UUID> dismissedIn(UUID tid, UUID matchId, String innings) {
         return deliveries.byMatchAndInnings(tid, matchId, innings).stream()
+                .filter(d -> !d.voided() && !"RETIRED_HURT".equals(d.outcome()))
                 .map(DeliveryRow::dismissedSquadMemberId).filter(java.util.Objects::nonNull).toList();
     }
 }

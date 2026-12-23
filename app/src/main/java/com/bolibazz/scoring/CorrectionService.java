@@ -243,13 +243,17 @@ public class CorrectionService {
             runs = ((Number) change.get("runs")).intValue();
         } else if (change.get("runsBatter") != null) {
             runs = ((Number) change.get("runsBatter")).intValue();
+        } else if ("WIDE".equals(delivery.outcome()) && control == Control.WIDE) {
+            runs = Math.max(0, delivery.runsExtra() - 1);
         }
         boolean isWicketControl = control == Control.WICKET || control == Control.BOX_OUT;
         String dismissal = change.containsKey("dismissal") ? (String) change.get("dismissal")
-                : (isWicketControl ? delivery.dismissalType() : null);
+                : (control == Control.BOX_OUT ? "BOX_OUT" : (isWicketControl ? delivery.dismissalType() : null));
         UUID dismissedId = change.containsKey("dismissedSquadMemberId")
                 ? (change.get("dismissedSquadMemberId") == null ? null : UUID.fromString((String) change.get("dismissedSquadMemberId")))
-                : (dismissal != null ? delivery.dismissedSquadMemberId() : null);
+                : (dismissal != null
+                        ? (delivery.dismissedSquadMemberId() != null ? delivery.dismissedSquadMemberId() : delivery.strikerSquadMemberId())
+                        : null);
         if (runs != null && rules.lastBatterPlaysAlone()
                 && rules.soloRunCounting() == Rules.SoloRunCounting.PAIRS_ONLY
                 && RunCounting.isCompletedRunControl(control) && soloAtDelivery(tid, match, delivery, rows)) {
@@ -267,7 +271,7 @@ public class CorrectionService {
         UUID battingTeam = battingTeamFor(match, delivery.innings());
         int lineupSize = battingTeam == null ? 0 : lineups.byMatchAndTeam(tid, match.id(), battingTeam).size();
         long wicketsBefore = rows.stream().filter(row -> !row.voided() && row.sequence() < delivery.sequence()
-                && row.dismissedSquadMemberId() != null).count();
+                && row.dismissedSquadMemberId() != null && !"RETIRED_HURT".equals(row.outcome())).count();
         return lineupSize >= 2 && wicketsBefore == lineupSize - 1L;
     }
 

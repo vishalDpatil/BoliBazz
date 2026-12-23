@@ -64,6 +64,14 @@ public class ScorerScoringController {
         return views.view(scorer.tournamentId(), matchId);
     }
 
+    @PostMapping("/overs")
+    public MatchScoringView overs(@AuthenticationPrincipal ScorerUser scorer, @PathVariable UUID matchId,
+                                  @RequestHeader("If-Match") String ifMatch, @RequestBody OversRequest body) {
+        scoring.setOvers(scorer.tournamentId(), matchId, RequestHeaders.parseVersion(ifMatch), body.overs(),
+                Audit.Actor.SCORER, scorer.id());
+        return views.view(scorer.tournamentId(), matchId);
+    }
+
     @PostMapping("/balls")
     public MatchScoringView ball(@AuthenticationPrincipal ScorerUser scorer, @PathVariable UUID matchId,
                                  @RequestHeader("Idempotency-Key") UUID idempotencyKey, @RequestBody BallRequest body,

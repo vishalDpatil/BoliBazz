@@ -7,7 +7,17 @@ import {
   type PublicMatchScoringView,
   type StandingsRow,
 } from '../../api';
-import { CONTROL_LABEL, DISMISSAL_LABEL, MATCH_STATUS_LABEL, inningsLabel, oversDisplay } from './shared';
+import { MATCH_STATUS_LABEL, chaseSummary, inningsLabel, oversDisplay } from './shared';
+import {
+  computeExtras,
+  computeFallOfWickets,
+  computeOverSummaries,
+  computePartnership,
+  computeResultBanner,
+  deliveryChipLabel,
+  deliveryChipTone,
+  deliveryCommentary,
+} from './cricbuzzStats';
 import {
   BattingTable,
   BowlingTable,
@@ -30,10 +40,12 @@ export function PublicScorecardPage() {
   const scoring = useQuery({
     queryKey: ['public-scoring', base],
     queryFn: () => api<PublicMatchScoringView>(base),
+    refetchInterval: 5_000,
   });
   const deliveries = useQuery({
     queryKey: ['public-deliveries', base],
     queryFn: () => api<DeliveryView[]>(`${base}/deliveries`),
+    refetchInterval: 5_000,
   });
   const standings = useQuery({
     queryKey: ['public-standings', code],
@@ -46,6 +58,7 @@ export function PublicScorecardPage() {
   const crr = match.score && match.score.legalBalls > 0
     ? ((match.score.runs * 6) / match.score.legalBalls).toFixed(2)
     : null;
+  const chase = chaseSummary(match.target, match.score, match.oversLimit, match.currentInnings);
   const inn1Summary = deliveries.data && match.currentInnings !== '1'
     ? buildInningsSeries(deliveries.data, '1')
     : null;
@@ -65,6 +78,31 @@ export function PublicScorecardPage() {
   const inn2Bowling = canSplitInnings && inn1TeamId ? match.bowlingCard.filter((b) => b.teamId === inn1TeamId) : [];
   const hasInn2Data = inn2Batting.length > 0 || inn2Bowling.length > 0;
   const hasAnyCard = match.battingCard.length > 0 || match.bowlingCard.length > 0;
+  const allDeliveries = deliveries.data ?? [];
+  const nameById = new Map<string, string>();
+  for (const b of match.battingCard) nameById.set(b.squadMemberId, b.playerName);
+  for (const b of match.bowlingCard) nameById.set(b.squadMemberId, b.playerName);
+  const nameOf = (id: string | null | undefined) => (id ? (nameById.get(id) ?? 'Batter') : '—');
+  const battingLineById = new Map(match.battingCard.map((b) => [b.squadMemberId, b]));
+  const bowlingLineById = new Map(match.bowlingCard.map((b) => [b.squadMemberId, b]));
+  const strikerLine = match.striker ? battingLineById.get(match.striker) : undefined;
+  const nonStrikerLine = match.nonStriker ? battingLineById.get(match.nonStriker) : undefined;
+  const bowlerLine = match.bowler ? bowlingLineById.get(match.bowler) : undefined;
+  const activeInn = match.currentInnings ?? '1';
+  const partnership = computePartnership(allDeliveries, activeInn, nameOf);
+  const overSummaries = computeOverSummaries(allDeliveries, activeInn);
+  const inn1Extras = computeExtras(allDeliveries, '1');
+  const inn2Extras = computeExtras(allDeliveries, '2');
+  const inn1Fow = computeFallOfWickets(allDeliveries, '1', nameOf);
+  const inn2Fow = computeFallOfWickets(allDeliveries, '2', nameOf);
+  const resultBanner = computeResultBanner({
+    deliveries: allDeliveries,
+    inn1TeamName,
+    inn2TeamName,
+    oversLimit: match.oversLimit,
+    playingSide: inn1Batting.length > 0 ? inn1Batting.length : undefined,
+    status: match.status,
+  });
 
   return (
     <div className="viewer-screen public-scorecard-screen">
@@ -96,6 +134,7 @@ export function PublicScorecardPage() {
           </div>
           <div className="mc-score-rates">
             {crr && <span className="mc-rate-chip">CRR <strong>{crr}</strong></span>}
+            {chase?.rrr && <span className="mc-rate-chip target">RRR <strong>{chase.rrr}</strong></span>}
             {match.target != null && <span className="mc-rate-chip target">Target <strong>{match.target}</strong></span>}
           </div>
         </div>
@@ -112,8 +151,69 @@ export function PublicScorecardPage() {
         )}
         <h2 className="mc-score-hero" style={{ margin: 0 }}>
           {match.score ? `${match.score.runs}/${match.score.wickets}` : '—'}
-          {match.score && <span className="mc-score-overs">({oversDisplay(match.score.legalBalls)} ov)</span>}
+          {match.score && <span className="mc-score-overs">({oversDisplay(match.score.legalBalls)} / {match.oversLimit} ov)</span>}
         </h2>
+        {chase && (
+          <p
+            style={{
+              margin: '0.35rem 0 0',
+              fontSize: '0.95rem',
+              fontWeight: 700,
+              color: chase.reached ? '#86efac' : '#fde68a',
+            }}
+          >
+            {chase.text}
+          </p>
+        )}
+        {resultBanner && (
+          <div className="alert ok" style={{ marginTop: '0.65rem', marginBottom: 0, fontWeight: 700 }}>
+            {resultBanner}
+          </div>
+        )}
+        {(match.strikerName || match.nonStrikerName || match.bowlerName) && (
+          <div className="mc-crease-strip" style={{ marginTop: '0.65rem' }}>
+            <div className="mc-crease-item">
+              <span className="mc-crease-label">Striker *</span>
+              <span className="mc-crease-val">
+                {match.strikerName || '—'}
+                {strikerLine && <span className="mc-mono muted" style={{ fontSize: '0.78rem', marginLeft: '0.3rem' }}>{strikerLine.runs} ({strikerLine.ballsFaced})</span>}
+              </span>
+            </div>
+            <div className="mc-crease-item">
+              <span className="mc-crease-label">Non-striker</span>
+              <span className="mc-crease-val">
+                {match.nonStrikerName || '—'}
+                {nonStrikerLine && <span className="mc-mono muted" style={{ fontSize: '0.78rem', marginLeft: '0.3rem' }}>{nonStrikerLine.runs} ({nonStrikerLine.ballsFaced})</span>}
+              </span>
+            </div>
+            <div className="mc-crease-item">
+              <span className="mc-crease-label">Bowler</span>
+              <span className="mc-crease-val">
+                {match.bowlerName || '—'}
+                {bowlerLine && <span className="mc-mono muted" style={{ fontSize: '0.78rem', marginLeft: '0.3rem' }}>{bowlerLine.wickets}-{bowlerLine.runsConceded} ({oversDisplay(bowlerLine.legalBalls)})</span>}
+              </span>
+            </div>
+          </div>
+        )}
+        {allDeliveries.some((d) => !d.voided && d.innings === activeInn) && (
+          <div className="row" style={{ gap: '0.65rem', flexWrap: 'wrap', marginTop: '0.55rem', fontSize: '0.82rem' }}>
+            <span className="mc-meta-chip mc-mono">P’ship: <strong>{partnership.runs} ({partnership.balls})</strong></span>
+            {partnership.lastWicket && (
+              <span className="mc-meta-chip">
+                Last wkt: <strong>{partnership.lastWicket.batterName}</strong> ({partnership.lastWicket.wicketNumber}-{partnership.lastWicket.score}, {partnership.lastWicket.overText} ov)
+              </span>
+            )}
+          </div>
+        )}
+        {overSummaries.length > 0 && (
+          <div className="row" style={{ gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
+            {overSummaries.map((ov) => (
+              <span key={ov.overNumber} className="mc-meta-chip mc-mono" style={{ fontSize: '0.76rem' }}>
+                Ov {ov.overNumber}: <strong>{ov.runs}</strong>r{ov.wickets > 0 ? ` (${ov.wickets}w)` : ''}
+              </span>
+            ))}
+          </div>
+        )}
         {match.freeHitPending && <p className="alert warn" style={{ marginTop: '0.6rem', marginBottom: 0 }}>Free hit</p>}
         {match.lastSixBalls.length > 0 && (
           <div className="ball-strip" style={{ justifyContent: 'flex-start' }}>
@@ -181,38 +281,70 @@ export function PublicScorecardPage() {
           </div>
 
           {(inningsTab === 'all' || inningsTab === '1') && (inn1Batting.length > 0 || inn1Bowling.length > 0) && (
-            <InningsCard
-              inningsLabelText="1st Innings"
-              battingTeamName={inn1TeamName}
-              bowlingTeamName={inn2TeamName}
-              scoreText={
-                hasInn1 && inn1Summary
-                  ? `${inn1Summary.totalRuns}/${inn1Summary.wickets} (${oversDisplay(inn1Summary.legalBalls)} ov)`
-                  : (match.currentInnings === '1' && match.score
-                    ? `${match.score.runs}/${match.score.wickets} (${oversDisplay(match.score.legalBalls)} ov)`
-                    : null)
-              }
-              batting={inn1Batting}
-              bowling={inn1Bowling}
-            />
+            <>
+              <InningsCard
+                inningsLabelText="1st Innings"
+                battingTeamName={inn1TeamName}
+                bowlingTeamName={inn2TeamName}
+                scoreText={
+                  hasInn1 && inn1Summary
+                    ? `${inn1Summary.totalRuns}/${inn1Summary.wickets} (${oversDisplay(inn1Summary.legalBalls)} ov)`
+                    : (match.currentInnings === '1' && match.score
+                      ? `${match.score.runs}/${match.score.wickets} (${oversDisplay(match.score.legalBalls)} ov)`
+                      : null)
+                }
+                batting={inn1Batting}
+                bowling={inn1Bowling}
+              />
+              <div className="card" style={{ padding: '0.65rem 0.9rem', marginTop: '-0.4rem' }}>
+                <p style={{ margin: 0, fontSize: '0.84rem' }}>
+                  <strong>Extras:</strong> <span className="mc-mono">{inn1Extras.label}</span>
+                  {inn1Fow.length > 0 && (
+                    <>
+                      {' · '}
+                      <strong>Fall of wickets:</strong>{' '}
+                      <span className="muted">
+                        {inn1Fow.map((f) => `${f.wicketNumber}-${f.score} (${f.batterName}, ${f.overText})`).join(', ')}
+                      </span>
+                    </>
+                  )}
+                </p>
+              </div>
+            </>
           )}
 
           {(inningsTab === 'all' || inningsTab === '2') && (hasInn2Data || inningsTab === '2') && (
             hasInn2Data ? (
-              <InningsCard
-                inningsLabelText="2nd Innings"
-                battingTeamName={inn2TeamName}
-                bowlingTeamName={inn1TeamName}
-                scoreText={
-                  match.currentInnings === '2' && match.score
-                    ? `${match.score.runs}/${match.score.wickets} (${oversDisplay(match.score.legalBalls)} ov)`
-                    : (inn2Summary && inn2Summary.points.length > 1
-                      ? `${inn2Summary.totalRuns}/${inn2Summary.wickets} (${oversDisplay(inn2Summary.legalBalls)} ov)`
-                      : null)
-                }
-                batting={inn2Batting}
-                bowling={inn2Bowling}
-              />
+              <>
+                <InningsCard
+                  inningsLabelText="2nd Innings"
+                  battingTeamName={inn2TeamName}
+                  bowlingTeamName={inn1TeamName}
+                  scoreText={
+                    match.currentInnings === '2' && match.score
+                      ? `${match.score.runs}/${match.score.wickets} (${oversDisplay(match.score.legalBalls)} ov)`
+                      : (inn2Summary && inn2Summary.points.length > 1
+                        ? `${inn2Summary.totalRuns}/${inn2Summary.wickets} (${oversDisplay(inn2Summary.legalBalls)} ov)`
+                        : null)
+                  }
+                  batting={inn2Batting}
+                  bowling={inn2Bowling}
+                />
+                <div className="card" style={{ padding: '0.65rem 0.9rem', marginTop: '-0.4rem' }}>
+                  <p style={{ margin: 0, fontSize: '0.84rem' }}>
+                    <strong>Extras:</strong> <span className="mc-mono">{inn2Extras.label}</span>
+                    {inn2Fow.length > 0 && (
+                      <>
+                        {' · '}
+                        <strong>Fall of wickets:</strong>{' '}
+                        <span className="muted">
+                          {inn2Fow.map((f) => `${f.wicketNumber}-${f.score} (${f.batterName}, ${f.overText})`).join(', ')}
+                        </span>
+                      </>
+                    )}
+                  </p>
+                </div>
+              </>
             ) : (
               <div className="mc-innings-card">
                 <p className="muted" style={{ margin: 0 }}>2nd innings hasn't started yet.</p>
@@ -237,19 +369,32 @@ export function PublicScorecardPage() {
         </>
       )}
 
-      <h2>Ball history</h2>
+      <h2>Commentary &amp; Ball history</h2>
       <ul className="teamlist">
-        {(deliveries.data ?? []).slice().reverse().map((d) => (
-          <li key={d.id}>
-            <span>
-              Inn {d.innings} · Over {d.overNumber}.{d.ballInOver} · {CONTROL_LABEL[d.control] ?? d.control}
-              {' '}· {d.runsBatter + d.runsExtra} run{d.runsBatter + d.runsExtra === 1 ? '' : 's'}
-              {d.dismissalType && ` · ${DISMISSAL_LABEL[d.dismissalType] ?? d.dismissalType}`}
-              {d.voided && ' · voided'}
-            </span>
-          </li>
-        ))}
-        {(deliveries.data ?? []).length === 0 && <li className="muted">No balls recorded yet.</li>}
+        {allDeliveries
+          .filter((d) => inningsTab === 'all' || d.innings === inningsTab)
+          .slice()
+          .reverse()
+          .map((d) => {
+            const tone = deliveryChipTone(d);
+            return (
+              <li key={d.id} style={d.voided ? { opacity: 0.55 } : undefined}>
+                <span className={`ball-chip${tone ? ` ${tone}` : ''}`} style={{ minWidth: 34, height: 34, fontSize: '0.8rem' }}>
+                  {deliveryChipLabel(d)}
+                </span>
+                <span className="flex-1">
+                  <span className="mc-mono" style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
+                    Inn {d.innings} · {d.overNumber}.{d.ballInOver}
+                  </span>{' '}
+                  <strong>{deliveryCommentary(d)}</strong>
+                  {d.voided && <span className="status-pill bad" style={{ marginLeft: '0.4rem' }}>VOIDED</span>}
+                </span>
+              </li>
+            );
+          })}
+        {allDeliveries.filter((d) => inningsTab === 'all' || d.innings === inningsTab).length === 0 && (
+          <li className="muted">No balls recorded in this innings yet.</li>
+        )}
       </ul>
 
       <h2>Standings</h2>

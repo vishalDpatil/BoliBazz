@@ -80,6 +80,7 @@ export function App() {
             <Route path="/admin" element={<RequireOrganizer><AdminPage /></RequireOrganizer>} />
             <Route path="/templates" element={<RequireOrganizer><TemplatesPage /></RequireOrganizer>} />
             <Route path="/scorer" element={<ScorerHomePage />} />
+            <Route path="/scorer/fixtures/:matchId/lineup/:teamId" element={<LineupPickerPage scope="scorer" />} />
             <Route path="/scorer/matches/:matchId/scoring" element={<LiveScoringPage scope="scorer" />} />
             <Route path="/t/:tid" element={<RequireOrganizer><TournamentLayout /></RequireOrganizer>}>
               <Route index element={<Navigate to="setup" replace />} />

@@ -17,13 +17,17 @@ public final class FixtureDtos {
     public record MatchView(UUID id, String stage, Integer round, String slotLabel, MatchTeamRef homeTeam,
                             String homePlaceholder, MatchTeamRef awayTeam, String awayPlaceholder, boolean bye,
                             LocalDate date, LocalTime time, String court, String status, MatchTeamRef winnerTeam,
-                            String walkoverReason, MatchTeamRef repeatBowlerTeam, int version) {
+                            String walkoverReason, MatchTeamRef repeatBowlerTeam, int version,
+                            Integer matchOrder, boolean rescheduled, String rescheduleReason) {
     }
 
     public record RegenerateResult(List<MatchView> matches, int added, int removed) {
     }
 
     public record MatchScheduleRequest(LocalDate date, LocalTime time, String court) {
+    }
+
+    public record RescheduleRequest(LocalDate date, LocalTime time, String court, String reason, String move) {
     }
 
     public record WalkoverRequest(UUID presentTeamId, String reason) {

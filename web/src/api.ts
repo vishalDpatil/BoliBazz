@@ -98,7 +98,7 @@ export type Me = Schemas['Me'];
 export type NextStep = Schemas['NextStep'];
 export type TournamentSummary = Schemas['TournamentSummary'];
 export type TournamentDetail = Schemas['TournamentDetail'];
-export type Rules = Schemas['Rules'];
+export type Rules = Schemas['Rules'] & { requireOrganizerResultApproval?: boolean };
 export type RuleValue = number | string | boolean | number[] | string[] | null;
 export type Impact = Schemas['Impact'];
 export type Lock = Schemas['Lock'];
@@ -138,7 +138,11 @@ export type SquadAlreadyRecorded = Schemas['SquadAlreadyRecorded'];
 export type SquadReplaceResult = Schemas['SquadReplaceResult'];
 
 // ---- module 4: fixtures and lineups ----
-export type MatchView = Schemas['MatchView'];
+export type MatchView = Schemas['MatchView'] & {
+  matchOrder?: number | null;
+  rescheduled?: boolean;
+  rescheduleReason?: string | null;
+};
 export type RegenerateResult = Schemas['RegenerateResult'];
 export type EligiblePlayerView = Schemas['EligiblePlayerView'];
 export type LineupSubmitResult = Schemas['LineupSubmitResult'];

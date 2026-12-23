@@ -282,7 +282,7 @@ public final class LeaderboardCalculator {
                 PlayerMatchAccumulator striker = map.computeIfAbsent(b.strikerId(), k -> new PlayerMatchAccumulator());
                 striker.batted = true;
                 striker.runs += b.runsBatter();
-                if (b.control() != Control.WIDE) {
+                if (b.control() != Control.WIDE && b.control() != Control.RETIRED_HURT) {
                     striker.ballsFaced++;
                 }
                 if (b.control() == Control.ONE && b.runsBatter() == 1) {
@@ -330,9 +330,10 @@ public final class LeaderboardCalculator {
             return "Out";
         }
         return switch (type) {
+            case "BOWLED" -> "Bowled";
             case "BOX_OUT" -> "Box out";
             case "RUN_OUT" -> "Run out";
-            case "STUMPED_WIDE" -> "Stumped (wide)";
+            case "STUMPED", "STUMPED_WIDE" -> "Stumped";
             default -> type;
         };
     }

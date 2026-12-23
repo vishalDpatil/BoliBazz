@@ -57,6 +57,11 @@ public class LineupService {
     @Transactional(readOnly = true)
     public List<EligiblePlayerView> eligiblePlayers(SessionUser user, UUID tid, UUID matchId, UUID teamId) {
         tournamentService.owned(user, tid);
+        return eligiblePlayersForTournament(tid, matchId, teamId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<EligiblePlayerView> eligiblePlayersForTournament(UUID tid, UUID matchId, UUID teamId) {
         MatchRow m = matches.find(tid, matchId).orElseThrow(FixtureService::matchNotFound);
         teams.find(tid, teamId).orElseThrow(() -> ApiException.notFound("TEAM_NOT_FOUND", "Team not found."));
         requireTeamInMatch(m, teamId);
@@ -76,6 +81,12 @@ public class LineupService {
                                      int expectedVersion) {
         TournamentRow t = tournamentService.ownedForUpdate(user, tid);
         TournamentService.requireNotArchived(t);
+        return submitForTournament(tid, matchId, teamId, squadMemberIds, expectedVersion, Audit.Actor.ORGANIZER, user.id());
+    }
+
+    @Transactional
+    public LineupSubmitResult submitForTournament(UUID tid, UUID matchId, UUID teamId, List<UUID> squadMemberIds,
+                                                  int expectedVersion, Audit.Actor actor, UUID actorId) {
         MatchRow m = matches.findForUpdate(tid, matchId).orElseThrow(FixtureService::matchNotFound);
         if (m.version() != expectedVersion) {
             throw staleMatch(m);
@@ -122,7 +133,7 @@ public class LineupService {
             matches.setLineupLocked(tid, matchId);
         }
 
-        audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "LINEUP_SUBMITTED", "match", matchId,
+        audit.record(tid, actor, actorId, "LINEUP_SUBMITTED", "match", matchId,
                 null, Map.of("teamId", teamId, "size", ids.size()));
         MatchRow finalRow = matches.find(tid, matchId).orElseThrow();
         return new LineupSubmitResult(fixtureService.view(tid, finalRow), ids.size(), headcount.requiredSize(),

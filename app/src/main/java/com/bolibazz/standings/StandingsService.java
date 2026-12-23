@@ -301,6 +301,10 @@ public class StandingsService {
         MatchFigures awayFigures = homeBatsFirst ? innings2 : innings1;
         int homeLineupSize = lineups.byMatchAndTeam(tid, m.id(), m.homeTeamId()).size();
         int awayLineupSize = lineups.byMatchAndTeam(tid, m.id(), m.awayTeamId()).size();
+        boolean lastBatterPlaysAlone = Boolean.TRUE.equals(rules.lastBatterPlaysAlone());
+        // BR-STD-04 / C-13: when lastBatterPlaysAlone is false, an innings is all out at (lineupSize - 1) wickets.
+        int homeWicketsToEnd = lastBatterPlaysAlone ? homeLineupSize : Math.max(1, homeLineupSize - 1);
+        int awayWicketsToEnd = lastBatterPlaysAlone ? awayLineupSize : Math.max(1, awayLineupSize - 1);
         int oversAllotted = m.oversLimit(rules);
         String effectiveResultType = m.resultType();
         if (effectiveResultType == null) {
@@ -316,9 +320,9 @@ public class StandingsService {
         return new OfficialMatchResult(m.id(), m.homeTeamId(), m.awayTeamId(), m.winnerTeamId(),
                 effectiveResultType, bothAbsent,
                 homeFigures.runs(), homeFigures.legalBalls(),
-                homeLineupSize > 0 && homeFigures.wickets() >= homeLineupSize, oversAllotted,
+                homeLineupSize > 0 && homeFigures.wickets() >= homeWicketsToEnd, oversAllotted,
                 awayFigures.runs(), awayFigures.legalBalls(),
-                awayLineupSize > 0 && awayFigures.wickets() >= awayLineupSize, oversAllotted);
+                awayLineupSize > 0 && awayFigures.wickets() >= awayWicketsToEnd, oversAllotted);
     }
 
     private MatchFigures figuresFor(UUID tid, UUID matchId, String innings) {

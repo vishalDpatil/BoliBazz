@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { api, ApiError, type Access, type TournamentDetail, type TournamentSummary } from '../../api';
+import { api, ApiError, type Access, type MatchView, type TournamentDetail, type TournamentSummary } from '../../api';
+import { copyText } from '../../shared/copyText';
 import { BrandMark, SignOutButton } from '../../shared/ui/components';
 import { useTournamentStream } from '../viewer/useTournamentStream';
 
@@ -13,13 +14,37 @@ export function TournamentLayout() {
   const list = useQuery({ queryKey: ['tournaments'], queryFn: () => api<TournamentSummary[]>('/api/v1/tournaments') });
   const current = useQuery({ queryKey: ['tournament', tid], queryFn: () => api<TournamentDetail>(`/api/v1/tournaments/${tid}`) });
   const access = useQuery({ queryKey: ['access', tid], queryFn: () => api<Access>(`/api/v1/tournaments/${tid}/access`) });
+  const fixtures = useQuery({
+    queryKey: ['fixtures', tid],
+    queryFn: () => api<MatchView[]>(`/api/v1/tournaments/${tid}/fixtures`),
+    enabled: Boolean(tid),
+    staleTime: 10_000,
+    refetchInterval: 15_000,
+  });
   const streamStatus = useTournamentStream(access.data?.viewerCode, tid);
   const reconnecting = streamStatus === 'reconnecting';
   const [copied, setCopied] = useState<'code' | 'reg' | null>(null);
   const section = location.pathname.split('/')[3] ?? 'setup';
 
-  function copyQuick(kind: 'code' | 'reg', text: string) {
-    navigator.clipboard.writeText(text);
+  const allMatches = fixtures.data ?? [];
+  const pendingApproval = allMatches.filter((m) => m.status === 'AWAITING_CONFIRMATION');
+  const hasLiveMatch = allMatches.some((m) => m.status === 'LIVE' || m.status === 'SUPER_OVER' || m.status === 'SUSPENDED' || m.status === 'INNINGS2_SUSPENDED');
+  const hasPlayedMatch = allMatches.some((m) => m.status === 'OFFICIAL' || m.status === 'LINEUPS_SET' || m.status === 'RETURNED' || m.status === 'UNDER_CORRECTION');
+  const stageBadge = hasLiveMatch
+    ? { label: 'Live match', tone: 'live' as const }
+    : pendingApproval.length > 0
+      ? { label: `${pendingApproval.length} awaiting approval`, tone: 'warn' as const }
+      : hasPlayedMatch
+        ? { label: 'Matches', tone: 'ok' as const }
+        : allMatches.length > 0
+          ? { label: 'Fixtures ready', tone: 'ok' as const }
+          : current.data?.stage === 'AUCTION'
+            ? { label: 'Auction', tone: 'ok' as const }
+            : { label: 'Setting up', tone: 'ok' as const };
+
+  async function copyQuick(kind: 'code' | 'reg', text: string) {
+    const ok = await copyText(text);
+    if (!ok) return;
     setCopied(kind);
     setTimeout(() => setCopied((c) => (c === kind ? null : c)), 2000);
   }
@@ -56,9 +81,10 @@ export function TournamentLayout() {
           <div className="sidebar-tournament">
             <span className="sidebar-kicker">Current tournament</span>
             <strong>{current.data?.name ?? 'Loading…'}</strong>
-            {current.data?.stage && (
-              <span className="status-pill ok">
-                {current.data.stage === 'SETUP' ? 'Setting up' : current.data.stage === 'AUCTION' ? 'Auction' : 'Matches'}
+            {current.data && (
+              <span className={`status-pill ${stageBadge.tone}`}>
+                {stageBadge.tone === 'live' && <span className="live-dot" aria-hidden />}
+                {stageBadge.label}
               </span>
             )}
           </div>
@@ -104,6 +130,16 @@ export function TournamentLayout() {
               )}
             </div>
           </div>
+          {pendingApproval.length > 0 && (
+            <div className="alert warn" role="status" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem', marginBottom: '1rem' }}>
+              <span>
+                <strong>{pendingApproval.length} match{pendingApproval.length === 1 ? '' : 'es'} awaiting your approval</strong> to become Official and update standings.
+              </span>
+              <Link className="button sm" to={`/t/${tid}/matches/${pendingApproval[0].id}/corrections`}>
+                Review &amp; confirm result →
+              </Link>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

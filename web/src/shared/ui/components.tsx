@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { api, type Credentials } from '../../api';
+import { copyText } from '../copyText';
 
 /** Stadium-broadcast brand crest + wordmark. */
 export function BrandMark({ subtitle }: { subtitle?: string }) {
@@ -59,10 +60,12 @@ export function TempPassword({ creds, onDone }: { creds: Credentials; onDone: ()
       </div>
       <div className="btn-row">
         <button
-          onClick={() => {
-            navigator.clipboard.writeText(share);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
+          onClick={async () => {
+            const ok = await copyText(share);
+            if (ok) {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2000);
+            }
           }}
         >
           {copied ? 'Copied!' : 'Copy'}

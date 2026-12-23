@@ -90,7 +90,7 @@ public final class CorrectionImpact {
             if (wicket) {
                 wickets++;
             }
-            boolean ballFaced = b.control() != Control.WIDE;
+            boolean ballFaced = b.control() != Control.WIDE && b.control() != Control.RETIRED_HURT;
             MatchFigures.BatterFigures bf = batters.getOrDefault(b.strikerId(), new MatchFigures.BatterFigures(0, 0));
             batters.put(b.strikerId(), new MatchFigures.BatterFigures(
                     bf.runs() + b.runsBatter(), bf.ballsFaced() + (ballFaced ? 1 : 0)));
@@ -106,7 +106,7 @@ public final class CorrectionImpact {
 
             freeHitPending = switch (b.control()) {
                 case NO_BALL -> true;
-                case WIDE -> freeHitPending;
+                case WIDE, RETIRED_HURT -> freeHitPending;
                 default -> false;
             };
         }

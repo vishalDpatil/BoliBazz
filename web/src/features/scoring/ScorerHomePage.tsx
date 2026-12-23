@@ -6,6 +6,7 @@ import { useMe } from '../auth/useMe';
 import { ChampionsWall } from '../fixtures/ChampionsWall';
 import { PlayoffBracket } from '../fixtures/PlayoffBracket';
 import { STAGE_LABEL, STATUS_LABEL } from '../fixtures/shared';
+import { MATCH_STATUS_LABEL } from './shared';
 import { useTournamentStream } from '../viewer/useTournamentStream';
 import './match-center.css';
 
@@ -66,6 +67,9 @@ export function ScorerHomePage() {
   }
   const stages = [...byStage.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
   const reconnecting = streamStatus === 'reconnecting';
+  const nextMatch = matches.find(
+    (m) => !m.bye && m.homeTeam && m.awayTeam && (m.status === 'SCHEDULED' || m.status === 'LINEUPS_SET'),
+  );
 
   return (
     <>
@@ -113,11 +117,54 @@ export function ScorerHomePage() {
           finalLink={(matchId) => ({ to: `/scorer/matches/${matchId}/scoring`, label: 'Final Scorecard' })}
         />
 
+        {nextMatch && (
+          <section className="mc-scorebug" aria-label="Next match to score">
+            <div className="mc-scorebug-top">
+              <div className="row" style={{ gap: '0.45rem' }}>
+                <span className="status-pill ok">Next match in sequence</span>
+                {nextMatch.matchOrder != null && (
+                  <span className="mc-meta-chip mc-mono">M{nextMatch.matchOrder}</span>
+                )}
+                {nextMatch.rescheduled && <span className="status-pill warn">Rescheduled</span>}
+              </div>
+              {(nextMatch.date || nextMatch.time) && (
+                <span className="mc-meta-chip mc-mono">
+                  {[nextMatch.date, nextMatch.time].filter(Boolean).join(' · ')}
+                </span>
+              )}
+            </div>
+            <h2 className="mc-display" style={{ margin: '0 0 0.55rem' }}>
+              {nextMatch.homeTeam?.name ?? 'TBD'} v {nextMatch.awayTeam?.name ?? 'TBD'}
+            </h2>
+            {nextMatch.rescheduleReason && (
+              <p className="muted" style={{ margin: '0 0 0.55rem', fontSize: '0.84rem' }}>
+                Rescheduled: {nextMatch.rescheduleReason}
+              </p>
+            )}
+            <div className="row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+              {nextMatch.status === 'LINEUPS_SET' ? (
+                <Link className="button" to={`/scorer/matches/${nextMatch.id}/scoring`}>
+                  Open pre-match &amp; toss →
+                </Link>
+              ) : (
+                <>
+                  <Link className="button" to={`/scorer/fixtures/${nextMatch.id}/lineup/${nextMatch.homeTeam!.teamId}`}>
+                    Set {nextMatch.homeTeam!.name} lineup →
+                  </Link>
+                  <Link className="button secondary" to={`/scorer/fixtures/${nextMatch.id}/lineup/${nextMatch.awayTeam!.teamId}`}>
+                    Set {nextMatch.awayTeam!.name} lineup
+                  </Link>
+                </>
+              )}
+            </div>
+          </section>
+        )}
+
         {fixtures.isLoading && <p className="muted">Loading fixtures…</p>}
         {!fixtures.isLoading && stages.length === 0 && (
           <div className="card">
             <p className="muted" style={{ margin: 0 }}>
-              No fixtures yet. Once the organizer generates fixtures and sets lineups, matches will appear here for live scoring.
+              No fixtures yet. Once the organizer generates fixtures, matches will appear here for lineups, pre-match setup, and live scoring.
             </p>
           </div>
         )}
@@ -141,12 +188,20 @@ export function ScorerHomePage() {
                       : m.status === 'WALKOVER' || m.status === 'ABANDONED_BOTH_ABSENT'
                         ? 'bad'
                         : 'warn';
-                  const canScore = Boolean(m.homeTeam && m.awayTeam && !m.bye && m.status !== 'SCHEDULED');
+                  const canScore = Boolean(
+                    m.homeTeam && m.awayTeam && !m.bye
+                    && m.status !== 'SCHEDULED'
+                    && m.status !== 'WALKOVER'
+                    && m.status !== 'ABANDONED_BOTH_ABSENT',
+                  );
 
                   return (
                     <li key={m.id} className="mc-fixture-item">
                       <div className="mc-fixture-head">
                         <div className="mc-matchup">
+                          {m.matchOrder != null && (
+                            <span className="mc-meta-chip mc-mono" style={{ fontWeight: 800 }}>M{m.matchOrder}</span>
+                          )}
                           <TeamBadge shortCode={initials(home)} logoUrl={logoByName.get(home) ?? null} size="sm" />
                           {m.bye ? (
                             <strong>{home} (bye)</strong>
@@ -159,10 +214,13 @@ export function ScorerHomePage() {
                             </>
                           )}
                         </div>
-                        <span className={`status-pill ${statusTone}`}>
-                          {m.status === 'LIVE' && <span className="live-dot" aria-hidden />}
-                          {STATUS_LABEL[m.status] ?? m.status}
-                        </span>
+                        <div className="row" style={{ gap: '0.4rem' }}>
+                          {m.rescheduled && <span className="status-pill warn">Rescheduled</span>}
+                          <span className={`status-pill ${statusTone}`}>
+                            {(m.status === 'LIVE' || m.status === 'SUPER_OVER') && <span className="live-dot" aria-hidden />}
+                            {MATCH_STATUS_LABEL[m.status] ?? STATUS_LABEL[m.status] ?? m.status}
+                          </span>
+                        </div>
                       </div>
 
                       <div className="mc-meta-row">
@@ -179,15 +237,34 @@ export function ScorerHomePage() {
                       </div>
 
                       {!m.bye && (
-                        <div className="row">
+                        <div className="row" style={{ flexWrap: 'wrap', gap: '0.45rem' }}>
                           {canScore ? (
                             <Link className="button sm" to={`/scorer/matches/${m.id}/scoring`}>
-                              {m.status === 'OFFICIAL' ? 'View scorecard' : 'Score match'}
+                              {m.status === 'OFFICIAL' ? 'View scorecard' : m.status === 'LINEUPS_SET' ? 'Pre-match & toss' : 'Score match'}
                             </Link>
+                          ) : m.homeTeam && m.awayTeam ? (
+                            <>
+                              <Link className="button secondary sm" to={`/scorer/fixtures/${m.id}/lineup/${m.homeTeam.teamId}`}>
+                                Set {m.homeTeam.name} lineup
+                              </Link>
+                              <Link className="button secondary sm" to={`/scorer/fixtures/${m.id}/lineup/${m.awayTeam.teamId}`}>
+                                Set {m.awayTeam.name} lineup
+                              </Link>
+                            </>
                           ) : (
                             <span className="muted" style={{ fontSize: '0.84rem' }}>
-                              Waiting for organizer to set lineups
+                              Waiting for teams to be assigned
                             </span>
+                          )}
+                          {m.status === 'LINEUPS_SET' && m.homeTeam && m.awayTeam && (
+                            <>
+                              <Link className="button secondary sm" to={`/scorer/fixtures/${m.id}/lineup/${m.homeTeam.teamId}`}>
+                                Edit {m.homeTeam.name} lineup
+                              </Link>
+                              <Link className="button secondary sm" to={`/scorer/fixtures/${m.id}/lineup/${m.awayTeam.teamId}`}>
+                                Edit {m.awayTeam.name} lineup
+                              </Link>
+                            </>
                           )}
                           {encCode && (
                             <a
