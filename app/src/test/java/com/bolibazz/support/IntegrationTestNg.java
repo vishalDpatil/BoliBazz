@@ -21,12 +21,14 @@ import org.testng.annotations.BeforeMethod;
         "server.servlet.session.cookie.secure=false",
         "BOLIBAZZ_ADMIN_USERNAME=admin",
         "BOLIBAZZ_ADMIN_INITIAL_PASSWORD=admin-initial-pass",
+        "BOLIBAZZ_SWAGGER_ENABLED=true",
         "bolibazz.export-dir=target/test-exports",
         // Module 2's tests create many organizers/registrations from the same loopback address in one
         // run; the production per-address limits (20/min, 5/min) are too tight for that, so raise them
         // here rather than resetting the limiter before every single HTTP call.
         "bolibazz.auth.max-sign-ins-per-minute=100000",
-        "bolibazz.registration.max-submissions-per-minute=100000"
+        "bolibazz.registration.max-submissions-per-minute=100000",
+        "bolibazz.auth.max-reset-requests-per-minute=100000"
 })
 public abstract class IntegrationTestNg extends AbstractTestNGSpringContextTests {
 
@@ -58,11 +60,16 @@ public abstract class IntegrationTestNg extends AbstractTestNGSpringContextTests
     @Qualifier("registrationLimiter")
     protected FailureRateLimiter registrationLimiter;
 
+    @Autowired
+    @Qualifier("passwordResetLimiter")
+    protected FailureRateLimiter passwordResetLimiter;
+
     @BeforeMethod
     void resetLimiters() {
         viewerLimiter.reset();
         signInLimiter.reset();
         registrationLimiter.reset();
+        passwordResetLimiter.reset();
     }
 
     protected ApiClient anonymous() {
@@ -82,17 +89,18 @@ public abstract class IntegrationTestNg extends AbstractTestNGSpringContextTests
         return c;
     }
 
-    /** Creates an organizer through the admin API, signs in and sets a password: ready to use. */
+    /** Creates an organizer through the admin API, completes the one-time setup link and signs in. */
     protected Organizer newOrganizer(String prefix) {
         String username = (prefix + "-" + UUID.randomUUID().toString().substring(0, 8)).toLowerCase();
         ApiClient.Response created = admin().post("/api/v1/admin/organizers",
                 "{\"username\":\"" + username + "\",\"displayName\":\"" + prefix + "\",\"phone\":\"9876543210\"}").expect(201);
-        String temp = created.json().get("temporaryPassword").asString();
-        ApiClient c = anonymous();
-        c.post("/api/v1/auth/login", "{\"username\":\"" + username + "\",\"password\":\"" + temp + "\"}").expect(200);
+        String path = created.json().get("path").asString();
+        String token = path.substring(path.indexOf("token=") + "token=".length());
         String password = "pw-" + UUID.randomUUID();
-        c.post("/api/v1/auth/change-password",
-                "{\"currentPassword\":\"" + temp + "\",\"newPassword\":\"" + password + "\"}").expect(204);
+        anonymous().post("/api/v1/auth/password-action/complete",
+                "{\"token\":\"" + token + "\",\"newPassword\":\"" + password + "\"}").expect(204);
+        ApiClient c = anonymous();
+        c.post("/api/v1/auth/login", "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}").expect(200);
         return new Organizer(c, username, password, UUID.fromString(created.json().get("id").asString()));
     }
 

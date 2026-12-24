@@ -1,38 +1,48 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { api, ApiError, type AdminTournament, type Credentials, type OrganizerRow } from '../../api';
-import { BrandMark, SignOutButton, TempPassword } from '../../shared/ui/components';
+import { api, ApiError, type ActionLink, type AdminTournament, type OrganizerRow, type ResetRequestRow } from '../../api';
+import { ActionLinkDialog, BrandMark, SignOutButton } from '../../shared/ui/components';
 
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong.');
 
 export function AdminPage() {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ['organizers'], queryFn: () => api<OrganizerRow[]>('/api/v1/admin/organizers') });
+  const resetRequests = useQuery({
+    queryKey: ['password-reset-requests'],
+    queryFn: () => api<ResetRequestRow[]>('/api/v1/admin/password-reset-requests'),
+  });
   const all = useQuery({ queryKey: ['admin-tournaments'], queryFn: () => api<AdminTournament[]>('/api/v1/admin/tournaments') });
   const [form, setForm] = useState({ username: '', displayName: '', phone: '' });
-  const [shown, setShown] = useState<Credentials | null>(null);
+  const [shown, setShown] = useState<ActionLink | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['organizers'] });
+    qc.invalidateQueries({ queryKey: ['password-reset-requests'] });
     qc.invalidateQueries({ queryKey: ['admin-tournaments'] });
   };
   const create = useMutation({
-    mutationFn: () => api<Credentials>('/api/v1/admin/organizers', { method: 'POST', body: form }),
-    onSuccess: (c) => {
-      setShown(c);
+    mutationFn: () => api<ActionLink>('/api/v1/admin/organizers', { method: 'POST', body: form }),
+    onSuccess: (link) => {
+      setShown(link);
       setForm({ username: '', displayName: '', phone: '' });
       refresh();
     },
   });
 
   async function act(fn: () => Promise<unknown>) {
+    if (busy) return;
     setError(null);
+    setBusy(true);
     try {
       await fn();
       refresh();
     } catch (e) {
       setError(errText(e));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -59,11 +69,11 @@ export function AdminPage() {
     <>
       <header className="topbar">
         <div className="inner">
-          <Link to="/" aria-label="BoliBazz home">
+          <Link to="/admin" aria-label="BoliBazz admin home">
             <BrandMark />
           </Link>
           <div className="row">
-            <Link className="button secondary sm" to="/">← My tournaments</Link>
+            <Link className="button secondary sm" to="/change-password">Change password</Link>
             <SignOutButton />
           </div>
         </div>
@@ -82,14 +92,62 @@ export function AdminPage() {
             <span className="kpi-value accent">{list.data?.length ?? '—'}</span>
           </div>
           <div className="stat-card">
+            <span className="muted" style={{ fontSize: '0.82rem' }}>Reset requests</span>
+            <span className="kpi-value warn">{resetRequests.data?.length ?? '—'}</span>
+          </div>
+          <div className="stat-card">
             <span className="muted" style={{ fontSize: '0.82rem' }}>Tournaments</span>
             <span className="kpi-value gold">{all.data?.length ?? '—'}</span>
           </div>
         </div>
 
         {error && <div className="alert error" role="alert">{error}</div>}
-        {shown && <TempPassword creds={shown} onDone={() => setShown(null)} />}
+        {shown && <ActionLinkDialog link={shown} onDone={() => setShown(null)} />}
 
+        {(resetRequests.isError || list.isError || all.isError) && (
+          <div className="alert error" role="alert">
+            {errText(resetRequests.error ?? list.error ?? all.error)}
+          </div>
+        )}
+        {(resetRequests.data?.length ?? 0) > 0 && (
+          <>
+            <h2>Password reset requests</h2>
+            {resetRequests.data?.map((req) => (
+              <div key={req.id} className="card row spread">
+                <div>
+                  <div className="row" style={{ gap: '0.5rem' }}>
+                    <strong>{req.displayName}</strong>
+                    <span className="muted mono" style={{ fontSize: '0.85rem' }}>@{req.username}</span>
+                    <span className="status-pill warn">Pending</span>
+                  </div>
+                  <div className="muted" style={{ fontSize: '0.85rem', marginTop: '0.2rem' }}>
+                    Requested {new Date(req.createdAt).toLocaleString('en-IN')}
+                  </div>
+                </div>
+                <div className="row">
+                  <button
+                    className="sm"
+                    disabled={busy}
+                    onClick={() => act(async () => setShown(await api<ActionLink>(`/api/v1/admin/password-reset-requests/${req.id}/reset`, { method: 'POST' })))}
+                  >
+                    Generate reset link
+                  </button>
+                  <button
+                    className="secondary sm"
+                    disabled={busy}
+                    onClick={() => window.confirm(`Dismiss password reset request for ${req.username}?`)
+                      && act(() => api(`/api/v1/admin/password-reset-requests/${req.id}/dismiss`, { method: 'POST' }))}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            ))}
+          </>
+        )}
+
+        <h2>All accounts</h2>
+        {list.isLoading && <p className="muted">Loading accounts…</p>}
         {list.data?.length === 0 && (
           <div className="empty-state">
             <strong>No organizers yet</strong>
@@ -108,19 +166,19 @@ export function AdminPage() {
                 </span>
               </div>
               <div className="muted" style={{ fontSize: '0.88rem', marginTop: '0.2rem' }}>
-                {o.tournaments} tournament(s)
+                {o.platformAdmin ? 'Platform admin' : `${o.tournaments} tournament(s)`}
               </div>
             </div>
             {!o.platformAdmin && (
               <div className="row">
-                <button className="secondary sm" onClick={() => window.confirm(`Reset ${o.username}'s password? Their open sessions end.`)
-                  && act(async () => setShown(await api<Credentials>(`/api/v1/admin/organizers/${o.id}/reset-password`, { method: 'POST' })))}>
+                <button className="secondary sm" disabled={busy || o.status !== 'ACTIVE'} onClick={() => window.confirm(`Reset ${o.username}'s password? Their open sessions end and you'll get a one-time reset link.`)
+                  && act(async () => setShown(await api<ActionLink>(`/api/v1/admin/organizers/${o.id}/reset-password`, { method: 'POST' })))}>
                   Reset password
                 </button>
                 {o.status === 'ACTIVE'
-                  ? <button className="danger sm" onClick={() => window.confirm(`Disable ${o.username}? They are signed out at once.`)
+                  ? <button className="danger sm" disabled={busy} onClick={() => window.confirm(`Disable ${o.username}? They are signed out at once.`)
                       && act(() => api(`/api/v1/admin/organizers/${o.id}/disable`, { method: 'POST' }))}>Disable</button>
-                  : <button className="secondary sm" onClick={() => act(() => api(`/api/v1/admin/organizers/${o.id}/enable`, { method: 'POST' }))}>Enable</button>}
+                  : <button className="secondary sm" disabled={busy} onClick={() => act(() => api(`/api/v1/admin/organizers/${o.id}/enable`, { method: 'POST' }))}>Enable</button>}
               </div>
             )}
           </div>
@@ -143,10 +201,11 @@ export function AdminPage() {
             <label htmlFor="op">Phone (private, optional)</label>
             <input id="op" inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </div>
-          <button type="submit" disabled={create.isPending}>Add organizer</button>
+          <button type="submit" disabled={create.isPending}>Create organizer &amp; get setup link</button>
         </form>
 
         <h2>All tournaments</h2>
+        {all.isLoading && <p className="muted">Loading tournaments…</p>}
         {all.data?.length === 0 && (
           <div className="empty-state">
             <strong>No tournaments yet</strong>
@@ -160,7 +219,7 @@ export function AdminPage() {
                 @{t.ownerUsername} · {t.stage} · {t.status} · {new Date(t.createdAt).toLocaleDateString('en-IN')}
               </div>
             </div>
-            <button className="danger sm" onClick={() => permanentDelete(t)}>Delete permanently</button>
+            <button className="danger sm" disabled={busy} onClick={() => permanentDelete(t)}>Delete permanently</button>
           </div>
         ))}
       </main>

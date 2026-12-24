@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useMe } from './features/auth/useMe';
 
@@ -8,6 +8,8 @@ const lazyNamed = <T extends Record<string, React.ComponentType<any>>, K extends
 ) => lazy(() => loader().then((m) => ({ default: m[name] })));
 
 const LoginPage = lazyNamed(() => import('./features/auth/LoginPage'), 'LoginPage');
+const ForgotPasswordPage = lazyNamed(() => import('./features/auth/ForgotPasswordPage'), 'ForgotPasswordPage');
+const SetPasswordPage = lazyNamed(() => import('./features/auth/SetPasswordPage'), 'SetPasswordPage');
 const ChangePasswordPage = lazyNamed(() => import('./features/auth/ChangePasswordPage'), 'ChangePasswordPage');
 const TournamentsPage = lazyNamed(() => import('./features/tournaments/TournamentsPage'), 'TournamentsPage');
 const TournamentLayout = lazyNamed(() => import('./features/tournaments/TournamentLayout'), 'TournamentLayout');
@@ -42,14 +44,78 @@ const ViewerOverviewPage = lazyNamed(() => import('./features/viewer/ViewerOverv
 const PublicSquadsPage = lazyNamed(() => import('./features/viewer/PublicSquadsPage'), 'PublicSquadsPage');
 const ChampionsWallPreviewPage = lazyNamed(() => import('./features/fixtures/ChampionsWallPreviewPage'), 'ChampionsWallPreviewPage');
 
-/** Organizer screens: signed in, password already changed. */
+class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(_error: unknown, _info: ErrorInfo) {
+    // Handled by fallback UI below.
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <main className="page narrow" style={{ paddingTop: '2.5rem' }}>
+          <div className="card card-elevated">
+            <h1>Something went wrong</h1>
+            <p className="muted">The page hit an unexpected error or a new version was deployed.</p>
+            <button type="button" onClick={() => window.location.reload()}>Reload page</button>
+          </div>
+        </main>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function AuthErrorFallback({ onRetry }: { onRetry: () => void }) {
+  return (
+    <main className="page narrow" style={{ paddingTop: '2.5rem' }}>
+      <div className="card card-elevated">
+        <div className="alert error" role="alert">Could not reach the server. Check your connection and try again.</div>
+        <button type="button" onClick={onRetry}>Retry</button>
+      </div>
+    </main>
+  );
+}
+
+/** Organizer screens: signed in, password already changed, not platform admin. */
 function RequireOrganizer({ children }: { children: ReactNode }) {
   const me = useMe();
   const location = useLocation();
   if (me.isLoading) return <p className="page muted">Loading…</p>;
+  if (me.isError) return <AuthErrorFallback onRetry={() => me.refetch()} />;
   if (!me.data) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   if (me.data.mustChangePassword) return <Navigate to="/change-password" replace />;
   if (me.data.roles.includes('SCORER')) return <Navigate to="/scorer" replace />;
+  if (me.data.roles.includes('PLATFORM_ADMIN')) return <Navigate to="/admin" replace />;
+  return <>{children}</>;
+}
+
+/** Platform admin screens: signed in, password already changed, PLATFORM_ADMIN role only. */
+function RequireAdmin({ children }: { children: ReactNode }) {
+  const me = useMe();
+  const location = useLocation();
+  if (me.isLoading) return <p className="page muted">Loading…</p>;
+  if (me.isError) return <AuthErrorFallback onRetry={() => me.refetch()} />;
+  if (!me.data) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (me.data.mustChangePassword) return <Navigate to="/change-password" replace />;
+  if (me.data.roles.includes('SCORER')) return <Navigate to="/scorer" replace />;
+  if (!me.data.roles.includes('PLATFORM_ADMIN')) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
+/** Scorer screens: signed in as SCORER with password already changed. */
+function RequireScorer({ children }: { children: ReactNode }) {
+  const me = useMe();
+  const location = useLocation();
+  if (me.isLoading) return <p className="page muted">Loading…</p>;
+  if (me.isError) return <AuthErrorFallback onRetry={() => me.refetch()} />;
+  if (!me.data) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (me.data.mustChangePassword) return <Navigate to="/change-password" replace />;
+  if (!me.data.roles.includes('SCORER')) {
+    return <Navigate to={me.data.roles.includes('PLATFORM_ADMIN') ? '/admin' : '/'} replace />;
+  }
   return <>{children}</>;
 }
 
@@ -58,9 +124,12 @@ export function App() {
     <>
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <div id="main-content" tabIndex={-1}>
-        <Suspense fallback={<p className="page muted">Loading…</p>}>
+        <ErrorBoundary>
+          <Suspense fallback={<p className="page muted">Loading…</p>}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/set-password" element={<SetPasswordPage />} />
             <Route path="/change-password" element={<ChangePasswordPage />} />
             <Route path="/v" element={<ViewerEntryPage />} />
             <Route path="/preview/champions-wall" element={<ChampionsWallPreviewPage />} />
@@ -77,11 +146,11 @@ export function App() {
             </Route>
             <Route path="/r/:token" element={<RegistrationFormPage />} />
             <Route path="/" element={<RequireOrganizer><TournamentsPage /></RequireOrganizer>} />
-            <Route path="/admin" element={<RequireOrganizer><AdminPage /></RequireOrganizer>} />
+            <Route path="/admin" element={<RequireAdmin><AdminPage /></RequireAdmin>} />
             <Route path="/templates" element={<RequireOrganizer><TemplatesPage /></RequireOrganizer>} />
-            <Route path="/scorer" element={<ScorerHomePage />} />
-            <Route path="/scorer/fixtures/:matchId/lineup/:teamId" element={<LineupPickerPage scope="scorer" />} />
-            <Route path="/scorer/matches/:matchId/scoring" element={<LiveScoringPage scope="scorer" />} />
+            <Route path="/scorer" element={<RequireScorer><ScorerHomePage /></RequireScorer>} />
+            <Route path="/scorer/fixtures/:matchId/lineup/:teamId" element={<RequireScorer><LineupPickerPage scope="scorer" /></RequireScorer>} />
+            <Route path="/scorer/matches/:matchId/scoring" element={<RequireScorer><LiveScoringPage scope="scorer" /></RequireScorer>} />
             <Route path="/t/:tid" element={<RequireOrganizer><TournamentLayout /></RequireOrganizer>}>
               <Route index element={<Navigate to="setup" replace />} />
               <Route path="setup" element={<SetupPage />} />
@@ -101,7 +170,8 @@ export function App() {
             </Route>
             <Route path="*" element={<main className="page"><h1>Page not found</h1><a href="/">Go home</a></main>} />
           </Routes>
-        </Suspense>
+          </Suspense>
+        </ErrorBoundary>
       </div>
     </>
   );

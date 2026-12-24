@@ -61,7 +61,14 @@ public final class CorrectionImpact {
             }
         }
 
-        if (correctedEndIdx != -1 && correctedEndIdx < correctedList.size() - 1
+        int lastActiveIdx = -1;
+        for (int i = correctedList.size() - 1; i >= 0; i--) {
+            if (!correctedList.get(i).voided()) {
+                lastActiveIdx = i;
+                break;
+            }
+        }
+        if (correctedEndIdx != -1 && correctedEndIdx < lastActiveIdx
                 && (originalEndIdx == -1 || correctedEndIdx < originalEndIdx)) {
             return Classification.LATER_BALLS_NOW_INVALID;
         }

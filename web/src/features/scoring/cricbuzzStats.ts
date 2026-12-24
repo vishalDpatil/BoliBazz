@@ -137,7 +137,7 @@ export function computePartnership(
   let balls = 0;
   for (let i = rows.length - 1; i >= 0; i--) {
     const d = rows[i];
-    if (d.dismissedSquadMemberId && d.control !== 'RETIRED_HURT') break;
+    if (d.dismissedSquadMemberId) break;
     runs += d.runsBatter + d.runsExtra;
     if (d.isLegal) balls += 1;
   }
@@ -202,6 +202,11 @@ export function computeResultBanner(params: {
   if (inn1Runs > inn2Runs) {
     const margin = inn1Runs - inn2Runs;
     return `${t1} won by ${margin} run${margin === 1 ? '' : 's'}`;
+  }
+  const hasSuperOver = status === 'SUPER_OVER'
+    || deliveries.some((d) => !d.voided && d.innings.startsWith('SO'));
+  if (hasSuperOver) {
+    return status === 'OFFICIAL' ? 'Decided by Super Over' : 'Match tied · Super Over';
   }
   return 'Match tied';
 }

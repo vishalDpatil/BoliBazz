@@ -56,6 +56,17 @@ export function LineupPickerPage({ scope = 'organizer' }: { scope?: 'organizer' 
     setInitialized(true);
   }, [initialized, players.data, rules.data]);
 
+  if (fixtures.isError || rules.isError || players.isError) {
+    const err = fixtures.error ?? rules.error ?? players.error;
+    return (
+      <div className={isScorer ? 'page' : ''}>
+        <div className="alert error" role="alert">
+          {err instanceof ApiError ? err.message : 'Could not load lineup.'}
+        </div>
+        <Link className="button secondary" to={backPath}>Back</Link>
+      </div>
+    );
+  }
   const match = fixtures.data?.find((m) => m.id === matchId);
   if (!match || !rules.data || !players.data) return <p className={isScorer ? 'page muted' : 'muted'}>Loading lineup…</p>;
 

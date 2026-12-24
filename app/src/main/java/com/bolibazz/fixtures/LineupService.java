@@ -88,6 +88,9 @@ public class LineupService {
     public LineupSubmitResult submitForTournament(UUID tid, UUID matchId, UUID teamId, List<UUID> squadMemberIds,
                                                   int expectedVersion, Audit.Actor actor, UUID actorId) {
         MatchRow m = matches.findForUpdate(tid, matchId).orElseThrow(FixtureService::matchNotFound);
+        if (!"SCHEDULED".equals(m.status()) && !"LINEUPS_SET".equals(m.status())) {
+            throw ApiException.unprocessable("LINEUP_LOCKED", "Lineups can't be changed after the toss.");
+        }
         if (m.version() != expectedVersion) {
             throw staleMatch(m);
         }

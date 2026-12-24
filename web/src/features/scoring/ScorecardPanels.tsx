@@ -22,7 +22,7 @@ export function buildInningsSeries(rows: DeliveryView[], innings: string) {
   sorted.forEach((d, idx) => {
     totalRuns += d.runsBatter + d.runsExtra;
     if (d.isLegal) legalBalls += 1;
-    const isWicket = Boolean(d.dismissalType);
+    const isWicket = Boolean(d.dismissalType) && d.control !== 'RETIRED_HURT';
     if (isWicket) wickets += 1;
     points.push({
       ball: idx + 1,

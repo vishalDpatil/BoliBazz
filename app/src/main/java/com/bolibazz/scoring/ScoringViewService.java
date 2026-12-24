@@ -90,8 +90,8 @@ public class ScoringViewService {
         matches.find(tid, matchId).orElseThrow(ScoringService::matchNotFound);
         return deliveries.byMatch(tid, matchId).stream()
                 .map(r -> new DeliveryView(r.id(), r.innings(), r.overNumber(), r.ballInOver(), r.sequence(), r.outcome(),
-                        r.runsBatter(), r.runsExtra(), r.isLegal(), r.freeHit(), r.dismissedSquadMemberId(),
-                        r.dismissalType(), r.voided(), r.enteredBy()))
+                        r.runsBatter(), r.runsExtra(), r.isLegal(), r.freeHit(), r.bowlerSquadMemberId(),
+                        r.dismissedSquadMemberId(), r.dismissalType(), r.voided(), r.enteredBy()))
                 .toList();
     }
 
@@ -222,6 +222,7 @@ public class ScoringViewService {
 
     @Transactional(readOnly = true)
     public List<PublicDeliveryView> publicDeliveries(UUID tid, UUID matchId) {
+        matches.find(tid, matchId).orElseThrow(ScoringService::matchNotFound);
         return deliveries.byMatch(tid, matchId).stream()
                 .map(r -> new PublicDeliveryView(r.id(), r.innings(), r.overNumber(), r.ballInOver(), r.sequence(),
                         r.outcome(), r.runsBatter(), r.runsExtra(), r.isLegal(), r.freeHit(), r.dismissedSquadMemberId(),

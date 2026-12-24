@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { api, type Applicant, type BulkApproveResult, type PoolStatus, type PriceGroup } from '../../api';
+import { copyText } from '../../shared/copyText';
 import { ROLE_LABEL } from '../../shared/labels';
 import { useAction } from '../../shared/useAction';
 import { ReplacementList, RefundsLedger } from './ApplicantLedgers';
@@ -54,7 +55,11 @@ export function ApplicantsPage() {
       const role = a.approvedRole ?? (a.declaredBatting && a.declaredBowling ? 'ALL_ROUNDER' : a.declaredBatting ? 'BATSMAN' : 'BOWLER');
       return `"${a.name.replace(/"/g, '""')}",${a.status},${role},${a.jerseySize ?? 'M'}`;
     });
-    await navigator.clipboard.writeText([header, ...rows].join('\n'));
+    const ok = await copyText([header, ...rows].join('\n'));
+    if (!ok) {
+      setBulkNotice('Could not copy jersey sizes to clipboard.');
+      return;
+    }
     setCopiedCsv(true);
     setTimeout(() => setCopiedCsv(false), 2000);
   };

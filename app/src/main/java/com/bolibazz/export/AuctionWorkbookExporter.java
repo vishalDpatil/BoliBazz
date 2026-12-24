@@ -313,9 +313,9 @@ final class AuctionWorkbookExporter {
 
     private static void writeHeaderBanner(Sheet sheet, CellStyle bold, String title, String asOf) {
         Row r0 = sheet.createRow(0);
-        r0.createCell(0).setCellValue(title);
+        r0.createCell(0).setCellValue(safeCellText(title));
         r0.getCell(0).setCellStyle(bold);
-        sheet.createRow(1).createCell(0).setCellValue(asOf);
+        sheet.createRow(1).createCell(0).setCellValue(safeCellText(asOf));
     }
 
     private static void writeRow(Sheet sheet, int rowIdx, CellStyle style, Object... vals) {
@@ -326,11 +326,23 @@ final class AuctionWorkbookExporter {
             if (v instanceof Number num) {
                 cell.setCellValue(num.doubleValue());
             } else {
-                cell.setCellValue(v == null ? "" : v.toString());
+                cell.setCellValue(safeCellText(v == null ? "" : v.toString()));
             }
             if (style != null) {
                 cell.setCellStyle(style);
             }
         }
+    }
+
+    /** Neutralize spreadsheet formula prefixes (=, +, -, @, tab, CR) on text cells. */
+    private static String safeCellText(String s) {
+        if (s == null || s.isEmpty()) {
+            return "";
+        }
+        char first = s.charAt(0);
+        if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+            return "'" + s;
+        }
+        return s;
     }
 }

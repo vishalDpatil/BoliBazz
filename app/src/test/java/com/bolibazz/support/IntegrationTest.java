@@ -20,6 +20,7 @@ import org.springframework.test.context.DynamicPropertySource;
         "server.servlet.session.cookie.secure=false",
         "BOLIBAZZ_ADMIN_USERNAME=admin",
         "BOLIBAZZ_ADMIN_INITIAL_PASSWORD=admin-initial-pass",
+        "BOLIBAZZ_SWAGGER_ENABLED=true",
         "bolibazz.export-dir=target/test-exports"
 })
 public abstract class IntegrationTest {
@@ -48,10 +49,15 @@ public abstract class IntegrationTest {
     @Qualifier("signInLimiter")
     protected FailureRateLimiter signInLimiter;
 
+    @Autowired
+    @Qualifier("passwordResetLimiter")
+    protected FailureRateLimiter passwordResetLimiter;
+
     @BeforeEach
     void resetLimiters() {
         viewerLimiter.reset();
         signInLimiter.reset();
+        passwordResetLimiter.reset();
     }
 
     protected ApiClient anonymous() {
@@ -71,17 +77,18 @@ public abstract class IntegrationTest {
         return c;
     }
 
-    /** Creates an organizer through the admin API, signs in and sets a password: ready to use. */
+    /** Creates an organizer through the admin API, completes the one-time setup link and signs in. */
     protected Organizer newOrganizer(String prefix) {
         String username = (prefix + "-" + UUID.randomUUID().toString().substring(0, 8)).toLowerCase();
         ApiClient.Response created = admin().post("/api/v1/admin/organizers",
                 "{\"username\":\"" + username + "\",\"displayName\":\"" + prefix + "\",\"phone\":\"9876543210\"}").expect(201);
-        String temp = created.json().get("temporaryPassword").asString();
-        ApiClient c = anonymous();
-        c.post("/api/v1/auth/login", "{\"username\":\"" + username + "\",\"password\":\"" + temp + "\"}").expect(200);
+        String path = created.json().get("path").asString();
+        String token = path.substring(path.indexOf("token=") + "token=".length());
         String password = "pw-" + UUID.randomUUID();
-        c.post("/api/v1/auth/change-password",
-                "{\"currentPassword\":\"" + temp + "\",\"newPassword\":\"" + password + "\"}").expect(204);
+        anonymous().post("/api/v1/auth/password-action/complete",
+                "{\"token\":\"" + token + "\",\"newPassword\":\"" + password + "\"}").expect(204);
+        ApiClient c = anonymous();
+        c.post("/api/v1/auth/login", "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}").expect(200);
         return new Organizer(c, username, password, UUID.fromString(created.json().get("id").asString()));
     }
 

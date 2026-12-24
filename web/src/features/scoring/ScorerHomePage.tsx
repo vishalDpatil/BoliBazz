@@ -54,6 +54,16 @@ export function ScorerHomePage() {
   const logoByName = new Map((viewerSummary.data?.teams ?? []).map((t) => [t.name, t.logoUrl ?? null]));
 
   if (me.isLoading) return <p className="page muted">Loading…</p>;
+  if (me.isError) {
+    return (
+      <main className="page narrow" style={{ paddingTop: '2.5rem' }}>
+        <div className="card card-elevated">
+          <div className="alert error" role="alert">Could not reach the server. Check your connection and try again.</div>
+          <button type="button" onClick={() => me.refetch()}>Retry</button>
+        </div>
+      </main>
+    );
+  }
   if (!me.data) return <Navigate to="/login" replace />;
   if (me.data.mustChangePassword) return <Navigate to="/change-password" replace />;
   if (!me.data.roles.includes('SCORER')) return <Navigate to="/" replace />;

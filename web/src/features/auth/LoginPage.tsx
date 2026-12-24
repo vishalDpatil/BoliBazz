@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, ApiError, type Me } from '../../api';
 import { BrandMark } from '../../shared/ui/components';
 
@@ -12,6 +12,11 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [asScorer, setAsScorer] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const locationState = location.state as { notice?: string; from?: string } | null;
+  const notice = locationState?.notice;
+  const rawFrom = locationState?.from;
+  const safeFrom = rawFrom && rawFrom.startsWith('/') && !rawFrom.startsWith('//') && rawFrom !== '/login' ? rawFrom : null;
   const qc = useQueryClient();
 
   async function submit(e: FormEvent) {
@@ -30,7 +35,13 @@ export function LoginPage() {
         body: { username, password },
       });
       qc.setQueryData(['me'], r.user);
-      navigate(r.mustChangePassword ? '/change-password' : '/');
+      if (r.mustChangePassword) {
+        navigate('/change-password');
+      } else if (r.user.roles.includes('PLATFORM_ADMIN')) {
+        navigate(safeFrom && safeFrom.startsWith('/admin') ? safeFrom : '/admin');
+      } else {
+        navigate(safeFrom && !safeFrom.startsWith('/admin') && !safeFrom.startsWith('/scorer') ? safeFrom : '/');
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not sign in. Check your connection.');
     } finally {
@@ -57,6 +68,7 @@ export function LoginPage() {
                 onClick={() => setAsScorer(true)}>I'm a scorer</button>
       </div>
 
+      {notice && !asScorer && !error && <div className="alert" role="status">{notice}</div>}
       {error && <div className="alert error" role="alert">{error}</div>}
 
       <form onSubmit={submit} className="card card-elevated">
@@ -78,6 +90,13 @@ export function LoginPage() {
         <button type="submit" disabled={busy} style={{ width: '100%' }}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
+        {!asScorer && (
+          <div style={{ textAlign: 'center', marginTop: '0.85rem' }}>
+            <Link to="/forgot-password" className="muted" style={{ fontSize: '0.9rem' }}>
+              Forgot password?
+            </Link>
+          </div>
+        )}
       </form>
 
       <div className="card" style={{ textAlign: 'center', padding: '0.85rem 1rem' }}>

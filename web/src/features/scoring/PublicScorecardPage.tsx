@@ -66,8 +66,21 @@ export function PublicScorecardPage() {
     ? buildInningsSeries(deliveries.data, '2')
     : null;
   const hasInn1 = inn1Summary && inn1Summary.points.length > 1;
-  const inn1TeamName = match.currentInnings === '1' ? match.battingTeamName : match.bowlingTeamName;
-  const inn2TeamName = match.currentInnings === '2' ? match.battingTeamName : match.bowlingTeamName;
+  const isSuperOverInnings = Boolean(match.currentInnings?.startsWith('SO'));
+  const inn1TeamName = match.currentInnings === '1'
+    ? match.battingTeamName
+    : match.currentInnings === '2'
+      ? match.bowlingTeamName
+      : isSuperOverInnings
+        ? (match.currentInnings?.endsWith('B') ? match.battingTeamName : match.bowlingTeamName)
+        : match.homeTeamName;
+  const inn2TeamName = match.currentInnings === '2'
+    ? match.battingTeamName
+    : match.currentInnings === '1'
+      ? match.bowlingTeamName
+      : isSuperOverInnings
+        ? (match.currentInnings?.endsWith('B') ? match.bowlingTeamName : match.battingTeamName)
+        : match.awayTeamName;
   const { inn1TeamId, inn2TeamId } = resolveInningsTeamIds(match, standings.data ?? [], inn1TeamName, inn2TeamName);
   const canSplitInnings = Boolean(inn1TeamId);
   const inn1Batting = canSplitInnings ? match.battingCard.filter((b) => b.teamId === inn1TeamId) : match.battingCard;
@@ -100,7 +113,6 @@ export function PublicScorecardPage() {
     inn1TeamName,
     inn2TeamName,
     oversLimit: match.oversLimit,
-    playingSide: inn1Batting.length > 0 ? inn1Batting.length : undefined,
     status: match.status,
   });
 
@@ -115,7 +127,10 @@ export function PublicScorecardPage() {
               : 'Live scorecard'}
           </h1>
         </div>
-        <Link className="button secondary sm" to={`/v/${enc}/big-screen?matchId=${matchId}`}>Big screen</Link>
+        <div className="row" style={{ gap: '0.45rem' }}>
+          <Link className="button secondary sm" to={`/v/${enc}/fixtures`}>← Fixtures</Link>
+          <Link className="button secondary sm" to={`/v/${enc}/big-screen?matchId=${matchId}`}>Big screen</Link>
+        </div>
       </div>
 
       <section className="mc-scorebug">

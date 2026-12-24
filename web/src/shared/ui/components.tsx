@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { api, type Credentials } from '../../api';
+import { api, type ActionLink, type Credentials } from '../../api';
 import { copyText } from '../copyText';
 
 /** Stadium-broadcast brand crest + wordmark. */
@@ -30,9 +30,14 @@ export function SignOutButton() {
     <button
       className="secondary sm"
       onClick={async () => {
-        await api('/api/v1/auth/logout', { method: 'POST' });
-        qc.clear();
-        navigate('/login');
+        try {
+          await api('/api/v1/auth/logout', { method: 'POST' });
+        } catch {
+          // Always clear local state and return to sign-in even if the network call fails.
+        } finally {
+          qc.clear();
+          navigate('/login');
+        }
       }}
     >
       Sign out
@@ -74,6 +79,91 @@ export function TempPassword({ creds, onDone }: { creds: Credentials; onDone: ()
           Share on WhatsApp
         </a>
         <button className="secondary" onClick={onDone}>Done</button>
+      </div>
+    </div>
+  );
+}
+
+/** A one-time setup or reset link shown once, with Copy link, Copy message, and WhatsApp share. */
+export function ActionLinkDialog({ link, onDone }: { link: ActionLink; onDone: () => void }) {
+  const [copyState, setCopyState] = useState<'idle' | 'link' | 'message' | 'failedLink' | 'failedMessage'>('idle');
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const timerRef = useRef<number | null>(null);
+  const onDoneRef = useRef(onDone);
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
+
+  const safePath = link.path.startsWith('/') ? link.path : `/${link.path}`;
+  const fullUrl = `${window.location.origin}${safePath}`;
+  const isSetup = link.purpose === 'SETUP';
+  const share = isSetup
+    ? `BoliBazz organizer account ready\nUsername: ${link.username}\nSet your password here (valid 24h, one-time use):\n${fullUrl}`
+    : `BoliBazz password reset\nUsername: ${link.username}\nReset your password here (valid 24h, one-time use):\n${fullUrl}`;
+
+  useEffect(() => {
+    const el = dialogRef.current;
+    el?.focus();
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onDoneRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, [link.path]);
+
+  async function copy(text: string, kind: 'link' | 'message') {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    const ok = await copyText(text);
+    setCopyState(ok ? kind : kind === 'link' ? 'failedLink' : 'failedMessage');
+    timerRef.current = window.setTimeout(() => setCopyState('idle'), 2500);
+  }
+
+  return (
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      className="card card-elevated"
+      role="dialog"
+      aria-label={isSetup ? 'Setup link' : 'Reset link'}
+      style={{ borderColor: 'rgba(251, 191, 36, 0.45)' }}
+    >
+      <div className="card-header">
+        <div>
+          <div className="eyebrow" style={{ color: 'var(--gold)' }}>
+            {isSetup ? 'One-time setup link' : 'One-time reset link'}
+          </div>
+          <p style={{ margin: '0.2rem 0 0' }}>
+            <strong>@{link.username}</strong>: share this link (valid for 24 hours, shown once)
+          </p>
+        </div>
+        <span className="status-pill warn">Shown once</span>
+      </div>
+      <div style={{ marginBottom: '0.85rem' }}>
+        <input
+          type="text"
+          readOnly
+          aria-label={isSetup ? 'One-time setup URL' : 'One-time reset URL'}
+          className="code"
+          value={fullUrl}
+          onFocus={(e) => e.currentTarget.select()}
+          style={{ width: '100%', margin: 0, fontSize: '0.85rem' }}
+        />
+      </div>
+      <div className="btn-row">
+        <button type="button" onClick={() => copy(fullUrl, 'link')}>
+          {copyState === 'link' ? 'Link copied!' : copyState === 'failedLink' ? 'Copy failed — select manually' : 'Copy link'}
+        </button>
+        <button type="button" className="secondary" onClick={() => copy(share, 'message')}>
+          {copyState === 'message' ? 'Message copied!' : copyState === 'failedMessage' ? 'Copy failed' : 'Copy message'}
+        </button>
+        <a className="button secondary" href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer">
+          Share on WhatsApp
+        </a>
+        <button type="button" className="secondary" onClick={onDone}>Done</button>
       </div>
     </div>
   );

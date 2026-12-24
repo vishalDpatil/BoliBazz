@@ -6,16 +6,21 @@ import '../scoring/match-center.css';
 export function ViewerEntryPage() {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
     setError(null);
     try {
       await api('/api/v1/viewer/resolve', { method: 'POST', body: { code } });
       navigate(`/v/${code.replace(/[\s-]/g, '').toUpperCase()}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not check the code.');
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -36,14 +41,17 @@ export function ViewerEntryPage() {
               className="mc-mono"
               style={{ fontSize: '1.15rem', letterSpacing: '0.12em', textAlign: 'center' }}
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
               placeholder="K7MQ X3PA"
               autoCapitalize="characters"
               autoComplete="off"
+              maxLength={12}
               required
             />
           </div>
-          <button type="submit" style={{ width: '100%' }}>Watch</button>
+          <button type="submit" disabled={busy || !code.trim()} style={{ width: '100%' }}>
+            {busy ? 'Checking…' : 'Watch'}
+          </button>
         </form>
       </div>
     </main>

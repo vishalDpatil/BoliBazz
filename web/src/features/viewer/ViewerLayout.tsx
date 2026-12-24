@@ -28,6 +28,7 @@ export function ViewerLayout() {
   }
 
   const reconnecting = streamStatus === 'reconnecting';
+  const isKnockout = summary.data?.format === 'KNOCKOUT';
 
   return (
     <div className="viewer-shell">
@@ -40,10 +41,13 @@ export function ViewerLayout() {
               {summary.data?.tournamentName ?? 'Tournament'}
             </strong>
           </Link>
-          <span className={`status-pill ${reconnecting ? 'warn' : 'live'}`} style={{ flexShrink: 0 }}>
-            <span className={`live-dot${reconnecting ? ' reconnecting' : ''}`} aria-hidden />
-            {reconnecting ? 'Reconnecting…' : 'Live'}
-          </span>
+          <div className="row" style={{ gap: '0.5rem', flexShrink: 0, flexWrap: 'nowrap' }}>
+            <Link className="button secondary sm" to={`/v/${enc}/big-screen`}>Big screen</Link>
+            <span className={`status-pill ${reconnecting ? 'warn' : 'live'}`}>
+              <span className={`live-dot${reconnecting ? ' reconnecting' : ''}`} aria-hidden />
+              {reconnecting ? 'Reconnecting…' : 'Live'}
+            </span>
+          </div>
         </div>
       </header>
       <main className="page viewer-page">
@@ -52,10 +56,9 @@ export function ViewerLayout() {
           <NavLink className="mobile-dup" to={`/v/${enc}/auction`}>Auction</NavLink>
           <NavLink className="mobile-dup" to={`/v/${enc}/squads`}>Squads</NavLink>
           <NavLink className="mobile-dup" to={`/v/${enc}/fixtures`}>Fixtures</NavLink>
-          <NavLink className="mobile-dup" to={`/v/${enc}/standings`}>Standings</NavLink>
+          {!isKnockout && <NavLink className="mobile-dup" to={`/v/${enc}/standings`}>Standings</NavLink>}
           <NavLink to={`/v/${enc}/leaderboards`}>Leaderboards</NavLink>
           <NavLink to={`/v/${enc}/exports`}>Exports</NavLink>
-          <NavLink to={`/v/${enc}/big-screen`}>Big screen</NavLink>
         </nav>
         <Outlet />
       </main>
@@ -89,14 +92,16 @@ export function ViewerLayout() {
           </svg>
           <span>Fixtures</span>
         </NavLink>
-        <NavLink to={`/v/${enc}/standings`}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-            <path d="M6 4h12v6a6 6 0 0 1-12 0V4z" />
-            <path d="M12 16v4M8 20h8" />
-          </svg>
-          <span>Standings</span>
-        </NavLink>
+        {!isKnockout && (
+          <NavLink to={`/v/${enc}/standings`}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+              <path d="M6 4h12v6a6 6 0 0 1-12 0V4z" />
+              <path d="M12 16v4M8 20h8" />
+            </svg>
+            <span>Standings</span>
+          </NavLink>
+        )}
       </nav>
     </div>
   );

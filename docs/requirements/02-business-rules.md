@@ -22,6 +22,9 @@ Example used throughout: **6 teams × 8 players = 48 places**, 5 overs per side.
 | BR-ACC-05 | Contact details, pending registrations, registration fees, refunds and top-up cash records are private to the organizer. | Brief §2, C-30 |
 | BR-ACC-06 | The organizer can regenerate the viewer code and reset or disable the scorer login; old credentials stop working immediately. | C-39 |
 | BR-ACC-07 | Viewers can see live bids, virtual purses, sales, squads, fixtures, live scorecards, ball history, results, standings, the bracket, leaderboards, the qualification outlook and the Big screen display. | Brief §2, C-45, C-48, C-49 |
+| BR-ACC-08 | The platform admin role is governance-only (`ROLE_ADMIN`, not `ROLE_ORGANIZER`). Admins manage organizer accounts, password reset requests, and platform-level tournament visibility/deletion, and cannot create or run tournaments or templates (HTTP 403). | C-51, C-75 |
+| BR-ACC-09 | Creating an organizer account or resetting an organizer's password issues a one-time, 24-hour shareable URL (`/set-password?token=...`). Tokens are stored SHA-256 hashed, work once, and issuing a new link invalidates any prior unused link. Resetting ends all open sessions immediately. | C-51, C-75 |
+| BR-ACC-10 | Organizers who forget their password can submit a rate-limited request on `/forgot-password` with a generic confirmation message (no username enumeration). Pending requests appear on `/admin` for the admin to issue a reset link or dismiss. Signed-in admins and organizers can change their own password anytime via `/change-password`. | C-75 |
 
 ## 2. Tournament setup and reuse (SET)
 

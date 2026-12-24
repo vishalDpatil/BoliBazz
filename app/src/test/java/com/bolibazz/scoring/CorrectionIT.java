@@ -135,15 +135,15 @@ public class CorrectionIT extends ScoringTestSupport {
         assertThat(suspendedView.get("status").asString()).isEqualTo("INNINGS2_SUSPENDED");
         assertThat(suspendedView.get("currentInnings").asString()).isEqualTo("1");
 
-        // Finish restored innings 1, then close innings 1 -> resumes innings 2 with existing ball preserved.
-        JsonNode afterRestoredBall = ball(api, base, 2, "ONE", a0, h0, h1);
+        // Finish restored innings 1 (2 runs -> target 3 so innings 2's 2-run ball hasn't reached the target yet).
+        JsonNode afterRestoredBall = ball(api, base, 2, "TWO", a0, h0, h1);
         JsonNode resumed = api.post(base + "/close-innings-1", "{}",
                 "If-Match", String.valueOf(afterRestoredBall.get("version").asInt())).expect(200).json();
         assertThat(resumed.get("status").asString()).isEqualTo("LIVE");
         assertThat(resumed.get("currentInnings").asString()).isEqualTo("2");
         assertThat(resumed.get("score").get("runs").asInt()).isEqualTo(2);
         assertThat(resumed.get("score").get("legalBalls").asInt()).isEqualTo(1);
-        assertThat(resumed.get("target").asInt()).isEqualTo(2);
+        assertThat(resumed.get("target").asInt()).isEqualTo(3);
 
         JsonNode afterInn2Ball2 = ball(api, base, 2, "ONE", h0, a0, a1);
         assertThat(afterInn2Ball2.get("score").get("runs").asInt()).isEqualTo(3);

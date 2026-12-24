@@ -434,7 +434,11 @@ public class ApplicantService {
 
     private TournamentRow byToken(String token) {
         String t = token == null ? "" : token.trim();
-        return tournaments.findByRegistrationToken(t).orElseThrow(ApplicantService::invalidToken);
+        TournamentRow row = tournaments.findByRegistrationToken(t).orElseThrow(ApplicantService::invalidToken);
+        if ("ARCHIVED".equals(row.status())) {
+            throw invalidToken();
+        }
+        return row;
     }
 
     private Rules currentRules(UUID tid) {

@@ -564,7 +564,7 @@
 @media (max-width: 620px) {
   .viewer-hero { align-items: flex-start; padding: 1.25rem; }
   .viewer-hero-badge { display: none; }
-  .viewer-hero-title { font-size: 3rem; max-width: 8ch; }
+  .viewer-hero-title { font-size: clamp(1.75rem, 7vw, 2.5rem); max-width: none; }
 }
 
 .mc-stat-grid {

@@ -17,12 +17,14 @@ export async function copyText(text: string): Promise<boolean> {
     el.style.left = '-9999px';
     el.style.opacity = '0';
     document.body.appendChild(el);
-    el.focus();
-    el.select();
-    el.setSelectionRange(0, text.length);
-    const ok = document.execCommand('copy');
-    document.body.removeChild(el);
-    return ok;
+    try {
+      el.focus();
+      el.select();
+      el.setSelectionRange(0, text.length);
+      return document.execCommand('copy');
+    } finally {
+      el.remove();
+    }
   } catch {
     return false;
   }

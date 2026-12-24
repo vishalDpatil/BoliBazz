@@ -18,4 +18,7 @@ export const championsWallPreviewMatch: MatchView = {
   winnerTeam: { teamId: '00000000-0000-0000-0000-000000000002', name: 'Rising Stars' },
   repeatBowlerTeam: { teamId: '00000000-0000-0000-0000-000000000002', name: 'Rising Stars' },
   walkoverReason: '',
+  matchOrder: 1,
+  rescheduled: false,
+  rescheduleReason: '',
 };

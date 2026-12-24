@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ApiError, api, newKey, type CorrectionRequestView, type DeliveryView, type MatchScoringView, type MatchView } from '../../api';
+import { ApiError, api, newKey, type CorrectionRequestView, type DeliveryView, type MatchScoringView, type MatchView, type RulesView } from '../../api';
 import { useAction } from '../../shared/useAction';
 import { BallHistoryList, type ProposedDeliveryCorrection } from './BallHistoryList';
 import {
@@ -41,6 +41,10 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
     queryKey: [scope === 'organizer' ? 'fixtures' : 'scorer-fixtures', scope === 'organizer' ? tid : 'scorer'],
     queryFn: () => api<MatchView[]>(scope === 'organizer' ? `/api/v1/tournaments/${tid}/fixtures` : '/api/v1/scorer/fixtures'),
   });
+  const rulesQuery = useQuery({
+    queryKey: scope === 'organizer' ? ['rules', tid] : ['scorer-rules'],
+    queryFn: () => api<RulesView>(scope === 'organizer' ? `/api/v1/tournaments/${tid}/rules` : '/api/v1/scorer/rules'),
+  });
   const currentFixture = fixturesList.data?.find((f) => f.id === matchId);
   const tossTeams = [currentFixture?.homeTeam, currentFixture?.awayTeam]
     .filter((t): t is NonNullable<typeof t> => Boolean(t?.teamId && t?.name))
@@ -70,6 +74,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   const [ballStriker, setBallStriker] = useState('');
   const [ballNonStriker, setBallNonStriker] = useState('');
   const [ballBowler, setBallBowler] = useState('');
+  const [specialBowlerPermission, setSpecialBowlerPermission] = useState(false);
   const [editingCrease, setEditingCrease] = useState(false);
   const [showSuperOver, setShowSuperOver] = useState(false);
   const [superOverWinner, setSuperOverWinner] = useState('');
@@ -100,15 +105,64 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   const currentOverDeliveries = activeInningsDeliveries.filter((d) => d.overNumber === currentOverNumber);
   const currentOverLegalCount = currentOverDeliveries.filter((d) => d.isLegal).length;
 
+  // Per-bowler over counts in the current innings (for rule-based bowler filtering, C-76).
+  const oversByBowler = new Map<string, Set<number>>();
+  for (const d of activeInningsDeliveries) {
+    if (!d.bowlerSquadMemberId) continue;
+    let set = oversByBowler.get(d.bowlerSquadMemberId);
+    if (!set) {
+      set = new Set<number>();
+      oversByBowler.set(d.bowlerSquadMemberId, set);
+    }
+    set.add(d.overNumber);
+  }
+  const patternType = rulesQuery.data?.rules.bowlingPatternType ?? 'FRESH_EVERY_OVER';
+  const customPattern = rulesQuery.data?.rules.bowlingPattern ?? null;
+  const bowlerOversCount = (id: string) => {
+    const s = oversByBowler.get(id);
+    if (!s) return 0;
+    return [...s].filter((ov) => overJustCompleted || ov < currentOverNumber).length;
+  };
+  const canBowlUnderRule = (id: string) => {
+    const nextCount = bowlerOversCount(id) + 1;
+    if (patternType !== 'CUSTOM' || !customPattern || customPattern.length === 0) {
+      return nextCount <= 1;
+    }
+    const maxCap = Math.max(...customPattern);
+    if (nextCount > maxCap) return false;
+    if (nextCount >= 2) {
+      for (let k = 2; k <= nextCount; k++) {
+        const allowedSlots = customPattern.filter((cap) => cap >= k).length;
+        const usedByOthers = [...oversByBowler.entries()]
+          .filter(([otherId]) => otherId !== id && bowlerOversCount(otherId) >= k)
+          .length;
+        if (usedByOthers + 1 > allowedSlots) return false;
+      }
+    }
+    return true;
+  };
+  const isNormalInnings = currentMatch?.currentInnings === '1' || currentMatch?.currentInnings === '2';
+  const hasUsedUpBowlers = isNormalInnings && bowlingRoster.some((p) => !canBowlUnderRule(p.squadMemberId));
+  const visibleBowlers = bowlingRoster.filter((p) => {
+    if (!isNormalInnings || specialBowlerPermission) return true;
+    if (!overJustCompleted && p.squadMemberId === currentMatch?.bowler) return true;
+    return canBowlUnderRule(p.squadMemberId);
+  });
+
   useEffect(() => {
     setBallStriker('');
     setBallNonStriker('');
     setBallBowler('');
+    setSpecialBowlerPermission(false);
     setEditingCrease(false);
     setPendingControl(null);
     setExtraWicket('NONE');
     setShowCustomRuns(false);
   }, [currentMatch?.currentInnings]);
+
+  useEffect(() => {
+    setSpecialBowlerPermission(false);
+  }, [currentOverNumber]);
 
   useEffect(() => {
     if (!currentMatch) return;
@@ -230,11 +284,15 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   const availableIncomingBatters = battingRoster.filter(
     (p) => !outBatterIds.has(p.squadMemberId) && p.squadMemberId !== effectiveStriker && p.squadMemberId !== effectiveNonStriker,
   );
+  const oversComplete = Boolean(currentMatch?.score && currentMatch.oversLimit && currentMatch.score.legalBalls >= currentMatch.oversLimit * 6);
   const needsOpeningPair = !lastActiveDelivery && (!effectiveStriker || !effectiveNonStriker || effectiveStriker === effectiveNonStriker || !effectiveBowler);
   const needsIncomingBatter = Boolean(lastActiveDelivery) && availableIncomingBatters.length > 0 && (!effectiveStriker || !effectiveNonStriker);
-  const needsNewBowler = overJustCompleted && (!ballBowler || ballBowler === lastOverBowlerId);
+  const needsNewBowler = overJustCompleted && !oversComplete && (!ballBowler || ballBowler === lastOverBowlerId);
   const chase = chaseSummary(currentMatch?.target, currentMatch?.score, currentMatch?.oversLimit, currentMatch?.currentInnings);
-  const scoringLocked = needsOpeningPair || needsIncomingBatter || needsNewBowler || Boolean(chase?.reached);
+  const isSecondInnings = currentMatch?.currentInnings === '2' || Boolean(currentMatch?.currentInnings?.endsWith('B'));
+  const allOut = Boolean(lastActiveDelivery) && availableIncomingBatters.length === 0 && (!effectiveStriker || !effectiveNonStriker);
+  const inningsFinished = Boolean(chase?.reached) || (isSecondInnings && (oversComplete || allOut));
+  const scoringLocked = needsOpeningPair || needsIncomingBatter || needsNewBowler || inningsFinished;
 
   function hasCreaseReady() {
     return !scoringLocked;
@@ -279,6 +337,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
       ballNumber, control, runs: runValue,
       strikerSquadMemberId: strikerId || null, nonStrikerSquadMemberId: nonStrikerId || null,
       bowlerSquadMemberId: bowlerId || null,
+      ...(specialBowlerPermission ? { specialBowlerPermission: true } : {}),
     };
     if (needsDismissed) {
       body.dismissal = control === 'RETIRED_HURT' ? 'RETIRED_HURT' : (dismissal ?? dismissalType);
@@ -451,9 +510,17 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
           </div>
         </div>
 
-        {chase?.reached && match.status === 'LIVE' && (
+        {match.status === 'RETURNED' && (
+          <div className="alert warn" style={{ marginTop: '0.7rem', marginBottom: 0 }}>
+            <strong>Scorecard returned for correction.</strong> Review or propose ball corrections below, then re-submit.
+            <div className="row" style={{ marginTop: '0.5rem' }}>
+              <button type="button" onClick={submitScorecard} disabled={busy}>Re-submit scorecard</button>
+            </div>
+          </div>
+        )}
+        {inningsFinished && match.status === 'LIVE' && (
           <div className="alert ok" style={{ marginTop: '0.7rem', marginBottom: 0 }}>
-            <strong>Target reached!</strong> Submit the scorecard below to finish the match.
+            <strong>{chase?.reached ? 'Target reached!' : 'Innings complete!'}</strong> Submit the scorecard below to finish the match.
             <div className="row" style={{ marginTop: '0.5rem' }}>
               <button type="button" onClick={submitScorecard} disabled={busy}>Submit scorecard</button>
             </div>
@@ -687,8 +754,10 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                 The previous over’s bowler cannot bowl consecutive overs. No ball can be logged until you pick a bowler.
               </p>
               <div className="mc-chip-grid">
-                {bowlingRoster.map((p) => {
+                {visibleBowlers.map((p) => {
                   const isPrev = p.squadMemberId === lastOverBowlerId;
+                  const usedCount = bowlerOversCount(p.squadMemberId);
+                  const overLimitNote = !canBowlUnderRule(p.squadMemberId) ? ` (${usedCount} ov)` : '';
                   return (
                     <button
                       key={p.squadMemberId}
@@ -697,11 +766,24 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                       disabled={isPrev}
                       onClick={() => setBallBowler(p.squadMemberId)}
                     >
-                      {p.name}{isPrev ? ' (last over)' : ''}
+                      {p.name}{isPrev ? ' (last over)' : overLimitNote}
                     </button>
                   );
                 })}
               </div>
+              {hasUsedUpBowlers && (
+                <div className="row" style={{ marginTop: '0.6rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="secondary sm"
+                    onClick={() => setSpecialBowlerPermission((v) => !v)}
+                  >
+                    {specialBowlerPermission
+                      ? 'Hide already-bowled players'
+                      : 'Special permission: allow already-used bowler'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -740,16 +822,30 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                   <label htmlFor="setup-bowler">Bowler *</label>
                   <select id="setup-bowler" value={ballBowler} onChange={(e) => setBallBowler(e.target.value)}>
                     <option value="">Select bowler…</option>
-                    {bowlingRoster.map((p) => (
-                      <option
-                        key={p.squadMemberId}
-                        value={p.squadMemberId}
-                        disabled={overJustCompleted && p.squadMemberId === lastOverBowlerId}
-                      >
-                        {p.name}{overJustCompleted && p.squadMemberId === lastOverBowlerId ? ' (last over)' : ''}
-                      </option>
-                    ))}
+                    {visibleBowlers.map((p) => {
+                      const usedCount = bowlerOversCount(p.squadMemberId);
+                      const overLimitNote = !canBowlUnderRule(p.squadMemberId) ? ` (${usedCount} ov)` : '';
+                      return (
+                        <option
+                          key={p.squadMemberId}
+                          value={p.squadMemberId}
+                          disabled={overJustCompleted && p.squadMemberId === lastOverBowlerId}
+                        >
+                          {p.name}{overJustCompleted && p.squadMemberId === lastOverBowlerId ? ' (last over)' : overLimitNote}
+                        </option>
+                      );
+                    })}
                   </select>
+                  {hasUsedUpBowlers && (
+                    <button
+                      type="button"
+                      className="secondary sm"
+                      style={{ marginTop: '0.4rem' }}
+                      onClick={() => setSpecialBowlerPermission((v) => !v)}
+                    >
+                      {specialBowlerPermission ? 'Hide already-bowled players' : 'Special permission: allow already-used bowler'}
+                    </button>
+                  )}
                 </div>
               </div>
               {needsOpeningPair && (
@@ -845,7 +941,11 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
 
                   {!(extraWicket === 'STUMPED' && pendingControl === 'WIDE') && (
                     <div className="mc-quick-runs">
-                      {(pendingControl === 'RUNS' ? [1, 2, 3, 4] : [0, 1, 2, 3]).map((r) => {
+                      {(pendingControl === 'RUNS'
+                        ? [1, 2, 3, 4]
+                        : pendingControl === 'NO_BALL'
+                          ? [0, 1, 2, 3, 4, 6]
+                          : [0, 1, 2, 3]).map((r) => {
                         const tag = pendingControl === 'WIDE'
                           ? (r === 0 ? 'WD' : `WD +${r}`)
                           : pendingControl === 'NO_BALL'

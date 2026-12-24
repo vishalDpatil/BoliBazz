@@ -176,7 +176,8 @@ public class ScoringService {
         }
 
         List<DeliveryRow> rows = deliveries.byMatchAndInnings(tid, matchId, innings);
-        // Guard against recording extra balls after a chase has already succeeded.
+        Rules rules = rulesRepo.find(tid).orElseThrow().rules();
+        // Guard against recording extra balls after a chase has succeeded or the 2nd innings is all out / overs complete.
         if (!restoringInnings1 && ("2".equals(innings) || (innings.startsWith("SO") && innings.endsWith("B")))) {
             String prevInn = "2".equals(innings) ? "1" : innings.substring(0, innings.length() - 1);
             int targetRuns = inningsRuns(tid, matchId, prevInn) + 1;
@@ -185,13 +186,20 @@ public class ScoringService {
                 throw new ApiException(HttpStatus.CONFLICT, "TARGET_REACHED",
                         "The target has already been reached. Submit the scorecard to finish the match.");
             }
+            int oversLimit = "2".equals(innings) ? m.oversLimit(rules) : 1;
+            int lineupSize = "2".equals(innings) ? effectiveLineupSize(tid, m, "2") : 3;
+            boolean lastBatter = "2".equals(innings) && Boolean.TRUE.equals(rules.lastBatterPlaysAlone());
+            if (oversLimit > 0 && InningsCompletion.isInningsOver(
+                    toBalls(rows), oversLimit, targetRuns, lineupSize, lastBatter)) {
+                throw new ApiException(HttpStatus.CONFLICT, "INNINGS_COMPLETE",
+                        "This innings is complete. Submit the scorecard to finish the match.");
+            }
         }
         int nextSequence = rows.size() + 1;
         if (body.ballNumber() != nextSequence) {
             throw ApiException.unprocessable("STALE_BALL_NUMBER", "Someone else already scored this ball. Reload to see it.");
         }
 
-        Rules rules = rulesRepo.find(tid).orElseThrow().rules();
         if (restoringInnings1) {
             int oversLimit = m.oversLimit(rules);
             int lineupSize = effectiveLineupSize(tid, m, "1");
@@ -207,7 +215,7 @@ public class ScoringService {
         if (("1".equals(innings) || "2".equals(innings))
                 && m.repeatBowlerTeamId() != null
                 && BowlerEligibility.repeatBowlerOverNeedsConfirmation(m.repeatBowlerTeamId(), bowlingTeamId,
-                        overNumber, MatchResultCalculator.bowlingPattern(rules))
+                        overNumber, m.oversLimit(rules))
                 && !overNumberConfirmed(m, overNumber)) {
             throw ApiException.unprocessable("REPEAT_BOWLER_CONFIRMATION_REQUIRED",
                     "The batting side must confirm this over's bowler before the first ball.");
@@ -237,11 +245,30 @@ public class ScoringService {
             throw ApiException.unprocessable("BALL_INVALID", e.getMessage());
         }
         DeliveryRow prev = lastActive(rows);
-        boolean newOver = prev != null && overNumber > prev.overNumber();
-        if (newOver && body.bowlerSquadMemberId() != null && ("1".equals(innings) || "2".equals(innings))
-                && !BowlerEligibility.canBowl(body.bowlerSquadMemberId(), toBalls(rows))) {
-            throw ApiException.unprocessable("BOWLER_CONSECUTIVE_OVERS",
-                    "The same bowler can't bowl two overs in a row. Pick a different bowler for this over.");
+        boolean newOver = prev == null || overNumber > prev.overNumber();
+        if (prev != null && !newOver && body.bowlerSquadMemberId() != null
+                && !prev.bowlerSquadMemberId().equals(body.bowlerSquadMemberId())) {
+            throw ApiException.unprocessable("BOWLER_MID_OVER_CHANGE",
+                    "The same bowler must finish the over before changing bowlers.");
+        }
+        boolean specialPermission = Boolean.TRUE.equals(body.specialBowlerPermission())
+                || overNumberConfirmed(m, overNumber);
+        if (newOver && body.bowlerSquadMemberId() != null && ("1".equals(innings) || "2".equals(innings))) {
+            List<Ball> innBalls = toBalls(rows);
+            if (!BowlerEligibility.canBowl(body.bowlerSquadMemberId(), innBalls)) {
+                throw ApiException.unprocessable("BOWLER_CONSECUTIVE_OVERS",
+                        "The same bowler can't bowl two overs in a row. Pick a different bowler for this over.");
+            }
+            if (!specialPermission && !BowlerEligibility.canBowlWithinPattern(
+                    body.bowlerSquadMemberId(), innBalls, rules.bowlingPatternType(), rules.bowlingPattern())) {
+                throw ApiException.unprocessable("BOWLER_OVER_LIMIT_REACHED",
+                        "This bowler has already completed their allowed overs. Pick a fresh bowler or enable special permission.");
+            }
+            if (Boolean.TRUE.equals(body.specialBowlerPermission()) && !BowlerEligibility.canBowlWithinPattern(
+                    body.bowlerSquadMemberId(), innBalls, rules.bowlingPatternType(), rules.bowlingPattern())) {
+                audit.record(tid, actor, actorId, "SPECIAL_BOWLER_PERMISSION_USED", "match", matchId, null,
+                        Map.of("innings", innings, "over", overNumber, "bowlerId", body.bowlerSquadMemberId()));
+            }
         }
         // BR-SCO-12: the server decides who faces. Only a wicket/retired-hurt (incoming batter) or the first ball takes the client's pair.
         UUID striker = body.strikerSquadMemberId();
@@ -261,7 +288,8 @@ public class ScoringService {
             if (dismissedId == null) {
                 throw ApiException.unprocessable("DISMISSED_BATTER_REQUIRED", "Choose which batter was dismissed.");
             }
-            boolean isStrikerOnly = "BOWLED".equals(dismissal) || "STUMPED".equals(dismissal) || "BOX_OUT".equals(dismissal);
+            boolean isStrikerOnly = control == Control.BOX_OUT
+                    || "BOWLED".equals(dismissal) || "STUMPED".equals(dismissal) || "BOX_OUT".equals(dismissal);
             if (isStrikerOnly && nonStriker != null && dismissedId.equals(nonStriker)) {
                 throw ApiException.unprocessable("NON_STRIKER_NOT_ELIGIBLE",
                         "A non-striker can't be " + dismissal.toLowerCase().replace('_', ' ') + ". Only the striker can.");
@@ -367,6 +395,10 @@ public class ScoringService {
                                     Audit.Actor actor, UUID actorId) {
         ScoringMatchRow m = matches.findForUpdate(tid, matchId).orElseThrow(ScoringService::matchNotFound);
         requireVersion(m, expectedVersion);
+        if ("OFFICIAL".equals(m.status()) || "WALKOVER".equals(m.status()) || "ABANDONED_BOTH_ABSENT".equals(m.status())) {
+            throw new ApiException(HttpStatus.CONFLICT, "MATCH_ALREADY_DECIDED",
+                    "This match already has an official outcome.");
+        }
         fixtures.walkoverFromScoring(tid, matchId, presentTeamId, reason);
         audit.record(tid, actor, actorId, "MATCH_WALKOVER_RECORDED", "match", matchId, null,
                 Map.of("presentTeamId", presentTeamId, "reason", reason == null ? "" : reason));
@@ -410,6 +442,11 @@ public class ScoringService {
     public ScoringMatchRow abandon(UUID tid, UUID matchId, int expectedVersion, String reason, Audit.Actor actor, UUID actorId) {
         ScoringMatchRow m = matches.findForUpdate(tid, matchId).orElseThrow(ScoringService::matchNotFound);
         requireVersion(m, expectedVersion);
+        if ("OFFICIAL".equals(m.status()) || "WALKOVER".equals(m.status())
+                || "ABANDONED_BOTH_ABSENT".equals(m.status()) || "ABANDONED".equals(m.status())) {
+            throw new ApiException(HttpStatus.CONFLICT, "MATCH_ALREADY_DECIDED",
+                    "This match already has an official outcome.");
+        }
         if (!matches.setStatusAndResult(tid, matchId, "OFFICIAL", "ABANDONED", m.winnerTeamId(), expectedVersion)) {
             throw staleMatch(tid, matchId);
         }
@@ -458,6 +495,10 @@ public class ScoringService {
                                            UUID actorId) {
         ScoringMatchRow m = matches.findForUpdate(tid, matchId).orElseThrow(ScoringService::matchNotFound);
         requireVersion(m, expectedVersion);
+        if (!"AWAITING_CONFIRMATION".equals(m.status())) {
+            throw new ApiException(HttpStatus.CONFLICT, "NOT_AWAITING_CONFIRMATION",
+                    "Only a submitted scorecard can be returned.");
+        }
         if (!matches.setStatus(tid, matchId, "RETURNED", expectedVersion)) {
             throw staleMatch(tid, matchId);
         }
@@ -470,6 +511,10 @@ public class ScoringService {
     public ScoringMatchRow confirmResult(UUID tid, UUID matchId, int expectedVersion, Audit.Actor actor, UUID actorId) {
         ScoringMatchRow m = matches.findForUpdate(tid, matchId).orElseThrow(ScoringService::matchNotFound);
         requireVersion(m, expectedVersion);
+        if (!"AWAITING_CONFIRMATION".equals(m.status())) {
+            throw new ApiException(HttpStatus.CONFLICT, "NOT_AWAITING_CONFIRMATION",
+                    "Submit the scorecard before confirming the result.");
+        }
         UUID winner = m.winnerTeamId();
         String resultType = m.resultType() != null ? m.resultType()
                 : (m.tieResolution() != null ? m.tieResolution() : "NORMAL");
@@ -626,7 +671,9 @@ public class ScoringService {
         if (last == null) {
             return 1;
         }
-        return last.isLegal() && last.ballInOver() >= 6 ? last.overNumber() + 1 : last.overNumber();
+        int over = last.overNumber();
+        long legalInOver = rows.stream().filter(d -> !d.voided() && d.overNumber() == over && d.isLegal()).count();
+        return legalInOver >= 6 ? over + 1 : over;
     }
 
     private static int currentBallInOver(List<DeliveryRow> rows, boolean legal) {
@@ -634,11 +681,13 @@ public class ScoringService {
         if (last == null) {
             return legal ? 1 : 0;
         }
-        boolean startingNewOver = last.isLegal() && last.ballInOver() >= 6;
+        int over = last.overNumber();
+        int legalInOver = (int) rows.stream().filter(d -> !d.voided() && d.overNumber() == over && d.isLegal()).count();
+        boolean startingNewOver = legalInOver >= 6;
         if (!legal) {
-            return startingNewOver ? 0 : last.ballInOver();
+            return startingNewOver ? 0 : legalInOver;
         }
-        return startingNewOver ? 1 : last.ballInOver() + 1;
+        return startingNewOver ? 1 : legalInOver + 1;
     }
 
     private static boolean overNumberConfirmed(ScoringMatchRow m, int overNumber) {

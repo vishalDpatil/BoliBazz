@@ -139,8 +139,13 @@ function TeamRow({ tid, team }: { tid: string; team: Team }) {
         </label>
         {team.logoUrl && (
           <button className="secondary" onClick={async () => {
-            await api(`/api/v1/tournaments/${tid}/teams/${team.id}/logo`, { method: 'DELETE' });
-            qc.invalidateQueries({ queryKey: ['teams', tid] });
+            setError(null);
+            try {
+              await api(`/api/v1/tournaments/${tid}/teams/${team.id}/logo`, { method: 'DELETE' });
+              qc.invalidateQueries({ queryKey: ['teams', tid] });
+            } catch (err) {
+              setError(err instanceof ApiError ? err.message : 'Could not remove logo.');
+            }
           }}>Remove logo</button>
         )}
         {saved && !dirty && <span className="tick">✓ Saved</span>}

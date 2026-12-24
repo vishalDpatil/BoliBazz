@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   api,
   ApiError,
@@ -12,19 +12,20 @@ import {
   type QualificationOutlookView,
   type StandingsDetailView,
 } from '../../api';
-import { TeamBadge } from '../../shared/ui/components';
 import { copyText } from '../../shared/copyText';
 import { ChampionsWall } from '../fixtures/ChampionsWall';
 import { STATUS_LABEL } from '../fixtures/shared';
 import { FORMAT_LABEL } from '../../shared/labels';
-import { chaseSummary, inningsLabel, oversDisplay } from '../scoring/shared';
+import { MATCH_STATUS_LABEL, chaseSummary, inningsLabel, oversDisplay } from '../scoring/shared';
 import { StandingsAndOutlookPanel } from '../standings/StandingsPanel';
 import { LeaderboardsPanel } from '../standings/LeaderboardsPanel';
 import '../scoring/match-center.css';
 
 const LIVE_STATUSES = new Set(['LIVE', 'SUPER_OVER', 'SUSPENDED', 'INNINGS2_SUSPENDED']);
+const VIEWER_STATUS_LABEL: Record<string, string> = { ...STATUS_LABEL, ...MATCH_STATUS_LABEL };
 
 function LiveMatchSpotlight({ code, match }: { code: string; match: PublicFixturesView['matches'][number] }) {
+  const navigate = useNavigate();
   const enc = encodeURIComponent(code);
   const [copied, setCopied] = useState(false);
   const scoring = useQuery({
@@ -43,11 +44,27 @@ function LiveMatchSpotlight({ code, match }: { code: string; match: PublicFixtur
   const isSuspended = match.status === 'SUSPENDED' || match.status === 'INNINGS2_SUSPENDED';
   const chase = chaseSummary(s?.target, s?.score, s?.oversLimit, s?.currentInnings);
 
+  const openScorecard = () => navigate(directPath);
+  const onCardKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openScorecard();
+    }
+  };
+
   return (
     <section
       className="mc-scorebug"
-      style={{ borderTopColor: isSuspended ? 'var(--amber, #fbbf24)' : 'var(--green-2, #43c889)' }}
-      aria-label="Live match activity"
+      role="link"
+      tabIndex={0}
+      onClick={openScorecard}
+      onKeyDown={onCardKeyDown}
+      style={{
+        cursor: 'pointer',
+        borderTopColor: isSuspended ? 'var(--amber, #fbbf24)' : 'var(--green-2, #43c889)',
+      }}
+      aria-label={`Live match activity: ${home} vs ${away}. Click to open live scorecard`}
     >
       <div className="mc-scorebug-top">
         <div className="row" style={{ gap: '0.45rem' }}>
@@ -119,7 +136,7 @@ function LiveMatchSpotlight({ code, match }: { code: string; match: PublicFixtur
         </div>
       )}
 
-      <div className="row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+      <div className="row" style={{ flexWrap: 'wrap', gap: '0.5rem' }} onClick={(e) => e.stopPropagation()}>
         <Link className="button" to={directPath}>Watch live scorecard →</Link>
         <Link className="button secondary" to={`/v/${enc}/big-screen`}>Open big screen</Link>
         <button
@@ -141,6 +158,7 @@ function LiveMatchSpotlight({ code, match }: { code: string; match: PublicFixtur
 
 export function ViewerOverviewPage() {
   const { code } = useParams();
+  const navigate = useNavigate();
   const enc = encodeURIComponent(code ?? '');
   const [auctionCopied, setAuctionCopied] = useState(false);
 
@@ -210,11 +228,22 @@ export function ViewerOverviewPage() {
   const allMatches = fixtures.data?.matches ?? [];
   const liveMatches = allMatches.filter((m) => LIVE_STATUSES.has(m.status));
   const nextUpMatch = allMatches.find((m) => !m.bye && (m.status === 'LINEUPS_SET' || m.status === 'SCHEDULED'));
-  const auctionLive = Boolean(auction.data && (auction.data.status === 'LIVE' || auction.data.status === 'PAUSED'));
+  const auctionLive = Boolean(
+    auction.data && (auction.data.status === 'RUNNING' || auction.data.status === 'LIVE' || auction.data.status === 'PAUSED'),
+  );
   const hasLiveActivity = liveMatches.length > 0 || auctionLive;
-  const auctionLink = `${location.origin}/v/${enc}/auction`;
+  const auctionPath = `/v/${enc}/auction`;
+  const auctionLink = `${location.origin}${auctionPath}`;
   const teamLogos = new Map(s.teams.map((t) => [t.name, t.logoUrl ?? null]));
   const nonByeMatches = allMatches.filter((m) => !m.bye);
+
+  const openPathOnKey = (path: string) => (e: KeyboardEvent<HTMLElement>) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      navigate(path);
+    }
+  };
 
   return (
     <div className="viewer-screen viewer-overview-screen">
@@ -224,7 +253,15 @@ export function ViewerOverviewPage() {
       ))}
 
       {auctionLive && auction.data && (
-        <section className="mc-scorebug" aria-label="Live auction activity">
+        <section
+          className="mc-scorebug"
+          role="link"
+          tabIndex={0}
+          onClick={() => navigate(auctionPath)}
+          onKeyDown={openPathOnKey(auctionPath)}
+          style={{ cursor: 'pointer' }}
+          aria-label="Live auction activity. Click to open live auction"
+        >
           <div className="mc-scorebug-top">
             <div className="row" style={{ gap: '0.45rem' }}>
               <span className={`status-pill ${auction.data.status === 'PAUSED' ? 'warn' : 'live'}`}>
@@ -254,8 +291,8 @@ export function ViewerOverviewPage() {
               )}
             </div>
           </div>
-          <div className="row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
-            <Link className="button" to={`/v/${enc}/auction`}>Open live auction →</Link>
+          <div className="row" style={{ flexWrap: 'wrap', gap: '0.5rem' }} onClick={(e) => e.stopPropagation()}>
+            <Link className="button" to={auctionPath}>Open live auction →</Link>
             <Link className="button secondary" to={`/v/${enc}/big-screen`}>Open big screen</Link>
             <button
               type="button"
@@ -273,49 +310,60 @@ export function ViewerOverviewPage() {
         </section>
       )}
 
-      {!hasLiveActivity && nextUpMatch && (
-        <section className="card" style={{ borderColor: 'rgba(67, 200, 137, 0.35)' }} aria-label="Next live activity">
+      {!hasLiveActivity && (
+        <section
+          className="card"
+          role="link"
+          tabIndex={0}
+          onClick={() => navigate(nextUpMatch ? `/v/${enc}/matches/${nextUpMatch.id}` : auctionPath)}
+          onKeyDown={openPathOnKey(nextUpMatch ? `/v/${enc}/matches/${nextUpMatch.id}` : auctionPath)}
+          style={{ cursor: 'pointer', borderColor: 'rgba(67, 200, 137, 0.35)' }}
+          aria-label="Live activity status. Click to open"
+        >
           <div className="row spread" style={{ marginBottom: '0.45rem', flexWrap: 'wrap', gap: '0.4rem' }}>
-            <span className="status-pill warn">Next up · no live activity right now</span>
-            {(nextUpMatch.date || nextUpMatch.time) && (
+            <span className="status-pill warn">
+              {nextUpMatch ? 'Next up · no live activity right now' : 'Live activity · waiting to start'}
+            </span>
+            {nextUpMatch && (nextUpMatch.date || nextUpMatch.time) && (
               <span className="mc-meta-chip mc-mono">
                 {[nextUpMatch.date, nextUpMatch.time].filter(Boolean).join(' · ')}
               </span>
             )}
           </div>
           <h2 className="mc-display" style={{ margin: '0 0 0.55rem' }}>
-            {nextUpMatch.homeTeam?.name ?? nextUpMatch.homePlaceholder ?? 'TBD'} v{' '}
-            {nextUpMatch.awayTeam?.name ?? nextUpMatch.awayPlaceholder ?? 'TBD'}
+            {nextUpMatch
+              ? `${nextUpMatch.homeTeam?.name ?? nextUpMatch.homePlaceholder ?? 'TBD'} v ${nextUpMatch.awayTeam?.name ?? nextUpMatch.awayPlaceholder ?? 'TBD'}`
+              : 'Auction & matches will appear here live'}
           </h2>
-          <div className="row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
-            <Link className="button sm" to={`/v/${enc}/matches/${nextUpMatch.id}`}>Open match page →</Link>
+          <div className="row" style={{ flexWrap: 'wrap', gap: '0.5rem' }} onClick={(e) => e.stopPropagation()}>
+            {nextUpMatch ? (
+              <Link className="button sm" to={`/v/${enc}/matches/${nextUpMatch.id}`}>Open match page →</Link>
+            ) : (
+              <Link className="button sm" to={auctionPath}>Open auction →</Link>
+            )}
             <Link className="button secondary sm" to={`/v/${enc}/fixtures`}>All fixtures</Link>
-            <Link className="button secondary sm" to={`/v/${enc}/auction`}>Auction status</Link>
+            <Link className="button secondary sm" to={`/v/${enc}/big-screen`}>Big screen</Link>
           </div>
         </section>
       )}
 
       <section className="viewer-hero">
         <div>
-          <p className="mc-eyebrow">Tournament hub · live portal</p>
+          <p className="mc-eyebrow">{FORMAT_LABEL[s.format] ?? s.format} · {s.teamCount} Teams × {s.squadSize} Players</p>
           <h1 className="mc-display viewer-hero-title">{s.tournamentName}</h1>
-          <p className="viewer-hero-subtitle">Follow every fixture, squad and score from one place.</p>
-          <div className="viewer-hero-actions">
-            {liveMatches.length > 0 ? (
-              <Link className="button" to={`/v/${enc}/matches/${liveMatches[0].id}`}>Watch live match</Link>
-            ) : auctionLive ? (
-              <Link className="button" to={`/v/${enc}/auction`}>Watch live auction</Link>
-            ) : (
-              <Link className="button" to={`/v/${enc}/fixtures`}>View fixtures</Link>
-            )}
-            <Link className="button secondary" to={`/v/${enc}/standings`}>See standings</Link>
-            <Link className="button secondary" to={`/v/${enc}/big-screen`}>Big screen</Link>
+          <div className="mc-meta-row" style={{ marginBottom: '0.85rem' }}>
+            <span className="mc-meta-chip">{s.oversPerSide} overs · {s.playingSide}-a-side</span>
+            <span className="mc-meta-chip">{i.totalMatches} matches</span>
+            <span className="mc-meta-chip">{s.purse.toLocaleString('en-IN')} pts purse</span>
           </div>
-        </div>
-        <div className="viewer-hero-badge">
-          <span className="live-dot" aria-hidden />
-          <strong>{hasLiveActivity ? 'Live now' : 'Live portal'}</strong>
-          <span>Read-only viewing</span>
+          <div className="viewer-hero-actions">
+            <Link className="button" to={`/v/${enc}/fixtures`}>Fixtures</Link>
+            <Link className="button secondary" to={`/v/${enc}/squads`}>Squads</Link>
+            {s.format !== 'KNOCKOUT' && (
+              <Link className="button secondary" to={`/v/${enc}/standings`}>Standings</Link>
+            )}
+            <Link className="button secondary" to={`/v/${enc}/auction`}>Auction</Link>
+          </div>
         </div>
       </section>
 
@@ -326,52 +374,6 @@ export function ViewerOverviewPage() {
           finalLink={(matchId) => ({ to: `/v/${enc}/matches/${matchId}`, label: 'Final Scorecard' })}
         />
       )}
-
-      <div className="broadcast-ticker" role="status" aria-live="polite">
-        <span className="broadcast-ticker-tag">{hasLiveActivity ? 'LIVE NOW' : 'BROADCAST LIVE'}</span>
-        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {s.tournamentName} · {FORMAT_LABEL[s.format] ?? s.format} · {s.teamCount} Teams · {i.totalMatches} Matches · {s.oversPerSide} Overs/Side
-        </span>
-        <span className="mc-mono" style={{ color: 'var(--cyan)', fontSize: '0.78rem', flexShrink: 0 }}>
-          {s.purse.toLocaleString('en-IN')} PTS PURSE
-        </span>
-      </div>
-
-      <section className="card">
-        <div className="mc-stat-grid">
-          <div className="mc-stat-card">
-            <span className="mc-stat-label">Format</span>
-            <span className="mc-stat-value">{FORMAT_LABEL[s.format] ?? s.format}</span>
-          </div>
-          <div className="mc-stat-card">
-            <span className="mc-stat-label">Teams</span>
-            <span className="mc-stat-value">{s.teamCount} × {s.squadSize} players</span>
-          </div>
-          <div className="mc-stat-card">
-            <span className="mc-stat-label">Players in the auction</span>
-            <span className="mc-stat-value">{i.requiredPool}</span>
-          </div>
-          <div className="mc-stat-card">
-            <span className="mc-stat-label">Matches</span>
-            <span className="mc-stat-value">
-              {i.totalMatches}
-              {i.leagueMatches != null && (
-                <span className="muted" style={{ fontSize: '0.8rem', fontWeight: 500 }}>
-                  {' '}({i.leagueMatches} league{i.playoffMatches ? ` + ${i.playoffMatches} playoff` : ''})
-                </span>
-              )}
-            </span>
-          </div>
-          <div className="mc-stat-card">
-            <span className="mc-stat-label">Purse per team</span>
-            <span className="mc-stat-value">{s.purse.toLocaleString('en-IN')} pts</span>
-          </div>
-          <div className="mc-stat-card">
-            <span className="mc-stat-label">Overs, side</span>
-            <span className="mc-stat-value">{s.oversPerSide} overs, {s.playingSide}-a-side</span>
-          </div>
-        </div>
-      </section>
 
       {nonByeMatches.length > 0 && (
         <section className="card" aria-label="Fixtures and results">
@@ -398,7 +400,7 @@ export function ViewerOverviewPage() {
                     </div>
                     <span className={`status-pill ${tone}`}>
                       {isMatchLive && <span className="live-dot" aria-hidden />}
-                      {STATUS_LABEL[m.status] ?? m.status}
+                      {VIEWER_STATUS_LABEL[m.status] ?? m.status}
                     </span>
                   </div>
                   <div className="row spread" style={{ flexWrap: 'wrap', gap: '0.45rem' }}>
@@ -406,7 +408,7 @@ export function ViewerOverviewPage() {
                       {[m.date, m.time, m.court].filter(Boolean).join(' · ') || 'Box cricket fixture'}
                       {m.winnerTeam ? ` · Winner: ${m.winnerTeam.name}` : ''}
                     </span>
-                    <Link className="button secondary sm" to={`/v/${enc}/matches/${m.id}`}>
+                    <Link className={isMatchLive ? 'button sm' : 'button secondary sm'} to={`/v/${enc}/matches/${m.id}`}>
                       {isMatchLive ? 'Watch live →' : 'Scorecard'}
                     </Link>
                   </div>
@@ -417,7 +419,7 @@ export function ViewerOverviewPage() {
         </section>
       )}
 
-      {standings.data && standings.data.rows.length > 0 && (
+      {s.format !== 'KNOCKOUT' && standings.data && standings.data.rows.length > 0 && (
         <section aria-label="Tournament standings">
           <StandingsAndOutlookPanel
             standings={standings.data}
@@ -440,40 +442,6 @@ export function ViewerOverviewPage() {
         </section>
       )}
 
-      <div className="mc-hub-grid">
-        <Link className="mc-hub-link" to={`/v/${enc}/fixtures`}>
-          <strong>Fixtures &amp; Live Scores</strong>
-          <span>Schedule, lineups &amp; scorecards</span>
-        </Link>
-        <Link className="mc-hub-link" to={`/v/${enc}/auction`}>
-          <strong>Live Auction</strong>
-          <span>Current lot, bids &amp; purses</span>
-        </Link>
-        <Link className="mc-hub-link" to={`/v/${enc}/standings`}>
-          <strong>Standings &amp; Outlook</strong>
-          <span>Points table, NRR &amp; cutoff</span>
-        </Link>
-        <Link className="mc-hub-link" to={`/v/${enc}/leaderboards`}>
-          <strong>Leaderboards</strong>
-          <span>Most runs, wickets &amp; MVP</span>
-        </Link>
-      </div>
-
-      <section className="card">
-        <div className="row spread" style={{ marginBottom: '0.5rem' }}>
-          <h2 className="mc-display" style={{ margin: 0 }}>Teams</h2>
-          <span className="mc-meta-chip mc-mono">{s.teams.length} teams</span>
-        </div>
-        <ul className="teamlist">
-          {s.teams.map((t) => (
-            <li key={t.position}>
-              <TeamBadge shortCode={t.shortCode} logoUrl={t.logoUrl} />
-              <strong>{t.name}</strong>
-              <span className="mc-meta-chip mc-mono" style={{ marginLeft: 'auto' }}>{t.shortCode}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
       <p className="muted" style={{ fontSize: '0.82rem' }}>As of {new Date(s.asOf).toLocaleString('en-IN')}</p>
     </div>
   );

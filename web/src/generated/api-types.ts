@@ -68,6 +68,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/password-reset-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listResetRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/password-reset-requests/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dismissResetRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/password-reset-requests/{id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveResetRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tournaments": {
         parameters: {
             query?: never;
@@ -110,6 +158,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["forgotPassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -164,6 +228,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password-action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["inspectPasswordAction"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password-action/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["completePasswordAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/scorer/login": {
         parameters: {
             query?: never;
@@ -204,6 +300,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["fixtures_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scorer/fixtures/{matchId}/lineups/{teamId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitLineup_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scorer/fixtures/{matchId}/lineups/{teamId}/eligible-players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["eligiblePlayers_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -318,6 +446,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["endInnings_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scorer/matches/{matchId}/scoring/overs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["overs_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -476,6 +620,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scorer/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rules_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1166,6 +1326,22 @@ export interface paths {
         get: operations["eligiblePlayers"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournaments/{tid}/fixtures/{matchId}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reschedule"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2157,6 +2333,21 @@ export interface components {
             scorer: components["schemas"]["ScorerView"];
             viewerCode: string;
         };
+        ActionInfo: {
+            /** Format: date-time */
+            expiresAt: string;
+            purpose: string;
+            username: string;
+        };
+        ActionLink: {
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: uuid */
+            id: string;
+            path: string;
+            purpose: string;
+            username: string;
+        };
         AdminDeleteRequest: {
             confirmName: string;
             reason: string;
@@ -2372,6 +2563,7 @@ export interface components {
             nonStrikerSquadMemberId: string;
             /** Format: int32 */
             runs: number;
+            specialBowlerPermission: boolean;
             /** Format: uuid */
             strikerAfter: string;
             /** Format: uuid */
@@ -2438,6 +2630,10 @@ export interface components {
         CloseRequest: {
             reason: string;
         };
+        CompletePasswordActionRequest: {
+            newPassword: string;
+            token: string;
+        };
         CorrectionDecideRequest: {
             approve: boolean;
             approveVoid: boolean;
@@ -2477,12 +2673,6 @@ export interface components {
             name: string;
             source: components["schemas"]["Source"];
         };
-        CreatedAccount: {
-            /** Format: uuid */
-            id: string;
-            temporaryPassword: string;
-            username: string;
-        };
         Credentials: {
             temporaryPassword: string;
             username: string;
@@ -2490,6 +2680,8 @@ export interface components {
         DeliveryView: {
             /** Format: int32 */
             ballInOver: number;
+            /** Format: uuid */
+            bowlerSquadMemberId: string;
             control: string;
             dismissalType: string;
             /** Format: uuid */
@@ -2516,6 +2708,9 @@ export interface components {
             role: string;
             /** Format: uuid */
             squadMemberId: string;
+        };
+        ForgotPasswordRequest: {
+            username: string;
         };
         Impact: {
             /** Format: int64 */
@@ -2653,7 +2848,11 @@ export interface components {
             homeTeam: components["schemas"]["MatchTeamRef"];
             /** Format: uuid */
             id: string;
+            /** Format: int32 */
+            matchOrder: number;
             repeatBowlerTeam: components["schemas"]["MatchTeamRef"];
+            rescheduleReason: string;
+            rescheduled: boolean;
             /** Format: int32 */
             round: number;
             slotLabel: string;
@@ -2675,6 +2874,9 @@ export interface components {
             /** Format: uuid */
             tournamentId: string;
             username: string;
+        };
+        MessageResponse: {
+            message: string;
         };
         Milestones: {
             /** Format: date-time */
@@ -2944,6 +3146,10 @@ export interface components {
             id: string;
             lineupSet: boolean;
             /** Format: int32 */
+            matchOrder: number;
+            rescheduleReason: string;
+            rescheduled: boolean;
+            /** Format: int32 */
             round: number;
             slotLabel: string;
             stage: string;
@@ -3086,9 +3292,29 @@ export interface components {
             id: string;
             name: string;
         };
+        RescheduleRequest: {
+            court: string;
+            /** Format: date */
+            date: string;
+            move: string;
+            reason: string;
+            /** Format: time-local */
+            time: string;
+        };
         ResetAuctionRequest: {
             confirmText: string;
             reason: string;
+        };
+        ResetRequestRow: {
+            accountStatus: string;
+            /** Format: date-time */
+            createdAt: string;
+            displayName: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            username: string;
         };
         ResolveRequest: {
             code: string;
@@ -3175,6 +3401,7 @@ export interface components {
             refundReleasedUnapproved: "FULL" | "NONE";
             /** Format: int32 */
             registrationFeeInr: number;
+            requireOrganizerResultApproval: boolean;
             /** @enum {string} */
             roundRobin: "SINGLE" | "DOUBLE";
             /** @enum {string} */
@@ -3230,6 +3457,9 @@ export interface components {
             /** Format: uuid */
             tournamentId: string;
             tournamentName: string;
+        };
+        ScorerRulesView: {
+            rules: components["schemas"]["Rules"];
         };
         ScorerView: {
             status: string;
@@ -3568,7 +3798,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["CreatedAccount"];
+                    "*/*": components["schemas"]["ActionLink"];
                 };
             };
         };
@@ -3630,7 +3860,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["CreatedAccount"];
+                    "*/*": components["schemas"]["ActionLink"];
+                };
+            };
+        };
+    };
+    listResetRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResetRequestRow"][];
+                };
+            };
+        };
+    };
+    dismissResetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resolveResetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ActionLink"];
                 };
             };
         };
@@ -3705,6 +3997,30 @@ export interface operations {
             };
         };
     };
+    forgotPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MessageResponse"];
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -3764,6 +4080,50 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["Me"];
                 };
+            };
+        };
+    };
+    inspectPasswordAction: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ActionInfo"];
+                };
+            };
+        };
+    };
+    completePasswordAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompletePasswordActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3865,6 +4225,58 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MatchView"][];
+                };
+            };
+        };
+    };
+    submitLineup_1: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                matchId: string;
+                teamId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LineupSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LineupSubmitResult"];
+                };
+            };
+        };
+    };
+    eligiblePlayers_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matchId: string;
+                teamId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EligiblePlayerView"][];
                 };
             };
         };
@@ -4033,6 +4445,34 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MatchScoringView"];
+                };
+            };
+        };
+    };
+    overs_1: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                matchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OversRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -4299,6 +4739,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ScorerHome"];
+                };
+            };
+        };
+    };
+    rules_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScorerRulesView"];
                 };
             };
         };
@@ -5552,6 +6012,35 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EligiblePlayerView"][];
+                };
+            };
+        };
+    };
+    reschedule: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                tid: string;
+                matchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RescheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MatchView"][];
                 };
             };
         };

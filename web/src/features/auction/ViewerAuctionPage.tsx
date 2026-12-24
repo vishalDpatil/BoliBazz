@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, type PublicAuctionView, type PublicSquadView } from '../../api';
 import { ROLE_LABEL } from '../../shared/labels';
 import { isAuctionNotStarted, preAuctionView } from './shared';
@@ -38,6 +38,12 @@ export function ViewerAuctionPage() {
     ? (query.error instanceof ApiError ? query.error.message : 'Lost connection to the server. Retrying…')
     : null;
 
+  const enc = encodeURIComponent(code ?? '');
+  if (!data && error) {
+    return (
+      <div className="alert error" role="alert">{error}</div>
+    );
+  }
   if (!data) return <p className="muted">Loading auction…</p>;
   if (data.status === 'NOT_STARTED') {
     return (
@@ -53,7 +59,8 @@ export function ViewerAuctionPage() {
       <div className="card lot-stage broadcast-stage">
         <span className="broadcast-pill gold" style={{ marginBottom: '0.6rem' }}>Complete</span>
         <h1 style={{ margin: '0.2rem 0' }}>Auction finished</h1>
-        <p className="muted" style={{ margin: 0 }}>See the Squads tab for the final rosters.</p>
+        <p className="muted" style={{ margin: '0 0 1rem' }}>All teams have completed their squads.</p>
+        <Link className="button" to={`/v/${enc}/squads`}>View final squads →</Link>
       </div>
     );
   }
@@ -69,7 +76,7 @@ export function ViewerAuctionPage() {
       <div className="broadcast-kicker">
         <span className="broadcast-pill">
           <span className="live-pulse" aria-hidden />
-          Viewing (read-only){error && ` · ${error}`}
+          Live Auction{error && ` · ${error}`}
         </span>
         <span className="muted" style={{ fontSize: '0.9rem', fontWeight: 600 }}>
           Round {data.round}{setProgress && ` · ${setProgress.left} of ${setProgress.total} left`}

@@ -1,6 +1,7 @@
 package com.bolibazz.identity;
 
 import com.bolibazz.shared.ApiException;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -52,7 +53,10 @@ public class PasswordCheck {
         if (current != null && current.lockedUntil() != null && current.lockedUntil().isAfter(now)) {
             throw lockedOut(current.lockedUntil());
         }
-        boolean ok = encoder.matches(password == null ? "" : password, hash == null ? dummyHash : hash) && hash != null;
+        String candidate = password == null ? "" : password;
+        boolean ok = candidate.getBytes(StandardCharsets.UTF_8).length <= Passwords.MAX_LENGTH
+                && encoder.matches(candidate, hash == null ? dummyHash : hash)
+                && hash != null;
         if (ok) {
             attempts.remove(device);
             return;

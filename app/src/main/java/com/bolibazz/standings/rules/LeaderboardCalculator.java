@@ -299,7 +299,9 @@ public final class LeaderboardCalculator {
                         b.dismissedSquadMemberId(), k -> new PlayerMatchAccumulator());
                 dismissed.batted = true;
                 dismissed.out = true;
-                dismissed.dismissalSummary = formatDismissal(b.dismissalType());
+                dismissed.dismissalSummary = b.control() == Control.BOX_OUT && b.dismissalType() == null
+                        ? "Box out"
+                        : formatDismissal(b.dismissalType());
             }
             if (b.bowlerId() != null) {
                 PlayerMatchAccumulator bowler = map.computeIfAbsent(b.bowlerId(), k -> new PlayerMatchAccumulator());
