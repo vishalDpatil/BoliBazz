@@ -513,7 +513,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "default" : "M"
+            "default" : "38"
           }
         } ],
         "requestBody" : {

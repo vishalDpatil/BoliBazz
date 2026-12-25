@@ -143,8 +143,9 @@ final class AuctionWorkbookExporter {
                 .filter(m -> "ACTIVE".equals(m.status()))
                 .collect(Collectors.toMap(MemberRow::applicantId, m -> m, (a, b) -> a));
 
-        // Collect all sizes in standard order first, plus any custom sizes found.
-        List<String> sizeOrder = new java.util.ArrayList<>(List.of("S", "M", "L", "XL"));
+        // Collect all standard even sizes (24..58) in order first, plus any legacy sizes found.
+        List<String> sizeOrder = new java.util.ArrayList<>(List.of(
+                "24", "26", "28", "30", "32", "34", "36", "38", "40", "42", "44", "46", "48", "50", "52", "54", "56", "58"));
         List<JerseyRow> allRows = new java.util.ArrayList<>();
         Map<String, Integer> overallCounts = new LinkedHashMap<>();
         for (String s : sizeOrder) {
@@ -306,7 +307,7 @@ final class AuctionWorkbookExporter {
 
     private static String normalizeJerseySize(String raw) {
         if (raw == null || raw.isBlank()) {
-            return "M";
+            return "38";
         }
         return raw.trim().toUpperCase(Locale.ENGLISH);
     }

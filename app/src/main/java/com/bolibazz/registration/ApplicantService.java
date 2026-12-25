@@ -460,16 +460,25 @@ public class ApplicantService {
 
     static String cleanJerseySize(String raw) {
         if (raw == null || raw.isBlank()) {
-            return "M";
+            return "38";
         }
-        String s = raw.trim().toUpperCase(Locale.ROOT);
-        if (s.length() > 8) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "JERSEY_SIZE_INVALID",
-                    "Jersey size must be at most 8 characters.",
-                    List.of(Violation.of("jerseySize", "JERSEY_SIZE_INVALID", "Jersey size must be at most 8 characters.")),
-                    Map.of());
+        String s = raw.trim();
+        int size;
+        try {
+            size = Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            throw invalidJerseySize();
         }
-        return s;
+        if (size < 24 || size > 58 || size % 2 != 0) {
+            throw invalidJerseySize();
+        }
+        return Integer.toString(size);
+    }
+
+    private static ApiException invalidJerseySize() {
+        String msg = "Choose an even jersey size from 24 to 58 (e.g. 24, 26, 28, ..., 58).";
+        return new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "JERSEY_SIZE_INVALID", msg,
+                List.of(Violation.of("jerseySize", "JERSEY_SIZE_INVALID", msg)), Map.of());
     }
 
     static Role parseRole(String raw) {

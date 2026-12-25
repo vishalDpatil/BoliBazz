@@ -61,7 +61,7 @@ public class RegistrationController {
                                                                @RequestParam(defaultValue = "false") boolean declaredBatting,
                                                                @RequestParam(defaultValue = "false") boolean declaredBowling,
                                                                @RequestParam(defaultValue = "SELF") String submittedBy,
-                                                               @RequestParam(defaultValue = "M") String jerseySize,
+                                                               @RequestParam(defaultValue = "38") String jerseySize,
                                                                @RequestParam(value = "photo", required = false) MultipartFile photo,
                                                                HttpServletRequest request) throws IOException {
         String client = ClientAddress.of(request);
