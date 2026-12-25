@@ -143,6 +143,14 @@ public class ScorerAccessAndLiveIT extends ScoringTestSupport {
         assertThat(dup.body()).contains("This match is being scored on another device.");
         assertThat(phone1.get(sBase).expect(200).json().get("score").get("runs").asInt()).isEqualTo(1);
         ball(phone1, sBase, 2, "DOT", a0, h0, h1); // the first phone carries on
+
+        // Explicit takeover transfers the device lock to phone2 and blocks phone1.
+        phone2.post(sBase + "/takeover", null).expect(200);
+        ball(phone2, sBase, 3, "DOT", a0, h0, h1);
+        ApiClient.Response phone1AfterTakeover = phone1.post(sBase + "/balls", ballBody(4, "ONE", a0, h0, h1),
+                "Idempotency-Key", UUID.randomUUID().toString());
+        assertThat(phone1AfterTakeover.status()).isEqualTo(409);
+        assertThat(phone1AfterTakeover.code()).isEqualTo("SCORED_ON_ANOTHER_DEVICE");
     }
 
     @Test

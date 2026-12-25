@@ -171,7 +171,7 @@ export function ViewerOverviewPage() {
   const fixtures = useQuery({
     queryKey: ['public-fixtures', code],
     queryFn: () => api<PublicFixturesView>(`/api/v1/viewer/${enc}/fixtures`),
-    enabled: Boolean(code),
+    enabled: Boolean(q.data),
     staleTime: 5_000,
     refetchInterval: 10_000,
     placeholderData: keepPreviousData,
@@ -186,28 +186,28 @@ export function ViewerOverviewPage() {
         throw e;
       }
     },
-    enabled: Boolean(code),
+    enabled: Boolean(q.data),
     refetchInterval: 5_000,
     placeholderData: keepPreviousData,
   });
   const standings = useQuery({
     queryKey: ['public-standings-detail', code],
     queryFn: () => api<StandingsDetailView>(`/api/v1/viewer/${enc}/standings/detail`),
-    enabled: Boolean(code),
+    enabled: Boolean(q.data),
     staleTime: 15_000,
     placeholderData: keepPreviousData,
   });
   const outlook = useQuery({
     queryKey: ['public-outlook', code],
     queryFn: () => api<QualificationOutlookView>(`/api/v1/viewer/${enc}/outlook`),
-    enabled: Boolean(code),
+    enabled: Boolean(q.data),
     staleTime: 15_000,
     placeholderData: keepPreviousData,
   });
   const leaderboards = useQuery({
     queryKey: ['public-leaderboards', code],
     queryFn: () => api<LeaderboardsView>(`/api/v1/viewer/${enc}/leaderboards`),
-    enabled: Boolean(code),
+    enabled: Boolean(q.data),
     staleTime: 15_000,
     placeholderData: keepPreviousData,
   });

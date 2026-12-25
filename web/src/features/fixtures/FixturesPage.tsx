@@ -128,7 +128,7 @@ export function FixturesPage() {
               </div>
               <ul className="mc-fixture-list">
                 {rows.map((m) => (
-                  <FixtureRow key={m.id} tid={tid!} match={m} teamLogos={teamLogos} onSave={saveSchedule} onWalkover={() => setWalkoverMatch(m)} />
+                  <FixtureRow key={m.id} tid={tid!} match={m} allMatches={matches} teamLogos={teamLogos} onSave={saveSchedule} onWalkover={() => setWalkoverMatch(m)} />
                 ))}
               </ul>
             </div>
@@ -162,8 +162,8 @@ function groupByStageAndRound(matches: MatchView[]): [string, [number | string, 
   });
 }
 
-function FixtureRow({ tid, match, teamLogos, onSave, onWalkover }: {
-  tid: string; match: MatchView; teamLogos: Map<string, string | null>;
+function FixtureRow({ tid, match, allMatches, teamLogos, onSave, onWalkover }: {
+  tid: string; match: MatchView; allMatches: MatchView[]; teamLogos: Map<string, string | null>;
   onSave: (m: MatchView, date: string, time: string, court: string, reason: string, move: string) => void;
   onWalkover: () => void;
 }) {
@@ -179,6 +179,17 @@ function FixtureRow({ tid, match, teamLogos, onSave, onWalkover }: {
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 3).toUpperCase() || 'TB';
   const statusTone = match.status === 'OFFICIAL' || match.status === 'LIVE' || match.status === 'SUPER_OVER' ? 'ok'
     : match.status === 'WALKOVER' || match.status === 'ABANDONED_BOTH_ABSENT' ? 'bad' : 'warn';
+
+  const normalizedTime = time.trim().slice(0, 5);
+  const normalizedCourt = court.trim().toLowerCase();
+  const overlapMatch = editing && date && normalizedTime && normalizedCourt
+    ? allMatches.find((other) =>
+        other.id !== match.id &&
+        !other.bye &&
+        other.date === date &&
+        (other.time ?? '').slice(0, 5) === normalizedTime &&
+        (other.court ?? '').trim().toLowerCase() === normalizedCourt)
+    : undefined;
 
   return (
     <li className="mc-fixture-item">
@@ -220,6 +231,13 @@ function FixtureRow({ tid, match, teamLogos, onSave, onWalkover }: {
             <div className="field"><label>Court</label><input value={court} onChange={(e) => setCourt(e.target.value)} /></div>
             <div className="field"><label>Reason (optional)</label><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Team arriving late" /></div>
           </div>
+          {overlapMatch && (
+            <div className="alert warn" role="status" style={{ marginTop: '0.6rem', marginBottom: '0.6rem' }}>
+              Schedule overlap: {overlapMatch.matchOrder != null ? `M${overlapMatch.matchOrder} (` : ''}
+              {overlapMatch.homeTeam?.name ?? overlapMatch.homePlaceholder ?? 'TBD'} v {overlapMatch.awayTeam?.name ?? overlapMatch.awayPlaceholder ?? 'TBD'}
+              {overlapMatch.matchOrder != null ? ')' : ''} is already scheduled on {date} at {normalizedTime} on {overlapMatch.court}.
+            </div>
+          )}
           <div className="row" style={{ flexWrap: 'wrap', gap: '0.45rem' }}>
             <button onClick={() => { onSave(match, date, time, court, reason, 'NONE'); setEditing(false); }}>Save schedule</button>
             <button className="secondary sm" onClick={() => { onSave(match, date, time, court, reason, 'MOVE_EARLIER'); setEditing(false); }}>↑ Move earlier</button>

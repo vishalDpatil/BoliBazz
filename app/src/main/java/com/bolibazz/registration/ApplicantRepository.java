@@ -43,6 +43,15 @@ public class ApplicantRepository {
                 .param("jersey", jerseySize).update();
     }
 
+    public boolean existsActiveByNameAndPhone(UUID tid, String name, String phone) {
+        return Boolean.TRUE.equals(jdbc.sql("""
+                SELECT count(*) > 0 FROM applicant
+                WHERE tournament_id = :tid AND lower(name) = lower(:name) AND phone = :phone
+                  AND status IN ('SUBMITTED', 'PAYMENT_VERIFIED', 'APPROVED')""")
+                .param("tid", tid).param("name", name).param("phone", phone)
+                .query(Boolean.class).single());
+    }
+
     public Optional<ApplicantRow> find(UUID tid, UUID id) {
         return jdbc.sql("SELECT " + COLS + " FROM applicant WHERE tournament_id = :tid AND id = :id")
                 .param("tid", tid).param("id", id).query(ApplicantRepository::map).optional();

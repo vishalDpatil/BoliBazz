@@ -71,6 +71,12 @@ public class SuperOverIT extends FixtureTestSupport {
         assertThat(tiedAgain.get("status").asString()).isEqualTo("SUPER_OVER");
         assertThat(tiedAgain.get("currentInnings").isNull()).isTrue();
 
+        // Submitting scorecard before Super Over outcome is recorded is blocked with 409.
+        ApiClient.Response submitEarly = api.post(base + "/submit", "{}",
+                "If-Match", tiedAgain.get("version").asString());
+        assertThat(submitEarly.status()).isEqualTo(409);
+        assertThat(submitEarly.code()).isEqualTo("SUPER_OVER_OUTCOME_REQUIRED");
+
         // Reusing round 1's bowler is blocked (BR-SO-03).
         ApiClient.Response repeatBowler = api.post(base + "/super-over/start", startR1,
                 "If-Match", tiedAgain.get("version").asString());

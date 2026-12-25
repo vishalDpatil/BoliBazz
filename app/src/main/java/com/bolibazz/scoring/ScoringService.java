@@ -81,6 +81,23 @@ public class ScoringService {
         }
     }
 
+    /** BR-ACC-03a: explicit cross-device takeover for an active scorer session. */
+    @Transactional
+    public ScoringMatchRow takeoverScoring(UUID tid, UUID matchId, Integer expectedVersion, Audit.Actor actor,
+                                           UUID actorId, ScorerDevice device) {
+        ScoringMatchRow m = matches.findForUpdate(tid, matchId).orElseThrow(ScoringService::matchNotFound);
+        if (expectedVersion != null) {
+            requireVersion(m, expectedVersion);
+        }
+        if (!"LIVE".equals(m.status()) && !"SUPER_OVER".equals(m.status()) && !"INNINGS2_SUSPENDED".equals(m.status())) {
+            throw new ApiException(HttpStatus.CONFLICT, "MATCH_NOT_LIVE", "This match isn't live right now.");
+        }
+        claim(tid, matchId, device);
+        audit.record(tid, actor, actorId, "SCORING_DEVICE_TAKEOVER", "match", matchId, null, Map.of());
+        events.publish(tid, "MATCH", matchId, "SCORING_TAKEOVER", Map.of());
+        return matches.find(tid, matchId).orElseThrow();
+    }
+
     /** BR-MAT-06: before the toss the organizer may reduce the overs for both sides; NRR then uses the reduced quota. */
     @Transactional
     public ScoringMatchRow setOvers(UUID tid, UUID matchId, int expectedVersion, Integer overs, Audit.Actor actor, UUID actorId) {
@@ -463,6 +480,10 @@ public class ScoringService {
             throw new ApiException(HttpStatus.CONFLICT, "CORRECTION_PENDING",
                     "Resolve the pending correction before submitting the scorecard.");
         }
+        if ("SUPER_OVER".equals(m.status())) {
+            throw new ApiException(HttpStatus.CONFLICT, "SUPER_OVER_OUTCOME_REQUIRED",
+                    "Record the Super Over outcome before submitting the scorecard.");
+        }
         Rules rules = rulesRepo.find(tid).orElseThrow().rules();
         if ("2".equals(m.currentInnings()) && m.resultType() == null && m.winnerTeamId() == null) {
             resolveNormalInnings2Outcome(tid, m, rules, true, actor, actorId);
@@ -471,6 +492,10 @@ public class ScoringService {
                 return m;
             }
             expectedVersion = m.version();
+        }
+        if (isKnockoutOrPlayoff(m.stage()) && m.winnerTeamId() == null && !allowsNoWinner(m.resultType(), m.tieResolution())) {
+            throw new ApiException(HttpStatus.CONFLICT, "WINNER_REQUIRED",
+                    "A knockout or playoff match must have a winner before submitting the scorecard.");
         }
         boolean requireApproval = !Boolean.FALSE.equals(rules.requireOrganizerResultApproval());
         if (!requireApproval) {
@@ -531,6 +556,14 @@ public class ScoringService {
                 matches.setTieResolution(tid, matchId, tieResolution);
                 expectedVersion++;
             }
+        }
+        if (isKnockoutOrPlayoff(m.stage()) && winner == null && !allowsNoWinner(resultType, tieResolution)) {
+            if ("SUPER_OVER".equals(m.status()) || (m.currentInnings() != null && m.currentInnings().startsWith("SO"))) {
+                throw new ApiException(HttpStatus.CONFLICT, "SUPER_OVER_OUTCOME_REQUIRED",
+                        "Record the Super Over outcome before confirming the official result.");
+            }
+            throw new ApiException(HttpStatus.CONFLICT, "WINNER_REQUIRED",
+                    "A knockout or playoff match must have a winner before confirming the official result.");
         }
         if (!matches.setStatusAndResult(tid, matchId, "OFFICIAL", resultType, winner, expectedVersion)) {
             throw staleMatch(tid, matchId);
@@ -692,6 +725,18 @@ public class ScoringService {
 
     private static boolean overNumberConfirmed(ScoringMatchRow m, int overNumber) {
         return m.repeatBowlerConfirmedOver() != null && m.repeatBowlerConfirmedOver() == overNumber;
+    }
+
+    private static boolean isKnockoutOrPlayoff(String stage) {
+        return "KNOCKOUT".equals(stage) || "PLAYOFF".equals(stage);
+    }
+
+    private static boolean allowsNoWinner(String resultType, String tieResolution) {
+        return "ABANDONED".equals(resultType)
+                || "ABANDONED_BOTH_ABSENT".equals(resultType)
+                || "WALKOVER".equals(resultType)
+                || "HIGHER_SEED".equals(tieResolution)
+                || "RANDOM_DRAW".equals(tieResolution);
     }
 
     /** AGENTS rule 7: updates need If-Match. Checked up front so a stale screen fails before any write is attempted. */

@@ -166,6 +166,25 @@ public class RegistrationIT extends IntegrationTestNg {
                 .expect(200).json().get("jerseySize").asString()).isEqualTo("XL");
     }
 
+    @Test
+    public void duplicateRegistrationWithSameNameAndPhoneIsRejectedWith409() {
+        Organizer vikas = newOrganizer("vikas");
+        UUID tid = createTournament(vikas.api(), "Diwali Cup");
+        String token = registrationToken(vikas.api(), tid);
+
+        anonymous().multipart("POST", "/api/v1/register/" + token,
+                Map.of("name", "Rohan Kulkarni", "phone", "9820100001", "declaredBatting", "true"),
+                "photo", null, null).expect(201);
+
+        ApiClient.Response dup = anonymous().multipart("POST", "/api/v1/register/" + token,
+                Map.of("name", "  rohan kulkarni ", "phone", "9820100001", "declaredBatting", "true"),
+                "photo", null, null);
+        assertThat(dup.status()).isEqualTo(409);
+        assertThat(dup.code()).isEqualTo("DUPLICATE_APPLICANT");
+        assertThat(dup.json().get("detail").asString())
+                .isEqualTo("A player with this name and phone number is already registered for this tournament.");
+    }
+
     private UUID submit(ApiClient organizer, UUID tid, String name, boolean bat, boolean bowl) {
         String token = registrationToken(organizer, tid);
         ApiClient.Response r = anonymous().multipart("POST", "/api/v1/register/" + token,

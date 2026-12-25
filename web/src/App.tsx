@@ -132,7 +132,7 @@ export function App() {
             <Route path="/set-password" element={<SetPasswordPage />} />
             <Route path="/change-password" element={<ChangePasswordPage />} />
             <Route path="/v" element={<ViewerEntryPage />} />
-            <Route path="/preview/champions-wall" element={<ChampionsWallPreviewPage />} />
+            {import.meta.env.DEV && <Route path="/preview/champions-wall" element={<ChampionsWallPreviewPage />} />}
             <Route path="/v/:code/big-screen" element={<BigScreenPage />} />
             <Route path="/v/:code" element={<ViewerLayout />}>
               <Route index element={<ViewerOverviewPage />} />

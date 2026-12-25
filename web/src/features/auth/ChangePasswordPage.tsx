@@ -4,11 +4,13 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../api';
 import { BrandMark } from '../../shared/ui/components';
 import { useMe } from '../auth/useMe';
+import { validatePasswordClient } from './passwordPolicy';
 
 export function ChangePasswordPage() {
   const me = useMe();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
@@ -23,6 +25,10 @@ export function ChangePasswordPage() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
+    if (next !== confirm) {
+      setError('Both passwords must match.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -49,7 +55,12 @@ export function ChangePasswordPage() {
   }
   if (!me.data) return <Navigate to="/login" replace />;
 
-  const ready = next.length >= 10;
+  const pwCheck = validatePasswordClient(next, {
+    username: me.data.username,
+    currentPassword: current,
+  });
+  const passwordsMatch = next.length > 0 && next === confirm;
+  const ready = pwCheck.valid && passwordsMatch;
   const forced = Boolean(me.data?.mustChangePassword);
 
   return (
@@ -77,18 +88,28 @@ export function ChangePasswordPage() {
           <input id="next" type="password" autoComplete="new-password" value={next}
                  onChange={(e) => setNext(e.target.value)} required minLength={10} />
           <div className="row spread" style={{ marginTop: '0.35rem', fontSize: '0.84rem' }}>
-            <span className={ready ? 'tick' : 'muted'} aria-live="polite">
-              {next.length} of at least 10 characters
+            <span className={pwCheck.valid ? 'tick' : 'muted'} aria-live="polite">
+              {pwCheck.label}
             </span>
-            {ready && <span className="status-pill ok">Ready</span>}
+            {pwCheck.valid && <span className="status-pill ok">Ready</span>}
           </div>
+        </div>
+        <div className="field">
+          <label htmlFor="confirm-pw">Confirm password</label>
+          <input id="confirm-pw" type="password" autoComplete="new-password" value={confirm}
+                 onChange={(e) => setConfirm(e.target.value)} required minLength={10} />
+          {confirm.length > 0 && !passwordsMatch && (
+            <p className="muted" style={{ margin: '0.35rem 0 0', fontSize: '0.84rem', color: '#fca5a5' }} aria-live="polite">
+              Both passwords must match.
+            </p>
+          )}
         </div>
         <button type="submit" disabled={busy || !ready} style={{ width: '100%' }}>
           {busy ? 'Saving…' : 'Save password'}
         </button>
         {!forced && (
-          <div style={{ textAlign: 'center', marginTop: '0.85rem' }}>
-            <Link to={homePath} className="muted" style={{ fontSize: '0.9rem' }}>Cancel</Link>
+          <div style={{ textAlign: 'center', marginTop: '0.5rem' }}>
+            <Link to={homePath} className="muted auth-action-link" style={{ fontSize: '0.9rem' }}>Cancel</Link>
           </div>
         )}
       </form>

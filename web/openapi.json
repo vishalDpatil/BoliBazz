@@ -1232,6 +1232,40 @@
         "tags" : [ "scorer-scoring-controller" ]
       }
     },
+    "/api/v1/scorer/matches/{matchId}/scoring/takeover" : {
+      "post" : {
+        "operationId" : "takeover",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MatchScoringView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "scorer-scoring-controller" ]
+      }
+    },
     "/api/v1/scorer/matches/{matchId}/scoring/toss" : {
       "post" : {
         "operationId" : "toss_1",

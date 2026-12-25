@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiError, type ActionInfo } from '../../api';
 import { BrandMark } from '../../shared/ui/components';
+import { validatePasswordClient } from './passwordPolicy';
 
 export function SetPasswordPage() {
   const [params] = useSearchParams();
@@ -63,7 +64,8 @@ export function SetPasswordPage() {
     }
   }
 
-  const ready = password.length >= 10 && password === confirm;
+  const pwCheck = validatePasswordClient(password, { username: info?.username });
+  const ready = pwCheck.valid && password === confirm;
   const heading = info?.purpose === 'SETUP' ? 'Set up your password' : 'Reset your password';
 
   return (
@@ -104,10 +106,10 @@ export function SetPasswordPage() {
               minLength={10}
             />
             <div className="row spread" style={{ marginTop: '0.35rem', fontSize: '0.84rem' }}>
-              <span className={password.length >= 10 ? 'tick' : 'muted'} aria-live="polite">
-                {password.length} of at least 10 characters
+              <span className={pwCheck.valid ? 'tick' : 'muted'} aria-live="polite">
+                {pwCheck.label}
               </span>
-              {password.length >= 10 && <span className="status-pill ok">Ready</span>}
+              {pwCheck.valid && <span className="status-pill ok">Ready</span>}
             </div>
           </div>
           <div className="field">

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ApiError, api, type CorrectionRequestView, type MatchScoringView } from '../../api';
+import { ApiError, api, type CorrectionRequestView, type MatchScoringView, type MatchView } from '../../api';
 import { CLASSIFICATION_LABEL, MATCH_STATUS_LABEL } from './shared';
 import './match-center.css';
 
@@ -14,6 +14,14 @@ export function CorrectionReviewPage() {
   const qc = useQueryClient();
   const base = `/api/v1/tournaments/${tid}/matches/${matchId}/scoring`;
   const scoring = useQuery({ queryKey: ['scoring', base], queryFn: () => api<MatchScoringView>(base) });
+  const fixtures = useQuery({
+    queryKey: ['fixtures', tid],
+    queryFn: () => api<MatchView[]>(`/api/v1/tournaments/${tid}/fixtures`),
+    enabled: Boolean(tid),
+  });
+  const currentFixture = fixtures.data?.find((f) => f.id === matchId);
+  const competingTeams = [currentFixture?.homeTeam, currentFixture?.awayTeam]
+    .filter((t): t is NonNullable<typeof t> => Boolean(t?.teamId && t?.name));
 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -177,7 +185,16 @@ export function CorrectionReviewPage() {
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Replace the winner (bracket match)</h3>
           <div className="row">
-            <input value={newWinnerTeamId} onChange={(e) => setNewWinnerTeamId(e.target.value)} placeholder="New winner (team id)" />
+            <select
+              aria-label="New winner"
+              value={newWinnerTeamId}
+              onChange={(e) => setNewWinnerTeamId(e.target.value)}
+            >
+              <option value="">Select winning team…</option>
+              {competingTeams.map((t) => (
+                <option key={t.teamId} value={t.teamId}>{t.name}</option>
+              ))}
+            </select>
             <button onClick={replaceWinner} disabled={busy || !newWinnerTeamId}>Replace winner</button>
           </div>
         </div>

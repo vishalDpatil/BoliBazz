@@ -91,17 +91,17 @@ export function LoginPage() {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
         {!asScorer && (
-          <div style={{ textAlign: 'center', marginTop: '0.85rem' }}>
-            <Link to="/forgot-password" className="muted" style={{ fontSize: '0.9rem' }}>
+          <div style={{ textAlign: 'center', marginTop: '0.5rem' }}>
+            <Link to="/forgot-password" className="muted auth-action-link" style={{ fontSize: '0.9rem' }}>
               Forgot password?
             </Link>
           </div>
         )}
       </form>
 
-      <div className="card" style={{ textAlign: 'center', padding: '0.85rem 1rem' }}>
+      <div className="card" style={{ textAlign: 'center', padding: '0.5rem 1rem' }}>
         <p className="muted" style={{ margin: 0 }}>
-          Watching a tournament? <a href="/v">Enter a viewer code</a>.
+          Watching a tournament? <a href="/v" className="auth-action-link">Enter a viewer code</a>.
         </p>
       </div>
     </main>

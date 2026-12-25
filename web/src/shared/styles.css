@@ -1030,6 +1030,18 @@ input::placeholder, textarea::placeholder { color: #64748b; }
   scrollbar-color: var(--line-strong) transparent;
   -webkit-overflow-scrolling: touch;
 }
+.table-scroll-hint {
+  display: none;
+  margin: 0 0 0.35rem;
+  font-size: 0.74rem;
+  text-align: right;
+}
+.auth-action-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 0.4rem;
+}
 
 .status-pill {
   display: inline-flex;
@@ -1206,9 +1218,9 @@ html, body {
     flex-shrink: 0;
   }
   .topbar .button.sm, .topbar button.sm {
-    min-height: 34px;
-    padding: 0.28rem 0.55rem;
-    font-size: 0.78rem;
+    min-height: 40px;
+    padding: 0.28rem 0.65rem;
+    font-size: 0.8rem;
     white-space: nowrap;
   }
   .viewer-page .tabs .mobile-dup {
@@ -1298,15 +1310,26 @@ html, body {
   }
 
   .data-table {
-    font-size: 0.84rem;
+    font-size: 0.78rem;
   }
 
   .data-table th, .data-table td {
-    padding: 0.45rem 0.38rem;
+    padding: 0.4rem 0.28rem;
+  }
+
+  .standings-table td:nth-child(2) button,
+  .leaderboard-table td:nth-child(2) button {
+    white-space: normal;
+    line-height: 1.2;
+    max-width: 130px;
   }
 
   .table-scroll {
     -webkit-overflow-scrolling: touch;
+  }
+
+  .table-scroll-hint {
+    display: block;
   }
 
   /* Fixed bottom navigation sized for thumb use. */
@@ -1360,7 +1383,7 @@ html, body {
 
   .organizer-topbar-inner { min-height: 58px; width: calc(100% - 1rem); }
   .organizer-topbar-actions .tournament-switcher { display: none; }
-  .organizer-topbar-actions .secondary.sm { min-height: 34px; padding-inline: 0.65rem; }
+  .organizer-topbar-actions .secondary.sm { min-height: 40px; padding-inline: 0.75rem; }
   .organizer-body { display: block; min-height: 0; }
   .organizer-sidebar { display: none; }
   .organizer-page { width: calc(100% - var(--page-gutter) * 2); padding-top: 1rem; }

@@ -8,12 +8,12 @@ import { useTournamentStream } from './useTournamentStream';
 export function ViewerLayout() {
   const { code } = useParams();
   const enc = encodeURIComponent(code ?? '');
-  const streamStatus = useTournamentStream(code);
   const summary = useQuery({
     queryKey: ['viewer', code],
     queryFn: () => api<PublicSummary>(`/api/v1/viewer/${enc}`),
     staleTime: 30_000,
   });
+  const streamStatus = useTournamentStream(summary.data ? code : undefined);
 
   if (summary.error) {
     return (
@@ -23,6 +23,13 @@ export function ViewerLayout() {
           {summary.error instanceof ApiError ? summary.error.message : 'Invalid viewer code.'}
         </div>
         <Link className="button secondary" to="/v">Enter another code</Link>
+      </main>
+    );
+  }
+  if (!summary.data) {
+    return (
+      <main className="page narrow">
+        <p className="muted">Loading tournament…</p>
       </main>
     );
   }

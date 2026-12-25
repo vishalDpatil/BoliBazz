@@ -1,12 +1,21 @@
 import { useState } from 'react';
 import { ApiError, api, type MatchScoringView } from '../../api';
 
+type RosterPlayer = { squadMemberId: string; name: string; teamId: string };
+type TeamRef = { teamId: string; name: string };
+
 /**
  * S28: Super Over setup, part of the live-scoring screen for a tied match. Nominate 3 batters + 1 bowler per
  * team; called again for each repeat round on a further tie (BR-SO-03) — same form, new nominations. LLD §B.6.
  */
-export function SuperOverDialog({ base, version, onDone, onCancel }: {
-  base: string; version: number; onDone: (v: MatchScoringView) => void; onCancel: () => void;
+export function SuperOverDialog({ base, version, roster, teamA, teamB, onDone, onCancel }: {
+  base: string;
+  version: number;
+  roster: RosterPlayer[];
+  teamA?: TeamRef;
+  teamB?: TeamRef;
+  onDone: (v: MatchScoringView) => void;
+  onCancel: () => void;
 }) {
   const [teamABatters, setTeamABatters] = useState(['', '', '']);
   const [teamABowler, setTeamABowler] = useState('');
@@ -14,6 +23,12 @@ export function SuperOverDialog({ base, version, onDone, onCancel }: {
   const [teamBBowler, setTeamBBowler] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const distinctTeamIds = [...new Set(roster.map((p) => p.teamId))];
+  const teamAId = teamA?.teamId ?? distinctTeamIds[0];
+  const teamBId = teamB?.teamId ?? distinctTeamIds[1];
+  const teamARoster = teamAId ? roster.filter((p) => p.teamId === teamAId) : roster;
+  const teamBRoster = teamBId ? roster.filter((p) => p.teamId === teamBId) : roster;
 
   const ready = teamABatters.every(Boolean) && teamBBatters.every(Boolean) && teamABowler && teamBBowler;
 
@@ -46,20 +61,30 @@ export function SuperOverDialog({ base, version, onDone, onCancel }: {
 
       <div className="grid2">
         <div className="card" style={{ background: 'var(--card-2, #131c31)', marginBottom: '0.6rem' }}>
-          <h4 style={{ marginTop: 0 }}>Team A</h4>
-          <BatterInputs idPrefix="a" values={teamABatters} onChange={setTeamABatters} />
+          <h4 style={{ marginTop: 0 }}>{teamA?.name ?? 'Team A'}</h4>
+          <BatterSelects idPrefix="a" values={teamABatters} players={teamARoster} onChange={setTeamABatters} />
           <div className="field" style={{ marginBottom: 0 }}>
-            <label htmlFor="bowler-a">Bowler (squad member id)</label>
-            <input id="bowler-a" value={teamABowler} onChange={(e) => setTeamABowler(e.target.value)} />
+            <label htmlFor="bowler-a">Bowler</label>
+            <select id="bowler-a" value={teamABowler} onChange={(e) => setTeamABowler(e.target.value)}>
+              <option value="">Select bowler…</option>
+              {teamARoster.map((p) => (
+                <option key={p.squadMemberId} value={p.squadMemberId}>{p.name}</option>
+              ))}
+            </select>
           </div>
         </div>
 
         <div className="card" style={{ background: 'var(--card-2, #131c31)', marginBottom: '0.6rem' }}>
-          <h4 style={{ marginTop: 0 }}>Team B</h4>
-          <BatterInputs idPrefix="b" values={teamBBatters} onChange={setTeamBBatters} />
+          <h4 style={{ marginTop: 0 }}>{teamB?.name ?? 'Team B'}</h4>
+          <BatterSelects idPrefix="b" values={teamBBatters} players={teamBRoster} onChange={setTeamBBatters} />
           <div className="field" style={{ marginBottom: 0 }}>
-            <label htmlFor="bowler-b">Bowler (squad member id)</label>
-            <input id="bowler-b" value={teamBBowler} onChange={(e) => setTeamBBowler(e.target.value)} />
+            <label htmlFor="bowler-b">Bowler</label>
+            <select id="bowler-b" value={teamBBowler} onChange={(e) => setTeamBBowler(e.target.value)}>
+              <option value="">Select bowler…</option>
+              {teamBRoster.map((p) => (
+                <option key={p.squadMemberId} value={p.squadMemberId}>{p.name}</option>
+              ))}
+            </select>
           </div>
         </div>
       </div>
@@ -72,14 +97,29 @@ export function SuperOverDialog({ base, version, onDone, onCancel }: {
   );
 }
 
-function BatterInputs({ idPrefix, values, onChange }: { idPrefix: string; values: string[]; onChange: (v: string[]) => void }) {
+function BatterSelects({ idPrefix, values, players, onChange }: {
+  idPrefix: string; values: string[]; players: RosterPlayer[]; onChange: (v: string[]) => void;
+}) {
   return (
     <>
       {values.map((v, i) => (
         <div className="field" key={i}>
-          <label htmlFor={`batter-${idPrefix}-${i}`}>Batter {i + 1} (squad member id)</label>
-          <input id={`batter-${idPrefix}-${i}`} value={v}
-            onChange={(e) => onChange(values.map((x, j) => (j === i ? e.target.value : x)))} />
+          <label htmlFor={`batter-${idPrefix}-${i}`}>Batter {i + 1}</label>
+          <select
+            id={`batter-${idPrefix}-${i}`}
+            value={v}
+            onChange={(e) => onChange(values.map((x, j) => (j === i ? e.target.value : x)))}
+          >
+            <option value="">Select batter {i + 1}…</option>
+            {players.map((p) => {
+              const takenElsewhere = values.some((other, j) => j !== i && other === p.squadMemberId);
+              return (
+                <option key={p.squadMemberId} value={p.squadMemberId} disabled={takenElsewhere}>
+                  {p.name}
+                </option>
+              );
+            })}
+          </select>
         </div>
       ))}
     </>

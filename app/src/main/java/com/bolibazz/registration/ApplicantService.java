@@ -77,6 +77,10 @@ public class ApplicantService {
         requireSkill(declaredBatting, declaredBowling);
         String submittedBy = "HELPER".equalsIgnoreCase(rawSubmittedBy) ? "HELPER" : "SELF";
         String jerseySize = cleanJerseySize(rawJerseySize);
+        if (applicants.existsActiveByNameAndPhone(t.id(), name, phone)) {
+            throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE_APPLICANT",
+                    "A player with this name and phone number is already registered for this tournament.");
+        }
         if (r.photoRequired() && (photo == null || photo.length == 0)) {
             throw ApiException.unprocessable("PHOTO_REQUIRED", "Add a photo to submit your application.");
         }

@@ -588,7 +588,7 @@ function StartAuction({ tid, error, busy, onError, onStarted, setBusy }: {
       <span className="broadcast-pill gold" style={{ marginBottom: '0.7rem' }}>Pre-Auction</span>
       <h2 style={{ margin: '0 0 0.4rem' }}>Start the auction</h2>
       {error && <div className="alert error" role="alert">{error}</div>}
-      <p className="muted" style={{ marginBottom: '1rem' }}>This locks the settings and the approved pool (C-38).</p>
+      <p className="muted" style={{ marginBottom: '1rem' }}>This locks the settings and the approved pool.</p>
       <button onClick={start} disabled={busy}>Start auction</button>
     </div>
   );

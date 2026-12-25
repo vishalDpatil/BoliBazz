@@ -63,7 +63,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   });
   useTournamentStream(scorerMe.data?.viewerCode ?? undefined, scorerMe.data?.tournamentId);
 
-  const { busy, error, setError, run } = useAction();
+  const { busy, error, errorCode, setError, run } = useAction();
   const [pendingControl, setPendingControl] = useState<string | null>(null);
   const [runs, setRuns] = useState('0');
   const [newOvers, setNewOvers] = useState('');
@@ -269,6 +269,14 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
     if (v) setView(v);
   }
 
+  async function takeoverScoring() {
+    const v = await post<MatchScoringView>('/takeover', {});
+    if (v) {
+      setView(v);
+      refreshDeliveries();
+    }
+  }
+
   async function submitScorecard() {
     const v = await post<MatchScoringView>('/submit', {});
     if (v) setView(v);
@@ -284,10 +292,11 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   const availableIncomingBatters = battingRoster.filter(
     (p) => !outBatterIds.has(p.squadMemberId) && p.squadMemberId !== effectiveStriker && p.squadMemberId !== effectiveNonStriker,
   );
-  const oversComplete = Boolean(currentMatch?.score && currentMatch.oversLimit && currentMatch.score.legalBalls >= currentMatch.oversLimit * 6);
+  const maxOvers = currentMatch?.currentInnings?.startsWith('SO') ? 1 : (currentMatch?.oversLimit ?? 0);
+  const oversComplete = Boolean(currentMatch?.score && maxOvers > 0 && currentMatch.score.legalBalls >= maxOvers * 6);
   const needsOpeningPair = !lastActiveDelivery && (!effectiveStriker || !effectiveNonStriker || effectiveStriker === effectiveNonStriker || !effectiveBowler);
   const needsIncomingBatter = Boolean(lastActiveDelivery) && availableIncomingBatters.length > 0 && (!effectiveStriker || !effectiveNonStriker);
-  const needsNewBowler = overJustCompleted && !oversComplete && (!ballBowler || ballBowler === lastOverBowlerId);
+  const needsNewBowler = overJustCompleted && !oversComplete && currentOverNumber <= maxOvers && (!ballBowler || ballBowler === lastOverBowlerId);
   const chase = chaseSummary(currentMatch?.target, currentMatch?.score, currentMatch?.oversLimit, currentMatch?.currentInnings);
   const isSecondInnings = currentMatch?.currentInnings === '2' || Boolean(currentMatch?.currentInnings?.endsWith('B'));
   const allOut = Boolean(lastActiveDelivery) && availableIncomingBatters.length === 0 && (!effectiveStriker || !effectiveNonStriker);
@@ -435,7 +444,18 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
 
   return (
     <div>
-      {error && <div className="alert error" role="alert">{error}</div>}
+      {error && (
+        <div className="alert error" role="alert">
+          <div>{error}</div>
+          {errorCode === 'SCORED_ON_ANOTHER_DEVICE' && scope === 'scorer' && (
+            <div className="row" style={{ marginTop: '0.5rem' }}>
+              <button type="button" onClick={takeoverScoring} disabled={busy}>
+                Take over scoring
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       {(!isOnline || queuedBalls.length > 0 || syncNotice) && (
         <div className={`alert ${!isOnline || queuedBalls.length > 0 ? 'warn' : 'ok'}`} role="status">
           <div>
@@ -544,7 +564,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                 >
                   Confirm Official result
                 </button>
-                <Link className="button secondary sm" to="../corrections">Open review / return</Link>
+                <Link className="button secondary sm" to={`/t/${tid}/matches/${matchId}/corrections`}>Open review / return</Link>
               </div>
             )}
           </div>
@@ -626,7 +646,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
       {blocked && (
         <div className="alert warn" role="alert">
           Correction under review — new balls are blocked until the organizer decides.
-          {scope === 'organizer' && <div className="row" style={{ marginTop: '0.5rem' }}><Link className="button secondary sm" to="../corrections">Review correction</Link></div>}
+          {scope === 'organizer' && <div className="row" style={{ marginTop: '0.5rem' }}><Link className="button secondary sm" to={`/t/${tid}/matches/${matchId}/corrections`}>Review correction</Link></div>}
         </div>
       )}
 
@@ -667,8 +687,15 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
         </div>
       )}
       {match.status === 'SUPER_OVER' && !match.currentInnings && showSuperOver && (
-        <SuperOverDialog base={base} version={match.version} onCancel={() => setShowSuperOver(false)}
-          onDone={(v) => { setView(v); setShowSuperOver(false); refreshDeliveries(); }} />
+        <SuperOverDialog
+          base={base}
+          version={match.version}
+          roster={rosterList}
+          teamA={currentFixture?.homeTeam ?? undefined}
+          teamB={currentFixture?.awayTeam ?? undefined}
+          onCancel={() => setShowSuperOver(false)}
+          onDone={(v) => { setView(v); setShowSuperOver(false); refreshDeliveries(); }}
+        />
       )}
 
       {match.status === 'INNINGS2_SUSPENDED' && (
@@ -683,7 +710,9 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
       {(match.status === 'LIVE' || match.status === 'INNINGS2_SUSPENDED' || (match.status === 'SUPER_OVER' && match.currentInnings)) && (
         <div className="mc-keypad-card">
           <div className="row spread" style={{ marginBottom: '0.35rem' }}>
-            <p className="mc-eyebrow" style={{ margin: 0 }}>Over {currentOverNumber} · Ball-by-ball keypad</p>
+            <p className="mc-eyebrow" style={{ margin: 0 }}>
+              {oversComplete ? `Innings complete (${maxOvers} / ${maxOvers} ov)` : `Over ${currentOverNumber} · Ball-by-ball keypad`}
+            </p>
             <div className="row" style={{ gap: '0.5rem' }}>
               {hasCreaseReady() && (
                 <button
@@ -1138,8 +1167,17 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                   Tied again (needs another Super Over)
                 </label>
                 {!superOverTied && (
-                  <input value={superOverWinner} onChange={(e) => setSuperOverWinner(e.target.value)}
-                    placeholder="Winner (team id)" style={{ flex: 1, minWidth: '180px' }} />
+                  <select
+                    aria-label="Super Over winner"
+                    value={superOverWinner}
+                    onChange={(e) => setSuperOverWinner(e.target.value)}
+                    style={{ flex: 1, minWidth: '180px' }}
+                  >
+                    <option value="">Select winning team…</option>
+                    {tossTeams.map((t) => (
+                      <option key={t.teamId} value={t.teamId}>{t.name}</option>
+                    ))}
+                  </select>
                 )}
                 <button onClick={recordSuperOverOutcome} disabled={busy || (!superOverTied && !superOverWinner)}>
                   Record outcome
@@ -1152,7 +1190,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
 
       {match.status === 'SUSPENDED' && (
         <div className="card">
-          <p className="muted">Match suspended — ball, batters, bowler and free-hit state are preserved (BR-INT-02).</p>
+          <p className="muted">Match suspended — ball, batters, bowler and free-hit state are preserved.</p>
           <button onClick={resume} disabled={busy}>Resume</button>
         </div>
       )}

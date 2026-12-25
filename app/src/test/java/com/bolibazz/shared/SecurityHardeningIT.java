@@ -117,10 +117,21 @@ class SecurityHardeningIT extends IntegrationTest {
     @Test
     void securityHeadersPreventReferrerLeakageAndMimeSniffing() throws Exception {
         String baseUrl = "http://localhost:" + env.getProperty("local.server.port");
-        HttpResponse<String> res = HttpClient.newHttpClient().send(
+        HttpClient client = HttpClient.newHttpClient();
+        HttpResponse<String> apiRes = client.send(
                 HttpRequest.newBuilder(URI.create(baseUrl + "/api/v1/auth/me")).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
-        assertThat(res.headers().firstValue("Referrer-Policy")).contains("no-referrer");
-        assertThat(res.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
+        assertThat(apiRes.headers().firstValue("Referrer-Policy")).contains("no-referrer");
+        assertThat(apiRes.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
+        assertThat(apiRes.headers().firstValue("Content-Security-Policy"))
+                .isPresent()
+                .get().asString().contains("default-src 'self'").contains("frame-ancestors 'none'");
+
+        HttpResponse<String> htmlRes = client.send(
+                HttpRequest.newBuilder(URI.create(baseUrl + "/")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(htmlRes.headers().firstValue("Content-Security-Policy"))
+                .isPresent()
+                .get().asString().contains("default-src 'self'");
     }
 }
