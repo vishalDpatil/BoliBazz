@@ -4,6 +4,8 @@ package com.bolibazz.scoring.rules;
 public enum Control {
     ONE,
     TWO,
+    /** 4-run boundary hit. */
+    FOUR,
     DOT,
     BOX_OUT,
     NO_BALL,

@@ -112,7 +112,7 @@ public class ScoringAcceptanceIT extends ScoringTestSupport {
         ApiClient api = m.organizer().api();
         String base = "/api/v1/tournaments/" + m.tid() + "/matches/" + m.matchId() + "/scoring";
         toss(api, base, m.homeTeamId(), "BAT", m.version());
-        ApiClient.Response r = api.post(base + "/balls", body(1, "FOUR", member(api, m, m.awayTeamId(), 0),
+        ApiClient.Response r = api.post(base + "/balls", body(1, "SIX", member(api, m, m.awayTeamId(), 0),
                 member(api, m, m.homeTeamId(), 0), member(api, m, m.homeTeamId(), 1)),
                 "Idempotency-Key", UUID.randomUUID().toString());
         assertThat(r.status()).isEqualTo(422);

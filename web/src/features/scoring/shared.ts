@@ -1,11 +1,19 @@
 /** Shared bits for the module-5 screens (S27-S30), LLD §B.6. */
 
 export const CONTROL_LABEL: Record<string, string> = {
-  ONE: '1D', TWO: '2D', DOT: 'Dot', BOX_OUT: 'Box Out', NO_BALL: 'No-ball', WIDE: 'Wide', WICKET: 'Wicket',
-  RUNS: 'Runs (no zone)', RETIRED_HURT: 'Retire Hurt',
+  DOT: 'Dot',
+  ONE: '1D',
+  TWO: '2D',
+  FOUR: '4 Boundary',
+  RUNS: 'Run (1-4)',
+  WIDE: 'Wide',
+  NO_BALL: 'No-ball',
+  BOX_OUT: 'Box Out',
+  WICKET: 'Wicket',
+  RETIRED_HURT: 'Retire Hurt',
 };
 
-export const CONTROLS = ['ONE', 'TWO', 'DOT', 'BOX_OUT', 'NO_BALL', 'WIDE', 'WICKET', 'RUNS', 'RETIRED_HURT'] as const;
+export const CONTROLS = ['DOT', 'ONE', 'TWO', 'FOUR', 'RUNS', 'WIDE', 'NO_BALL', 'BOX_OUT', 'WICKET', 'RETIRED_HURT'] as const;
 
 export const DISMISSAL_LABEL: Record<string, string> = {
   BOWLED: 'Bowled', BOX_OUT: 'Box out', RUN_OUT: 'Run out', STUMPED: 'Stumped', RETIRED_HURT: 'Retired hurt (not out)',

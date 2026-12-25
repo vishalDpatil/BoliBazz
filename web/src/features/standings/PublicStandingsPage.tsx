@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ApiError, api, type PublicSummary, type QualificationOutlookView, type StandingsDetailView } from '../../api';
+import { ApiError, api, type PublicFixturesView, type PublicSummary, type QualificationOutlookView, type StandingsDetailView } from '../../api';
+import { PlayoffBracket } from '../fixtures/PlayoffBracket';
 import { StandingsAndOutlookPanel } from './StandingsPanel';
 
 /** S35: public viewer standings and qualification outlook (`/v/{code}/standings`). */
@@ -12,6 +13,12 @@ export function PublicStandingsPage() {
     queryFn: () => api<PublicSummary>(`/api/v1/viewer/${enc}`),
   });
   const isKnockout = summary.data?.format === 'KNOCKOUT';
+  const fixtures = useQuery({
+    queryKey: ['public-fixtures', code],
+    queryFn: () => api<PublicFixturesView>(`/api/v1/viewer/${enc}/fixtures`),
+    enabled: summary.data != null && isKnockout,
+    refetchInterval: 15_000,
+  });
   const standings = useQuery({
     queryKey: ['public-standings-detail', code],
     queryFn: () => api<StandingsDetailView>(`/api/v1/viewer/${enc}/standings/detail`),
@@ -26,8 +33,8 @@ export function PublicStandingsPage() {
   });
   const teamLogos = new Map((summary.data?.teams ?? []).map((t) => [t.name, t.logoUrl ?? null]));
 
-  if (summary.isError || standings.isError) {
-    const err = summary.error ?? standings.error;
+  if (summary.isError || standings.isError || fixtures.isError) {
+    const err = summary.error ?? standings.error ?? fixtures.error;
     return (
       <div className="viewer-screen public-standings-screen">
         <div className="alert error" role="alert">
@@ -42,16 +49,16 @@ export function PublicStandingsPage() {
       <div className="viewer-screen public-standings-screen">
         <div className="mc-page-header">
           <div>
-            <p className="mc-eyebrow">Match Center</p>
-            <h1 className="mc-display" style={{ margin: 0 }}>Standings</h1>
+            <p className="mc-eyebrow">Match Center · Knockout</p>
+            <h1 className="mc-display" style={{ margin: 0 }}>Knockout Bracket</h1>
           </div>
+          <Link className="button secondary sm" to={`/v/${enc}/fixtures`}>All fixtures →</Link>
         </div>
-        <div className="card">
-          <p className="muted" style={{ marginTop: 0 }}>
-            This is a knockout tournament — there is no points table. Follow the elimination bracket under Fixtures.
-          </p>
-          <Link className="button sm" to={`/v/${enc}/fixtures`}>View knockout bracket →</Link>
-        </div>
+        {fixtures.data ? (
+          <PlayoffBracket matches={fixtures.data.matches} mode="viewer" code={code} />
+        ) : (
+          <p className="muted">Loading bracket…</p>
+        )}
       </div>
     );
   }

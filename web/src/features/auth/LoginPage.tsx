@@ -57,7 +57,7 @@ export function LoginPage() {
         </div>
         <h1 style={{ marginBottom: '0.2rem' }}>BoliBazz sign-in</h1>
         <p className="muted" style={{ margin: 0, fontSize: '0.92rem' }}>
-          {asScorer ? 'Enter your match scorer credentials' : 'Organizers & platform admins sign in here'}
+          {asScorer ? 'Fast live scoring — sign in with the scorer credentials from your organizer' : 'Organizers & platform admins sign in here'}
         </p>
       </div>
 

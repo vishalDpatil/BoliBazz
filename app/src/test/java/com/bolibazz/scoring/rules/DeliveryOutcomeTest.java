@@ -20,6 +20,16 @@ public class DeliveryOutcomeTest {
     }
 
     @Test
+    public void fourBoundary_legalBallFourRunsNoStrikeChange() {
+        Derived d = DeliveryOutcome.derive(Control.FOUR, null, null, false);
+        assertThat(d.legalBall()).isTrue();
+        assertThat(d.teamRuns()).isEqualTo(4);
+        assertThat(d.batterRuns()).isEqualTo(4);
+        assertThat(d.strikeChanges()).isFalse();
+        assertThat(d.wicketFalls()).isFalse();
+    }
+
+    @Test
     public void AC_SCO_16_dot_noRunsNoWicketNoStrikeChange() {
         Derived d = DeliveryOutcome.derive(Control.DOT, null, null, false);
         assertThat(d.legalBall()).isTrue();

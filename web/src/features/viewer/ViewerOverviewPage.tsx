@@ -14,6 +14,7 @@ import {
 } from '../../api';
 import { copyText } from '../../shared/copyText';
 import { ChampionsWall } from '../fixtures/ChampionsWall';
+import { PlayoffBracket } from '../fixtures/PlayoffBracket';
 import { STATUS_LABEL } from '../fixtures/shared';
 import { FORMAT_LABEL } from '../../shared/labels';
 import { MATCH_STATUS_LABEL, chaseSummary, inningsLabel, oversDisplay } from '../scoring/shared';
@@ -359,9 +360,9 @@ export function ViewerOverviewPage() {
           <div className="viewer-hero-actions">
             <Link className="button" to={`/v/${enc}/fixtures`}>Fixtures</Link>
             <Link className="button secondary" to={`/v/${enc}/squads`}>Squads</Link>
-            {s.format !== 'KNOCKOUT' && (
-              <Link className="button secondary" to={`/v/${enc}/standings`}>Standings</Link>
-            )}
+            <Link className="button secondary" to={`/v/${enc}/standings`}>
+              {s.format === 'KNOCKOUT' ? 'Bracket' : 'Standings'}
+            </Link>
             <Link className="button secondary" to={`/v/${enc}/auction`}>Auction</Link>
           </div>
         </div>
@@ -373,6 +374,19 @@ export function ViewerOverviewPage() {
           teams={s.teams}
           finalLink={(matchId) => ({ to: `/v/${enc}/matches/${matchId}`, label: 'Final Scorecard' })}
         />
+      )}
+
+      {s.format === 'KNOCKOUT' && fixtures.data && fixtures.data.matches.length > 0 && (
+        <section className="card" aria-label="Knockout bracket">
+          <div className="row spread" style={{ marginBottom: '0.65rem' }}>
+            <div>
+              <p className="mc-eyebrow" style={{ margin: 0 }}>Elimination Tree</p>
+              <h2 className="mc-display" style={{ margin: 0 }}>Knockout Bracket</h2>
+            </div>
+            <Link className="button secondary sm" to={`/v/${enc}/standings`}>Full bracket →</Link>
+          </div>
+          <PlayoffBracket matches={fixtures.data.matches} mode="viewer" code={code} />
+        </section>
       )}
 
       {nonByeMatches.length > 0 && (

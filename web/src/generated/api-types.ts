@@ -2786,9 +2786,13 @@ export interface components {
             ballsFaced: number;
             dismissalSummary: string;
             /** Format: int32 */
+            fours: number;
+            /** Format: int32 */
             ones: number;
             out: boolean;
             playerName: string;
+            /** Format: int32 */
+            runningFours: number;
             /** Format: int32 */
             runs: number;
             /** Format: uuid */
@@ -2959,6 +2963,8 @@ export interface components {
             /** Format: int32 */
             dots: number;
             /** Format: int32 */
+            fours: number;
+            /** Format: int32 */
             legalBallsBowled: number;
             /** Format: uuid */
             matchId: string;
@@ -2970,6 +2976,8 @@ export interface components {
             /** Format: int32 */
             ones: number;
             out: boolean;
+            /** Format: int32 */
+            runningFours: number;
             /** Format: int32 */
             runs: number;
             /** Format: int32 */

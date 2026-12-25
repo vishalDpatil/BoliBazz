@@ -29,6 +29,7 @@ public final class DeliveryOutcome {
         return switch (control) {
             case ONE -> new Derived(true, 1, 1, 0, false, false, false, false);
             case TWO -> new Derived(true, 2, 2, 0, false, false, false, false);
+            case FOUR -> new Derived(true, 4, 4, 0, false, false, false, false);
             case DOT -> new Derived(true, 0, 0, 0, false, false, false, false);
             case BOX_OUT -> freeHitActive
                     // BR-SCO-07: direct hit out of the box on a free hit - not out, free hit used up.

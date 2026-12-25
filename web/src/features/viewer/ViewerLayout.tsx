@@ -63,7 +63,7 @@ export function ViewerLayout() {
           <NavLink className="mobile-dup" to={`/v/${enc}/auction`}>Auction</NavLink>
           <NavLink className="mobile-dup" to={`/v/${enc}/squads`}>Squads</NavLink>
           <NavLink className="mobile-dup" to={`/v/${enc}/fixtures`}>Fixtures</NavLink>
-          {!isKnockout && <NavLink className="mobile-dup" to={`/v/${enc}/standings`}>Standings</NavLink>}
+          <NavLink className="mobile-dup" to={`/v/${enc}/standings`}>{isKnockout ? 'Bracket' : 'Standings'}</NavLink>
           <NavLink to={`/v/${enc}/leaderboards`}>Leaderboards</NavLink>
           <NavLink to={`/v/${enc}/exports`}>Exports</NavLink>
         </nav>
@@ -99,16 +99,14 @@ export function ViewerLayout() {
           </svg>
           <span>Fixtures</span>
         </NavLink>
-        {!isKnockout && (
-          <NavLink to={`/v/${enc}/standings`}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-              <path d="M6 4h12v6a6 6 0 0 1-12 0V4z" />
-              <path d="M12 16v4M8 20h8" />
-            </svg>
-            <span>Standings</span>
-          </NavLink>
-        )}
+        <NavLink to={`/v/${enc}/standings`}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+            <path d="M6 4h12v6a6 6 0 0 1-12 0V4z" />
+            <path d="M12 16v4M8 20h8" />
+          </svg>
+          <span>{isKnockout ? 'Bracket' : 'Standings'}</span>
+        </NavLink>
       </nav>
     </div>
   );

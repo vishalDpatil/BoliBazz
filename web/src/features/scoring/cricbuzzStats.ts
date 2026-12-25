@@ -69,8 +69,10 @@ export function deliveryCommentary(d: DeliveryView): string {
   }
   if (d.control === 'ONE') return '1D · 1 run, no strike change';
   if (d.control === 'TWO') return '2D · 2 runs, no strike change';
+  if (d.control === 'FOUR') return '4 Boundary · 4 runs, no strike change';
   if (d.control === 'DOT') return 'Dot ball · no run';
   if (d.control === 'RUNS') {
+    if (total === 4) return '4 runs (running between wickets) · no strike change';
     return `${total} run${total === 1 ? '' : 's'} · ${total % 2 === 1 ? 'strike rotated' : 'no strike change'}`;
   }
   return `${d.control} · ${total} run${total === 1 ? '' : 's'}`;

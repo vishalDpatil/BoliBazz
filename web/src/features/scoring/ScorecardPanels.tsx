@@ -284,7 +284,15 @@ export function BattingTable({ rows }: { rows: MatchBatterLine[] }) {
   return (
     <table className="data-table">
       <thead>
-        <tr><th>Batter</th><th className="num">R</th><th className="num">B</th><th className="num">1D</th><th className="num">2D</th></tr>
+        <tr>
+          <th>Batter</th>
+          <th className="num">R</th>
+          <th className="num">B</th>
+          <th className="num">1D</th>
+          <th className="num">2D</th>
+          <th className="num" title="4 Boundary">4B</th>
+          <th className="num" title="4 Running between wickets">4R</th>
+        </tr>
       </thead>
       <tbody>
         {rows.map((b) => (
@@ -298,6 +306,8 @@ export function BattingTable({ rows }: { rows: MatchBatterLine[] }) {
             <td className="num">{b.ballsFaced}</td>
             <td className="num">{b.ones}</td>
             <td className="num">{b.twos}</td>
+            <td className="num">{b.fours}</td>
+            <td className="num">{b.runningFours}</td>
           </tr>
         ))}
       </tbody>

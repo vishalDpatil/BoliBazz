@@ -6909,6 +6909,10 @@
           "dismissalSummary" : {
             "type" : "string"
           },
+          "fours" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "ones" : {
             "type" : "integer",
             "format" : "int32"
@@ -6918,6 +6922,10 @@
           },
           "playerName" : {
             "type" : "string"
+          },
+          "runningFours" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "runs" : {
             "type" : "integer",
@@ -7316,6 +7324,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "fours" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "legalBallsBowled" : {
             "type" : "integer",
             "format" : "int32"
@@ -7341,6 +7353,10 @@
           },
           "out" : {
             "type" : "boolean"
+          },
+          "runningFours" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "runs" : {
             "type" : "integer",

@@ -12,7 +12,7 @@ import {
   writeOfflineQueue,
   type QueuedBall,
 } from './offlineBallQueue';
-import { CONTROLS, CONTROL_LABEL, DISMISSAL_LABEL, MATCH_STATUS_LABEL, chaseSummary, inningsLabel, nextOverNumber, oversDisplay } from './shared';
+import { CONTROL_LABEL, DISMISSAL_LABEL, MATCH_STATUS_LABEL, chaseSummary, inningsLabel, nextOverNumber, oversDisplay } from './shared';
 import { computeExtras, computeOverSummaries, computePartnership } from './cricbuzzStats';
 import { SuperOverDialog } from './SuperOverDialog';
 import { TossForm } from './TossForm';
@@ -283,7 +283,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   }
 
   function isOneTapControl(control: string) {
-    return control === 'ONE' || control === 'TWO' || control === 'DOT' || control === 'BOX_OUT';
+    return control === 'ONE' || control === 'TWO' || control === 'FOUR' || control === 'DOT' || control === 'BOX_OUT';
   }
 
   const effectiveStriker = ballStriker || currentMatch?.striker || '';
@@ -435,7 +435,27 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
     ? ((match.score.runs * 6) / match.score.legalBalls).toFixed(2)
     : null;
 
+  function bowlerMiniStat(id: string | null | undefined): string | null {
+    if (!id) return null;
+    let legal = 0;
+    let r = 0;
+    let w = 0;
+    for (const d of activeInningsDeliveries) {
+      if (d.bowlerSquadMemberId !== id) continue;
+      if (d.isLegal) legal += 1;
+      r += d.runsBatter + d.runsExtra;
+      if (d.dismissalType && d.control !== 'RETIRED_HURT' && d.dismissalType !== 'RUN_OUT') w += 1;
+    }
+    return `${oversDisplay(legal)}-${r}-${w}`;
+  }
+
+  const prevOverNumber = currentOverNumber - 1;
+  const prevOverDeliveries = activeInningsDeliveries.filter((d) => d.overNumber === prevOverNumber);
+  const prevOverRuns = prevOverDeliveries.reduce((acc, d) => acc + d.runsBatter + d.runsExtra, 0);
+  const prevOverWickets = prevOverDeliveries.filter((d) => d.dismissalType && d.control !== 'RETIRED_HURT').length;
+
   function keyTone(c: string): string {
+    if (c === 'FOUR') return 'run boundary';
     if (c === 'ONE' || c === 'TWO' || c === 'RUNS') return 'run';
     if (c === 'NO_BALL' || c === 'WIDE' || c === 'RETIRED_HURT') return 'extra';
     if (c === 'WICKET' || c === 'BOX_OUT') return 'wicket';
@@ -598,19 +618,22 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
           );
         })()}
 
-        {(match.striker || match.nonStriker || match.bowler) && (
+        {(match.striker || match.nonStriker || match.bowler || effectiveStriker || effectiveNonStriker || effectiveBowler) && (
           <div className="mc-crease-strip">
             <div className="mc-crease-item">
               <span className="mc-crease-label">Striker *</span>
-              <span className="mc-crease-val">{playerName(match.striker)}</span>
+              <span className="mc-crease-val">{playerName(effectiveStriker || match.striker)}</span>
             </div>
             <div className="mc-crease-item">
               <span className="mc-crease-label">Non-striker</span>
-              <span className="mc-crease-val">{playerName(match.nonStriker)}</span>
+              <span className="mc-crease-val">{playerName(effectiveNonStriker || match.nonStriker)}</span>
             </div>
             <div className="mc-crease-item">
               <span className="mc-crease-label">Bowler</span>
-              <span className="mc-crease-val">{playerName(match.bowler)}</span>
+              <span className="mc-crease-val">{playerName(effectiveBowler || match.bowler)}</span>
+              {bowlerMiniStat(effectiveBowler || match.bowler) && (
+                <span className="mc-crease-stat">{bowlerMiniStat(effectiveBowler || match.bowler)}</span>
+              )}
             </div>
           </div>
         )}
@@ -687,15 +710,19 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
         </div>
       )}
       {match.status === 'SUPER_OVER' && !match.currentInnings && showSuperOver && (
-        <SuperOverDialog
-          base={base}
-          version={match.version}
-          roster={rosterList}
-          teamA={currentFixture?.homeTeam ?? undefined}
-          teamB={currentFixture?.awayTeam ?? undefined}
-          onCancel={() => setShowSuperOver(false)}
-          onDone={(v) => { setView(v); setShowSuperOver(false); refreshDeliveries(); }}
-        />
+        <div className="mc-modal-backdrop" role="presentation" onClick={() => setShowSuperOver(false)}>
+          <div className="mc-modal-card warn" onClick={(e) => e.stopPropagation()}>
+            <SuperOverDialog
+              base={base}
+              version={match.version}
+              roster={rosterList}
+              teamA={currentFixture?.homeTeam ?? undefined}
+              teamB={currentFixture?.awayTeam ?? undefined}
+              onCancel={() => setShowSuperOver(false)}
+              onDone={(v) => { setView(v); setShowSuperOver(false); refreshDeliveries(); }}
+            />
+          </div>
+        </div>
       )}
 
       {match.status === 'INNINGS2_SUSPENDED' && (
@@ -747,165 +774,241 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
           </div>
 
           {needsIncomingBatter && !needsOpeningPair && (
-            <div className="mc-gate-card" role="region" aria-label="Select incoming batter">
-              <p className="mc-gate-title">
-                {lastActiveDelivery?.control === 'RETIRED_HURT'
-                  ? 'Batter retired hurt — select replacement batter'
-                  : `Wicket! Select incoming ${!effectiveStriker ? 'striker' : 'non-striker'}`}
-              </p>
-              <p className="muted" style={{ margin: 0, fontSize: '0.84rem' }}>
-                No ball can be recorded until the new batter is selected.
-              </p>
-              <div className="mc-chip-grid">
-                {battingRoster
-                  .filter((p) => !outBatterIds.has(p.squadMemberId) && p.squadMemberId !== effectiveStriker && p.squadMemberId !== effectiveNonStriker)
-                  .map((p) => (
-                    <button
-                      key={p.squadMemberId}
-                      type="button"
-                      className="mc-pick-chip"
-                      onClick={() => {
-                        if (!effectiveStriker) setBallStriker(p.squadMemberId);
-                        else setBallNonStriker(p.squadMemberId);
-                      }}
-                    >
-                      {p.name}
-                    </button>
-                  ))}
+            <div className="mc-modal-backdrop" role="presentation">
+              <div className="mc-modal-card warn" role="dialog" aria-modal="true" aria-label="Select incoming batter">
+                <div className="mc-modal-header">
+                  <div>
+                    <p className="mc-eyebrow" style={{ margin: 0 }}>Crease update</p>
+                    <p className="mc-gate-title" style={{ margin: 0 }}>
+                      {lastActiveDelivery?.control === 'RETIRED_HURT'
+                        ? 'Batter retired hurt — select replacement batter'
+                        : `Wicket! Select incoming ${!effectiveStriker ? 'striker' : 'non-striker'}`}
+                    </p>
+                  </div>
+                </div>
+                <p className="muted" style={{ margin: 0, fontSize: '0.84rem' }}>
+                  No ball can be recorded until the new batter is selected.
+                </p>
+                <div className="mc-chip-grid">
+                  {battingRoster
+                    .filter((p) => !outBatterIds.has(p.squadMemberId) && p.squadMemberId !== effectiveStriker && p.squadMemberId !== effectiveNonStriker)
+                    .map((p) => (
+                      <button
+                        key={p.squadMemberId}
+                        type="button"
+                        className="mc-pick-chip"
+                        onClick={() => {
+                          if (!effectiveStriker) setBallStriker(p.squadMemberId);
+                          else setBallNonStriker(p.squadMemberId);
+                        }}
+                      >
+                        {p.name}
+                      </button>
+                    ))}
+                </div>
               </div>
             </div>
           )}
 
           {needsNewBowler && !needsIncomingBatter && !needsOpeningPair && (
-            <div className="mc-gate-card bowler" role="region" aria-label="Select next bowler">
-              <p className="mc-gate-title">Over {currentOverNumber - 1} complete — select bowler for over {currentOverNumber}</p>
-              <p className="muted" style={{ margin: 0, fontSize: '0.84rem' }}>
-                The previous over’s bowler cannot bowl consecutive overs. No ball can be logged until you pick a bowler.
-              </p>
-              <div className="mc-chip-grid">
-                {visibleBowlers.map((p) => {
-                  const isPrev = p.squadMemberId === lastOverBowlerId;
-                  const usedCount = bowlerOversCount(p.squadMemberId);
-                  const overLimitNote = !canBowlUnderRule(p.squadMemberId) ? ` (${usedCount} ov)` : '';
-                  return (
-                    <button
-                      key={p.squadMemberId}
-                      type="button"
-                      className={`mc-pick-chip${ballBowler === p.squadMemberId ? ' selected' : ''}`}
-                      disabled={isPrev}
-                      onClick={() => setBallBowler(p.squadMemberId)}
-                    >
-                      {p.name}{isPrev ? ' (last over)' : overLimitNote}
-                    </button>
-                  );
-                })}
-              </div>
-              {hasUsedUpBowlers && (
-                <div className="row" style={{ marginTop: '0.6rem', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="secondary sm"
-                    onClick={() => setSpecialBowlerPermission((v) => !v)}
-                  >
-                    {specialBowlerPermission
-                      ? 'Hide already-bowled players'
-                      : 'Special permission: allow already-used bowler'}
-                  </button>
+            <div className="mc-modal-backdrop" role="presentation">
+              <div className="mc-modal-card" role="dialog" aria-modal="true" aria-label="Select next bowler">
+                <div className="mc-modal-header">
+                  <div>
+                    <p className="mc-eyebrow" style={{ margin: 0 }}>End of over</p>
+                    <p className="mc-gate-title" style={{ margin: 0 }}>
+                      Over {prevOverNumber} Complete — select bowler for over {currentOverNumber}
+                    </p>
+                  </div>
                 </div>
-              )}
+                <div className="mc-over-summary-pill">
+                  <span>Over {prevOverNumber}: {prevOverRuns} run{prevOverRuns === 1 ? '' : 's'}</span>
+                  {prevOverWickets > 0 && <span>· {prevOverWickets} wkt{prevOverWickets === 1 ? '' : 's'}</span>}
+                </div>
+                {effectiveStriker && (
+                  <div className="alert ok" style={{ marginTop: 0, marginBottom: '0.75rem', padding: '0.55rem 0.75rem' }}>
+                    <strong>On strike for Over {currentOverNumber}:</strong> {playerName(effectiveStriker)}
+                  </div>
+                )}
+                <p className="muted" style={{ margin: 0, fontSize: '0.84rem' }}>
+                  The previous over’s bowler cannot bowl consecutive overs. Tap the next bowler to continue.
+                </p>
+                <div className="mc-chip-grid">
+                  {visibleBowlers.map((p) => {
+                    const isPrev = p.squadMemberId === lastOverBowlerId;
+                    const usedCount = bowlerOversCount(p.squadMemberId);
+                    const overLimitNote = !canBowlUnderRule(p.squadMemberId) ? ` (${usedCount} ov)` : '';
+                    return (
+                      <button
+                        key={p.squadMemberId}
+                        type="button"
+                        className={`mc-pick-chip${ballBowler === p.squadMemberId ? ' selected' : ''}`}
+                        disabled={isPrev}
+                        onClick={() => setBallBowler(p.squadMemberId)}
+                      >
+                        {p.name}{isPrev ? ' (last over)' : overLimitNote}
+                      </button>
+                    );
+                  })}
+                </div>
+                {hasUsedUpBowlers && (
+                  <div className="row" style={{ marginTop: '0.75rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="secondary sm"
+                      onClick={() => setSpecialBowlerPermission((v) => !v)}
+                    >
+                      {specialBowlerPermission
+                        ? 'Hide already-bowled players'
+                        : 'Special permission: allow already-used bowler'}
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
           {(needsOpeningPair || editingCrease) && (
-            <div className="mc-gate-card" role="region" aria-label="Opening crease setup">
-              <div className="row spread" style={{ marginBottom: '0.5rem' }}>
-                <p className="mc-gate-title" style={{ margin: 0 }}>
-                  {needsOpeningPair ? 'Before first ball: set striker, non-striker & bowler' : 'Change bowler / batters'}
-                </p>
-                <button type="button" className="secondary sm" onClick={swapStrike} disabled={busy}>Swap strike</button>
+            <div
+              className="mc-modal-backdrop"
+              role="presentation"
+              onClick={() => { if (!needsOpeningPair) setEditingCrease(false); }}
+            >
+              <div
+                className="mc-modal-card warn"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Opening crease setup"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="mc-modal-header">
+                  <div>
+                    <p className="mc-eyebrow" style={{ margin: 0 }}>Crease setup</p>
+                    <p className="mc-gate-title" style={{ margin: 0 }}>
+                      {needsOpeningPair ? 'Before first ball: set striker, non-striker & bowler' : 'Change bowler / batters'}
+                    </p>
+                  </div>
+                  <div className="row" style={{ gap: '0.4rem' }}>
+                    <button type="button" className="secondary sm" onClick={swapStrike} disabled={busy}>Swap strike</button>
+                    {!needsOpeningPair && (
+                      <button type="button" className="secondary sm" onClick={() => setEditingCrease(false)} disabled={busy}>Done</button>
+                    )}
+                  </div>
+                </div>
+                <div className="grid2">
+                  <div className="field">
+                    <label htmlFor="setup-striker">Striker *</label>
+                    <select id="setup-striker" value={ballStriker} onChange={(e) => setBallStriker(e.target.value)}>
+                      <option value="">Select striker…</option>
+                      {battingRoster
+                        .filter((p) => !outBatterIds.has(p.squadMemberId) && p.squadMemberId !== ballNonStriker)
+                        .map((p) => (
+                          <option key={p.squadMemberId} value={p.squadMemberId}>{p.name}</option>
+                        ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="setup-non-striker">Non-striker *</label>
+                    <select id="setup-non-striker" value={ballNonStriker} onChange={(e) => setBallNonStriker(e.target.value)}>
+                      <option value="">Select non-striker…</option>
+                      {battingRoster
+                        .filter((p) => !outBatterIds.has(p.squadMemberId) && p.squadMemberId !== ballStriker)
+                        .map((p) => (
+                          <option key={p.squadMemberId} value={p.squadMemberId}>{p.name}</option>
+                        ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="setup-bowler">Bowler *</label>
+                    <select id="setup-bowler" value={ballBowler} onChange={(e) => setBallBowler(e.target.value)}>
+                      <option value="">Select bowler…</option>
+                      {visibleBowlers.map((p) => {
+                        const usedCount = bowlerOversCount(p.squadMemberId);
+                        const overLimitNote = !canBowlUnderRule(p.squadMemberId) ? ` (${usedCount} ov)` : '';
+                        return (
+                          <option
+                            key={p.squadMemberId}
+                            value={p.squadMemberId}
+                            disabled={overJustCompleted && p.squadMemberId === lastOverBowlerId}
+                          >
+                            {p.name}{overJustCompleted && p.squadMemberId === lastOverBowlerId ? ' (last over)' : overLimitNote}
+                          </option>
+                        );
+                      })}
+                    </select>
+                    {hasUsedUpBowlers && (
+                      <button
+                        type="button"
+                        className="secondary sm"
+                        style={{ marginTop: '0.4rem' }}
+                        onClick={() => setSpecialBowlerPermission((v) => !v)}
+                      >
+                        {specialBowlerPermission ? 'Hide already-bowled players' : 'Special permission: allow already-used bowler'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {needsOpeningPair && (
+                  <p className="muted" style={{ margin: '0.4rem 0 0', fontSize: '0.82rem' }}>
+                    After ball 1, strike rotates automatically (1D/2D keep strike; odd runs &amp; over end swap).
+                  </p>
+                )}
               </div>
-              <div className="grid2">
-                <div className="field">
-                  <label htmlFor="setup-striker">Striker *</label>
-                  <select id="setup-striker" value={ballStriker} onChange={(e) => setBallStriker(e.target.value)}>
-                    <option value="">Select striker…</option>
-                    {battingRoster
-                      .filter((p) => !outBatterIds.has(p.squadMemberId) && p.squadMemberId !== ballNonStriker)
-                      .map((p) => (
-                        <option key={p.squadMemberId} value={p.squadMemberId}>{p.name}</option>
-                      ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="setup-non-striker">Non-striker *</label>
-                  <select id="setup-non-striker" value={ballNonStriker} onChange={(e) => setBallNonStriker(e.target.value)}>
-                    <option value="">Select non-striker…</option>
-                    {battingRoster
-                      .filter((p) => !outBatterIds.has(p.squadMemberId) && p.squadMemberId !== ballStriker)
-                      .map((p) => (
-                        <option key={p.squadMemberId} value={p.squadMemberId}>{p.name}</option>
-                      ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="setup-bowler">Bowler *</label>
-                  <select id="setup-bowler" value={ballBowler} onChange={(e) => setBallBowler(e.target.value)}>
-                    <option value="">Select bowler…</option>
-                    {visibleBowlers.map((p) => {
-                      const usedCount = bowlerOversCount(p.squadMemberId);
-                      const overLimitNote = !canBowlUnderRule(p.squadMemberId) ? ` (${usedCount} ov)` : '';
-                      return (
-                        <option
-                          key={p.squadMemberId}
-                          value={p.squadMemberId}
-                          disabled={overJustCompleted && p.squadMemberId === lastOverBowlerId}
-                        >
-                          {p.name}{overJustCompleted && p.squadMemberId === lastOverBowlerId ? ' (last over)' : overLimitNote}
-                        </option>
-                      );
-                    })}
-                  </select>
-                  {hasUsedUpBowlers && (
-                    <button
-                      type="button"
-                      className="secondary sm"
-                      style={{ marginTop: '0.4rem' }}
-                      onClick={() => setSpecialBowlerPermission((v) => !v)}
-                    >
-                      {specialBowlerPermission ? 'Hide already-bowled players' : 'Special permission: allow already-used bowler'}
-                    </button>
-                  )}
-                </div>
-              </div>
-              {needsOpeningPair && (
-                <p className="muted" style={{ margin: '0.4rem 0 0', fontSize: '0.82rem' }}>
-                  After ball 1, strike rotates automatically (1D/2D keep strike; odd runs &amp; over end swap).
-                </p>
-              )}
             </div>
           )}
 
-          <div className="mc-keypad">
-            {CONTROLS.map((c) => (
-              <button
-                key={c}
-                className={`mc-key ${keyTone(c)}${pendingControl === c ? ' active' : ''}`}
-                onClick={() => openBallForm(c)}
-                disabled={busy || blocked || match.repeatBowlerConfirmationNeeded || scoringLocked}
-              >
-                {CONTROL_LABEL[c]}
-              </button>
-            ))}
+          <div className="mc-keypad-section">
+            <div className="mc-keypad-label">Runs (1-tap)</div>
+            <div className="mc-keypad mc-keypad-runs">
+              {(['DOT', 'ONE', 'TWO', 'FOUR', 'RUNS'] as const).map((c) => (
+                <button
+                  key={c}
+                  className={`mc-key ${keyTone(c)}${pendingControl === c ? ' active' : ''}`}
+                  onClick={() => openBallForm(c)}
+                  disabled={busy || blocked || match.repeatBowlerConfirmationNeeded || scoringLocked}
+                >
+                  {CONTROL_LABEL[c]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mc-keypad-section">
+            <div className="mc-keypad-label">Extras &amp; Wickets</div>
+            <div className="mc-keypad mc-keypad-events">
+              {(['WIDE', 'NO_BALL', 'BOX_OUT', 'WICKET'] as const).map((c) => (
+                <button
+                  key={c}
+                  className={`mc-key ${keyTone(c)}${pendingControl === c ? ' active' : ''}`}
+                  onClick={() => openBallForm(c)}
+                  disabled={busy || blocked || match.repeatBowlerConfirmationNeeded || scoringLocked}
+                >
+                  {CONTROL_LABEL[c]}
+                </button>
+              ))}
+            </div>
           </div>
 
           {pendingControl && !scoringLocked && (
-            <div className="mc-ball-drawer">
-              <div className="row spread" style={{ marginBottom: '0.5rem' }}>
-                <h3 style={{ margin: 0 }}>{CONTROL_LABEL[pendingControl]}</h3>
-                <span className={`status-pill ${isRetiredHurt ? 'warn' : isWicket ? 'bad' : 'ok'}`}>
-                  {isRetiredHurt ? 'Not out · no legal ball' : isWicket ? 'Wicket' : 'One-tap to record'}
-                </span>
-              </div>
+            <div className="mc-modal-backdrop" role="presentation" onClick={() => { if (!busy) setPendingControl(null); }}>
+              <div
+                className={`mc-modal-card${isWicket ? ' warn' : ''}`}
+                role="dialog"
+                aria-modal="true"
+                aria-label={CONTROL_LABEL[pendingControl]}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="mc-modal-header">
+                  <div className="row" style={{ gap: '0.5rem' }}>
+                    <h3 style={{ margin: 0 }}>{CONTROL_LABEL[pendingControl]}</h3>
+                    <span className={`status-pill ${isRetiredHurt ? 'warn' : isWicket ? 'bad' : 'ok'}`}>
+                      {isRetiredHurt ? 'Not out · no legal ball' : isWicket ? 'Wicket' : 'One-tap to record'}
+                    </span>
+                  </div>
+                  <button type="button" className="secondary sm" onClick={() => setPendingControl(null)} disabled={busy}>
+                    Cancel
+                  </button>
+                </div>
 
               {isQuickRunControl && (
                 <>
@@ -984,7 +1087,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                           ? (extraWicket === 'RUN_OUT' ? `${1 + r} total · Run out` : `${1 + r} total${r % 2 === 1 ? ' · swap' : ''}`)
                           : pendingControl === 'NO_BALL'
                             ? (extraWicket === 'RUN_OUT' ? `${1 + r} total · Run out` : `${1 + r} total${r % 2 === 1 ? ' · swap' : ''}`)
-                            : (r % 2 === 1 ? 'swap strike' : 'keep strike');
+                            : (r === 4 ? 'running · no swap' : r % 2 === 1 ? 'swap strike' : 'keep strike');
                         const runOutNeedsBatter = extraWicket === 'RUN_OUT' && !dismissedWho;
                         return (
                           <button
@@ -1144,10 +1247,18 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                   </div>
                 </>
               )}
+              </div>
             </div>
           )}
 
           <div className="mc-match-actions">
+            <button
+              className="secondary"
+              onClick={() => openBallForm('RETIRED_HURT')}
+              disabled={busy || blocked || match.repeatBowlerConfirmationNeeded || scoringLocked}
+            >
+              {CONTROL_LABEL.RETIRED_HURT}
+            </button>
             <button className="secondary" onClick={suspend} disabled={busy}>Suspend</button>
             {(match.currentInnings === '1' || (match.currentInnings?.startsWith('SO') && !match.currentInnings.endsWith('B'))) && (
               <button className="secondary" onClick={endInnings} disabled={busy}>
