@@ -21,4 +21,5 @@ export const championsWallPreviewMatch: MatchView = {
   matchOrder: 1,
   rescheduled: false,
   rescheduleReason: '',
+  pendingReason: '',
 };

@@ -2870,6 +2870,7 @@ export interface components {
             id: string;
             /** Format: int32 */
             matchOrder: number;
+            pendingReason: string;
             repeatBowlerTeam: components["schemas"]["MatchTeamRef"];
             rescheduleReason: string;
             rescheduled: boolean;

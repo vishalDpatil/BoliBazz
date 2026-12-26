@@ -114,8 +114,7 @@ class StandingsServiceDeepBranchTest {
         when(matches.listByStage(tid, "PLAYOFF")).thenReturn(List.of(poFinal));
 
         svc.onResultOfficial(tid, m1);
-        verify(fixtures).fillPlaceholder(tid, finalId, t1);
-        verify(fixtures).fillPlaceholder(tid, finalId, t2);
+        verify(fixtures).replacePlayoffPair(tid, finalId, t1, t2);
 
         // table(tid)
         assertThat(svc.table(tid)).hasSize(4);

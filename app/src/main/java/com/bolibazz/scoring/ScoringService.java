@@ -495,8 +495,15 @@ public class ScoringService {
             throw new ApiException(HttpStatus.CONFLICT, "MATCH_ALREADY_DECIDED",
                     "This match already has an official outcome.");
         }
-        if (!matches.setStatusAndResult(tid, matchId, "OFFICIAL", "ABANDONED", m.winnerTeamId(), expectedVersion)) {
+        UUID winner = m.winnerTeamId();
+        if (winner == null && isKnockoutOrPlayoff(m.stage()) && m.homeTeamId() != null) {
+            winner = m.homeTeamId();
+        }
+        if (!matches.setStatusAndResult(tid, matchId, "OFFICIAL", "ABANDONED", winner, expectedVersion)) {
             throw staleMatch(tid, matchId);
+        }
+        if (winner != null && isKnockoutOrPlayoff(m.stage())) {
+            fixtures.advanceWinner(tid, matchId, winner);
         }
         audit.record(tid, actor, actorId, "MATCH_ABANDONED", "match", matchId, null, Map.of("reason", reason == null ? "" : reason));
         standings.onResultOfficial(tid, matchId);

@@ -154,7 +154,7 @@ class FixtureStandingsExporterMatrixTest {
                 new ScoringMatchRow(elim, tid, "PLAYOFF", "Eliminator", null, null, "SCHEDULED", null, null, null, null, null, false, null, null, null, 0, null, null, null, null)));
 
         svc.onResultOfficial(tid, m1);
-        verify(fixtures, org.mockito.Mockito.times(2)).fillPlaceholder(eq(tid), eq(q1), any());
+        verify(fixtures).replacePlayoffPair(eq(tid), eq(q1), any(), any());
     }
 
     @Test

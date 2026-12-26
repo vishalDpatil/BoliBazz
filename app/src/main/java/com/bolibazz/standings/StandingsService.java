@@ -160,7 +160,14 @@ public class StandingsService {
             case IPL -> List.of("Q1", "Eliminator");
             case TOP2 -> List.of("Final");
         };
-        Map<String, ScoringMatchRow> bySlot = matches.listByStage(tid, "PLAYOFF").stream()
+        List<ScoringMatchRow> playoffMatches = matches.listByStage(tid, "PLAYOFF");
+        boolean anyPlayoffStarted = playoffMatches.stream()
+                .anyMatch(m -> !"SCHEDULED".equals(m.status()) && !"LINEUPS_SET".equals(m.status()));
+        if (anyPlayoffStarted) {
+            // AC-COR-05 / BR-COR-07: qualification is fixed once any playoff match has started.
+            return;
+        }
+        Map<String, ScoringMatchRow> bySlot = playoffMatches.stream()
                 .filter(m -> m.slotLabel() != null)
                 .collect(Collectors.toMap(ScoringMatchRow::slotLabel, m -> m, (a, b) -> a));
         int idx = 0;
@@ -170,8 +177,7 @@ public class StandingsService {
             }
             ScoringMatchRow playoff = bySlot.get(slotOrder.get(idx++));
             if (playoff != null) {
-                fixtures.fillPlaceholder(tid, playoff.id(), pairing.getKey());
-                fixtures.fillPlaceholder(tid, playoff.id(), pairing.getValue());
+                fixtures.replacePlayoffPair(tid, playoff.id(), pairing.getKey(), pairing.getValue());
             }
         }
     }

@@ -178,8 +178,8 @@ class StandingsAndCorrectionExtraBranchTest {
         when(matches.listByStage(tid, "PLAYOFF")).thenReturn(List.of(pSf1, pSf2));
 
         svc.onResultOfficial(tid, m2);
-        verify(fixtures, org.mockito.Mockito.times(2)).fillPlaceholder(eq(tid), eq(sf1), any());
-        verify(fixtures, org.mockito.Mockito.times(2)).fillPlaceholder(eq(tid), eq(sf2), any());
+        verify(fixtures).replacePlayoffPair(eq(tid), eq(sf1), any(), any());
+        verify(fixtures).replacePlayoffPair(eq(tid), eq(sf2), any(), any());
 
         // snapshot read & under correction
         String snapJson = json.writeValueAsString(new OfficialMatchSnapshot(

@@ -134,8 +134,9 @@ public class CorrectionAcceptanceIT extends ScoringTestSupport {
         api.post(base + "/corrections/" + corr + "/decide", "{\"approve\":true,\"approveVoid\":null}").expect(200);
 
         assertThat(viewerStandings(code).toString()).isNotEqualTo(tableBefore);
-        // NOT IMPLEMENTED (reported): pre-start refill of the playoff slot, and the note
-        // "Qualification fixed when playoffs began".
+        JsonNode finalAfter = playoff(api, m.tid(), "Final");
+        assertThat(finalAfter.get("homeTeam").isNull()).isFalse();
+        assertThat(finalAfter.get("awayTeam").isNull()).isFalse();
     }
 
     @Test
@@ -158,7 +159,7 @@ public class CorrectionAcceptanceIT extends ScoringTestSupport {
         assertThat(fin.get("awayTeam").isNull()).isTrue();
         assertThat(fin.get("homePlaceholder").asString()).isEqualTo("1st place");
         assertThat(fin.get("awayPlaceholder").asString()).isEqualTo("2nd place");
-        // NOT IMPLEMENTED (reported): an explicit "waiting for a league result" reason on the playoff fixture.
+        assertThat(fin.get("pendingReason").asString()).isEqualTo("Waiting for a league result");
     }
 
     @Test
@@ -172,7 +173,9 @@ public class CorrectionAcceptanceIT extends ScoringTestSupport {
         JsonNode view = api.post("/api/v1/tournaments/" + m.tid() + "/matches/" + id + "/scoring/abandon",
                 "{\"reason\":\"Rain\"}", "If-Match", String.valueOf(sf.get("version").asInt())).expect(200).json();
         assertThat(view.get("status").asString()).isEqualTo("OFFICIAL");
-        // NOT IMPLEMENTED (reported): the higher seed advancing to the final after an abandoned semi-final.
+        JsonNode fin = matchByStage(listFixtures(api, m.tid()), "KNOCKOUT", 2);
+        String expectedWinner = sf.get("homeTeam").get("teamId").asString();
+        assertThat(fin.get("homeTeam").get("teamId").asString()).isEqualTo(expectedWinner);
     }
 
     @Test

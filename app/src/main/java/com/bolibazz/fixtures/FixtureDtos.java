@@ -18,7 +18,8 @@ public final class FixtureDtos {
                             String homePlaceholder, MatchTeamRef awayTeam, String awayPlaceholder, boolean bye,
                             LocalDate date, LocalTime time, String court, String status, MatchTeamRef winnerTeam,
                             String walkoverReason, MatchTeamRef repeatBowlerTeam, int version,
-                            Integer matchOrder, boolean rescheduled, String rescheduleReason) {
+                            Integer matchOrder, boolean rescheduled, String rescheduleReason,
+                            String pendingReason) {
     }
 
     public record RegenerateResult(List<MatchView> matches, int added, int removed) {

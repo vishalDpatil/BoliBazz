@@ -7101,6 +7101,9 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "pendingReason" : {
+            "type" : "string"
+          },
           "repeatBowlerTeam" : {
             "$ref" : "#/components/schemas/MatchTeamRef"
           },

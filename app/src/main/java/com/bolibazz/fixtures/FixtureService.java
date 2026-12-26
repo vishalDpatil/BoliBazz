@@ -347,24 +347,56 @@ public class FixtureService {
         }
     }
 
+    /**
+     * AC-COR-05 / BR-COR-07: updates a pre-start playoff slot's teams when a league correction changes standings.
+     */
+    @Transactional
+    public void replacePlayoffPair(UUID tid, UUID matchId, UUID homeTeamId, UUID awayTeamId) {
+        MatchRow next = matches.find(tid, matchId).orElse(null);
+        if (next == null) {
+            return;
+        }
+        if (!"SCHEDULED".equals(next.status()) && !"LINEUPS_SET".equals(next.status())) {
+            return;
+        }
+        if (next.homePlaceholder() != null && homeTeamId != null && !homeTeamId.equals(next.homeTeamId())) {
+            matches.writeHomeWinner(tid, matchId, homeTeamId);
+        }
+        if (next.awayPlaceholder() != null && awayTeamId != null && !awayTeamId.equals(next.awayTeamId())) {
+            matches.writeAwayWinner(tid, matchId, awayTeamId);
+        }
+    }
+
     // ---------------------------------------------------------------- helpers
 
     List<MatchView> views(UUID tid, List<MatchRow> rows) {
         Map<UUID, String> teamNames = teams.list(tid).stream().collect(java.util.stream.Collectors.toMap(TeamRow::id, TeamRow::name));
-        return rows.stream().map(m -> view(m, teamNames)).toList();
+        boolean leaguePending = rows.stream()
+                .filter(m -> "LEAGUE".equals(m.stage()))
+                .anyMatch(m -> !"OFFICIAL".equals(m.status()) && !"WALKOVER".equals(m.status())
+                        && !"ABANDONED_BOTH_ABSENT".equals(m.status()));
+        return rows.stream().map(m -> view(m, teamNames, leaguePending)).toList();
     }
 
     MatchView view(UUID tid, MatchRow m) {
         Map<UUID, String> teamNames = teams.list(tid).stream().collect(java.util.stream.Collectors.toMap(TeamRow::id, TeamRow::name));
-        return view(m, teamNames);
+        boolean leaguePending = "PLAYOFF".equals(m.stage()) && matches.list(tid).stream()
+                .filter(other -> "LEAGUE".equals(other.stage()))
+                .anyMatch(other -> !"OFFICIAL".equals(other.status()) && !"WALKOVER".equals(other.status())
+                        && !"ABANDONED_BOTH_ABSENT".equals(other.status()));
+        return view(m, teamNames, leaguePending);
     }
 
-    private static MatchView view(MatchRow m, Map<UUID, String> teamNames) {
+    private static MatchView view(MatchRow m, Map<UUID, String> teamNames, boolean leaguePending) {
         Integer round = m.roundRobinRound() != null ? m.roundRobinRound() : m.knockoutRound();
+        String pendingReason = ("PLAYOFF".equals(m.stage()) && (m.homeTeamId() == null || m.awayTeamId() == null) && leaguePending)
+                ? "Waiting for a league result"
+                : null;
         return new MatchView(m.id(), m.stage(), round, m.slotLabel(), ref(m.homeTeamId(), teamNames),
                 m.homePlaceholder(), ref(m.awayTeamId(), teamNames), m.awayPlaceholder(), m.bye(), m.scheduledDate(),
                 m.scheduledTime(), m.court(), m.status(), ref(m.winnerTeamId(), teamNames), m.walkoverReason(),
-                ref(m.repeatBowlerTeamId(), teamNames), m.version(), m.matchOrder(), m.rescheduled(), m.rescheduleReason());
+                ref(m.repeatBowlerTeamId(), teamNames), m.version(), m.matchOrder(), m.rescheduled(), m.rescheduleReason(),
+                pendingReason);
     }
 
     private static MatchTeamRef ref(UUID teamId, Map<UUID, String> teamNames) {
