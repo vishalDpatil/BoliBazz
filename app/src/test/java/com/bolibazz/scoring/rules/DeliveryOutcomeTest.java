@@ -20,6 +20,16 @@ public class DeliveryOutcomeTest {
     }
 
     @Test
+    public void fourBoundary_legalBallFourRunsNoStrikeChange() {
+        Derived d = DeliveryOutcome.derive(Control.FOUR, null, null, false);
+        assertThat(d.legalBall()).isTrue();
+        assertThat(d.teamRuns()).isEqualTo(4);
+        assertThat(d.batterRuns()).isEqualTo(4);
+        assertThat(d.strikeChanges()).isFalse();
+        assertThat(d.wicketFalls()).isFalse();
+    }
+
+    @Test
     public void AC_SCO_16_dot_noRunsNoWicketNoStrikeChange() {
         Derived d = DeliveryOutcome.derive(Control.DOT, null, null, false);
         assertThat(d.legalBall()).isTrue();
@@ -115,6 +125,53 @@ public class DeliveryOutcomeTest {
     public void AC_SCO_05_freeHit_wideCarriesItForward() {
         Derived d = DeliveryOutcome.derive(Control.WIDE, 0, null, true);
         assertThat(d.freeHitNext()).isTrue();
+    }
+
+    @Test
+    public void RETIRED_HURT_notWicketNotLegalCarriesFreeHit() {
+        Derived d = DeliveryOutcome.derive(Control.RETIRED_HURT, 0, "RETIRED_HURT", true);
+        assertThat(d.legalBall()).isFalse();
+        assertThat(d.teamRuns()).isZero();
+        assertThat(d.batterRuns()).isZero();
+        assertThat(d.extraRuns()).isZero();
+        assertThat(d.wicketFalls()).isFalse();
+        assertThat(d.wicketToBowler()).isFalse();
+        assertThat(d.strikeChanges()).isFalse();
+        assertThat(d.freeHitNext()).isTrue();
+    }
+
+    @Test
+    public void CRICKET_RULES_bowledForcesZeroRunsAndRejectsFreeHit() {
+        Derived bowled = DeliveryOutcome.derive(Control.WICKET, 2, "BOWLED", false);
+        assertThat(bowled.teamRuns()).isZero();
+        assertThat(bowled.batterRuns()).isZero();
+        assertThat(bowled.wicketToBowler()).isTrue();
+        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WICKET, 0, "BOWLED", true))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WICKET, 0, "STUMPED", true))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WICKET, 0, "BOX_OUT", true))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    public void CRICKET_RULES_wideRejectsBowledAndStumpedForcesZeroRunningRuns() {
+        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WIDE, 0, "BOWLED", false))
+                .isInstanceOf(IllegalArgumentException.class);
+        Derived wideStumped = DeliveryOutcome.derive(Control.WIDE, 2, "STUMPED", false);
+        assertThat(wideStumped.teamRuns()).isEqualTo(1);
+        assertThat(wideStumped.extraRuns()).isEqualTo(1);
+        assertThat(wideStumped.strikeChanges()).isFalse();
+        assertThat(wideStumped.wicketToBowler()).isTrue();
+    }
+
+    @Test
+    public void CRICKET_RULES_runOutOddRunsRotatesStrike() {
+        Derived d = DeliveryOutcome.derive(Control.WICKET, 1, "RUN_OUT", true);
+        assertThat(d.teamRuns()).isEqualTo(1);
+        assertThat(d.strikeChanges()).isTrue();
+        assertThat(d.wicketFalls()).isTrue();
+        assertThat(d.wicketToBowler()).isFalse();
     }
 
     @Test

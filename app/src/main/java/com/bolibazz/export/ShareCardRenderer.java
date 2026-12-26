@@ -37,7 +37,8 @@ final class ShareCardRenderer {
     }
 
     byte[] playerCard(UUID tid, String tournamentName, MemberRow member, TeamRow team, ApplicantRow app) {
-        BufferedImage playerPhoto = loadBufferedImage(tid, app.photoImageId());
+        UUID photoId = "APPROVED".equals(app.status()) ? app.photoImageId() : null;
+        BufferedImage playerPhoto = loadBufferedImage(tid, photoId);
         BufferedImage teamLogo = loadBufferedImage(tid, team.logoImageId());
 
         int w = 1080;

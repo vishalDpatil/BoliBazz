@@ -32,9 +32,9 @@ function hasTeamId(team: unknown): team is { name: string; teamId: string } {
   return Boolean(team && typeof team === 'object' && 'teamId' in team && typeof (team as { teamId?: unknown }).teamId === 'string');
 }
 
-function buildColumns(playoffMatches: BracketMatch[]): BracketColumn[] {
+function buildColumns(bracketMatches: BracketMatch[]): BracketColumn[] {
   const bySlot = new Map<string, BracketMatch>();
-  for (const m of playoffMatches) {
+  for (const m of bracketMatches) {
     if (m.slotLabel) bySlot.set(m.slotLabel, m);
   }
 
@@ -60,18 +60,41 @@ function buildColumns(playoffMatches: BracketMatch[]): BracketColumn[] {
     ].filter((c) => c.matches.length > 0);
   }
 
+  // KNOCKOUT format: group by round ascending
+  const isKnockout = bracketMatches.every((m) => m.stage === 'KNOCKOUT');
+  if (isKnockout) {
+    const byRound = new Map<number, BracketMatch[]>();
+    for (const m of bracketMatches) {
+      if (!byRound.has(m.round)) byRound.set(m.round, []);
+      byRound.get(m.round)!.push(m);
+    }
+    const rounds = [...byRound.keys()].sort((a, b) => a - b);
+    const maxRound = rounds[rounds.length - 1] ?? 1;
+    const roundLabel = (r: number) => {
+      if (r === maxRound) return 'Final';
+      if (r === maxRound - 1) return 'Semifinals';
+      if (r === maxRound - 2) return 'Quarterfinals';
+      return `Round ${r}`;
+    };
+    return rounds.map((r) => ({
+      key: `ko-${r}`,
+      title: roundLabel(r),
+      matches: byRound.get(r) ?? [],
+    }));
+  }
+
   // TOP2 or generic fallback
-  return [{ key: 'playoffs', title: 'Championship', matches: playoffMatches }];
+  return [{ key: 'playoffs', title: 'Championship', matches: bracketMatches }];
 }
 
 /**
- * Visual Playoff Bracket Tree for TOP2, TOP4 (SF1/SF2/Final), and IPL (Q1/Eliminator/Q2/Final) stages.
+ * Visual Playoff / Knockout Bracket Tree.
  */
 export function PlayoffBracket({ matches, mode, code, tid }: PlayoffBracketProps) {
-  const playoffMatches = matches.filter((m) => m.stage === 'PLAYOFF');
-  if (playoffMatches.length === 0) return null;
+  const bracketMatches = matches.filter((m) => m.stage === 'PLAYOFF' || m.stage === 'KNOCKOUT');
+  if (bracketMatches.length === 0) return null;
 
-  const columns = buildColumns(playoffMatches);
+  const columns = buildColumns(bracketMatches);
   const colClass = `cols-${Math.min(columns.length, 3)}`;
   const encCode = encodeURIComponent(code ?? '');
 

@@ -75,7 +75,7 @@ public abstract class ScoringTestSupport extends FixtureTestSupport {
                 "Idempotency-Key", UUID.randomUUID().toString()).expect(200).json();
     }
 
-    private JsonNode submitFullLineup(ApiClient api, UUID tid, UUID matchId, UUID teamId, int version) {
+    protected JsonNode submitFullLineup(ApiClient api, UUID tid, UUID matchId, UUID teamId, int version) {
         List<String> ids = eligibleIds(api, tid, matchId, teamId);
         return api.post("/api/v1/tournaments/" + tid + "/fixtures/" + matchId + "/lineups/" + teamId,
                 "{\"squadMemberIds\":[\"" + String.join("\",\"", ids) + "\"]}", "If-Match", String.valueOf(version))

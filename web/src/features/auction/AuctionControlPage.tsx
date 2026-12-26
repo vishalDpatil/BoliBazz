@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { ApiError, api, newKey, type AuctionCloseResult, type AuctionStateView, type AuctionTeamView, type SquadView } from '../../api';
+import { QueryErrorNotice } from '../../shared/ui/components';
 import { BLOCKED_LABEL, ROLE_LABEL } from './shared';
 import './auction.css';
 
@@ -48,7 +49,10 @@ export function AuctionControlPage() {
   if (q.error instanceof ApiError && q.error.status === 404) {
     return <StartAuction tid={tid!} error={error} busy={busy} onError={setError} onStarted={(s) => { setState(s); setError(null); }} setBusy={setBusy} />;
   }
-  if (!state) return <p className="muted">Loading auction…</p>;
+  if (!state) {
+    if (q.error) return <QueryErrorNotice error={q.error} fallback="Could not load the auction." retry={q.refetch} />;
+    return <p className="muted">Loading auction…</p>;
+  }
   if (state.status === 'FINISHED') {
     return (
       <div className="auction-shell match-ops-screen">
@@ -588,7 +592,7 @@ function StartAuction({ tid, error, busy, onError, onStarted, setBusy }: {
       <span className="broadcast-pill gold" style={{ marginBottom: '0.7rem' }}>Pre-Auction</span>
       <h2 style={{ margin: '0 0 0.4rem' }}>Start the auction</h2>
       {error && <div className="alert error" role="alert">{error}</div>}
-      <p className="muted" style={{ marginBottom: '1rem' }}>This locks the settings and the approved pool (C-38).</p>
+      <p className="muted" style={{ marginBottom: '1rem' }}>This locks the settings and the approved pool.</p>
       <button onClick={start} disabled={busy}>Start auction</button>
     </div>
   );

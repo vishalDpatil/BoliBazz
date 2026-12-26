@@ -1,27 +1,43 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import {
   api,
   ApiError,
+  type MatchView,
   type QualificationOutlookView,
+  type RulesView,
   type StandingsDetailView,
   type StandingsTiedGroupView,
   type Team,
 } from '../../api';
+import { QueryErrorNotice } from '../../shared/ui/components';
+import { PlayoffBracket } from '../fixtures/PlayoffBracket';
 import { StandingsAndOutlookPanel } from './StandingsPanel';
 
 /** S31: organizer standings, per-match NRR detail, recorded random draw, and qualification outlook. */
 export function StandingsPage() {
   const { tid } = useParams();
   const qc = useQueryClient();
+  const rules = useQuery({
+    queryKey: ['rules', tid],
+    queryFn: () => api<RulesView>(`/api/v1/tournaments/${tid}/rules`),
+  });
+  const isKnockout = rules.data?.rules.format === 'KNOCKOUT';
+  const fixtures = useQuery({
+    queryKey: ['fixtures', tid],
+    queryFn: () => api<MatchView[]>(`/api/v1/tournaments/${tid}/fixtures`),
+    enabled: isKnockout,
+  });
   const standings = useQuery({
     queryKey: ['standings-detail', tid],
     queryFn: () => api<StandingsDetailView>(`/api/v1/tournaments/${tid}/standings/detail`),
+    enabled: rules.data != null && !isKnockout,
   });
   const outlook = useQuery({
     queryKey: ['outlook', tid],
     queryFn: () => api<QualificationOutlookView>(`/api/v1/tournaments/${tid}/outlook`),
+    enabled: rules.data != null && !isKnockout,
   });
   const teams = useQuery({
     queryKey: ['teams', tid],
@@ -29,7 +45,36 @@ export function StandingsPage() {
   });
   const teamLogos = new Map((teams.data ?? []).map((t) => [t.id, t.logoUrl]));
 
-  if (!standings.data) return <p className="muted">Loading standings…</p>;
+  if (!rules.data) {
+    if (rules.error) return <QueryErrorNotice error={rules.error} fallback="Could not load tournament rules." retry={rules.refetch} />;
+    return <p className="muted">Loading standings…</p>;
+  }
+
+  if (isKnockout) {
+    return (
+      <div className="screen standings-screen">
+        <div className="mc-page-header">
+          <div>
+            <p className="mc-eyebrow">Tournament Progress · Knockout</p>
+            <h1 className="mc-display" style={{ margin: 0 }}>Knockout Bracket</h1>
+          </div>
+          <Link className="button secondary sm" to={`/t/${tid}/fixtures`}>Manage fixtures →</Link>
+        </div>
+        {fixtures.data ? (
+          <PlayoffBracket matches={fixtures.data} mode="organizer" tid={tid} />
+        ) : fixtures.error ? (
+          <QueryErrorNotice error={fixtures.error} fallback="Could not load the knockout bracket." retry={fixtures.refetch} />
+        ) : (
+          <p className="muted">Loading bracket…</p>
+        )}
+      </div>
+    );
+  }
+
+  if (!standings.data) {
+    if (standings.error) return <QueryErrorNotice error={standings.error} fallback="Could not load standings." retry={standings.refetch} />;
+    return <p className="muted">Loading standings…</p>;
+  }
 
   const drawSection = standings.data.unresolvedTiedGroups.length > 0 && (
     <DrawRecorder

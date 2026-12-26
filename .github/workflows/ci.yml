@@ -18,22 +18,44 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      # Unit + integration tests (embedded PostgreSQL) and the React build into the JAR.
+      - run: ./mvnw -B verify
+      - name: Upload backend test evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-evidence
+          path: |
+            app/target/site/jacoco/
+            app/target/surefire-reports/*.xml
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Install frontend dependencies
+        id: install
         working-directory: web
         run: npm ci
       - name: Run frontend unit tests
         working-directory: web
         run: npm run test
+      - name: Upload frontend coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: web/coverage/
       - name: Lint frontend
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: web
         run: npm run lint
       - name: Typecheck frontend
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: web
         run: npm run typecheck
-      # Unit + integration tests (embedded PostgreSQL) and the React build into the JAR.
-      - run: ./mvnw -B verify

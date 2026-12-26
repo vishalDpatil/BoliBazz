@@ -113,12 +113,18 @@ public class ScoringMatchRepository {
                 .param("s", sessionId).param("c", credentialVersion).param("tid", tid).param("id", matchId).update();
     }
 
+    /** Serializes new scorer claims for different matches in the same tournament until commit. */
+    public void lockScorerClaim(UUID tid) {
+        jdbc.sql("SELECT 1 FROM pg_advisory_xact_lock(hashtext('scoring-claim'), hashtext(CAST(:tid AS text)))")
+                .param("tid", tid).query(Integer.class).single();
+    }
+
     /** Another live match this scorer login is scoring (BR-ACC-03a), as "Home v Away". */
     public Optional<String> otherScorerLiveMatch(UUID tid, UUID matchId, int credentialVersion) {
         return jdbc.sql("""
                 SELECT coalesce(h.name, 'TBD') || ' v ' || coalesce(a.name, 'TBD')
                 FROM match m LEFT JOIN team h ON h.id = m.home_team_id LEFT JOIN team a ON a.id = m.away_team_id
-                WHERE m.tournament_id = :tid AND m.id <> :id AND m.status IN ('LIVE', 'SUPER_OVER')
+                WHERE m.tournament_id = :tid AND m.id <> :id AND m.status IN ('LIVE', 'SUPER_OVER', 'INNINGS2_SUSPENDED')
                   AND m.scoring_session_id IS NOT NULL AND m.scoring_credential_version = :c
                 LIMIT 1""")
                 .param("tid", tid).param("id", matchId).param("c", credentialVersion).query(String.class).optional();

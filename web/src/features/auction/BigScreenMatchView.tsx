@@ -67,10 +67,14 @@ export function BigScreenMatchView({ code, matchId, reconnecting }: { code: stri
           <div className="match-chase-bar">
             <span>Target {m.target}</span>
             <span>·</span>
-            <span>
-              Need {runsNeeded} run{runsNeeded === 1 ? '' : 's'}
-              {ballsLeft != null ? ` off ${ballsLeft} ball${ballsLeft === 1 ? '' : 's'}` : ''}
-            </span>
+            {runsNeeded === 0 ? (
+              <span>Target reached!</span>
+            ) : (
+              <span>
+                Need {runsNeeded} run{runsNeeded === 1 ? '' : 's'}
+                {ballsLeft != null ? ` off ${ballsLeft} ball${ballsLeft === 1 ? '' : 's'}` : ''}
+              </span>
+            )}
           </div>
         )}
         {m.lastSixBalls.length > 0 && (

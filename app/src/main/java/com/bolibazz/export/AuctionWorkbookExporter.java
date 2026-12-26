@@ -143,8 +143,9 @@ final class AuctionWorkbookExporter {
                 .filter(m -> "ACTIVE".equals(m.status()))
                 .collect(Collectors.toMap(MemberRow::applicantId, m -> m, (a, b) -> a));
 
-        // Collect all sizes in standard order first, plus any custom sizes found.
-        List<String> sizeOrder = new java.util.ArrayList<>(List.of("S", "M", "L", "XL"));
+        // Collect all standard even sizes (24..58) in order first, plus any legacy sizes found.
+        List<String> sizeOrder = new java.util.ArrayList<>(List.of(
+                "24", "26", "28", "30", "32", "34", "36", "38", "40", "42", "44", "46", "48", "50", "52", "54", "56", "58"));
         List<JerseyRow> allRows = new java.util.ArrayList<>();
         Map<String, Integer> overallCounts = new LinkedHashMap<>();
         for (String s : sizeOrder) {
@@ -306,16 +307,16 @@ final class AuctionWorkbookExporter {
 
     private static String normalizeJerseySize(String raw) {
         if (raw == null || raw.isBlank()) {
-            return "M";
+            return "38";
         }
         return raw.trim().toUpperCase(Locale.ENGLISH);
     }
 
     private static void writeHeaderBanner(Sheet sheet, CellStyle bold, String title, String asOf) {
         Row r0 = sheet.createRow(0);
-        r0.createCell(0).setCellValue(title);
+        r0.createCell(0).setCellValue(safeCellText(title));
         r0.getCell(0).setCellStyle(bold);
-        sheet.createRow(1).createCell(0).setCellValue(asOf);
+        sheet.createRow(1).createCell(0).setCellValue(safeCellText(asOf));
     }
 
     private static void writeRow(Sheet sheet, int rowIdx, CellStyle style, Object... vals) {
@@ -326,11 +327,23 @@ final class AuctionWorkbookExporter {
             if (v instanceof Number num) {
                 cell.setCellValue(num.doubleValue());
             } else {
-                cell.setCellValue(v == null ? "" : v.toString());
+                cell.setCellValue(safeCellText(v == null ? "" : v.toString()));
             }
             if (style != null) {
                 cell.setCellStyle(style);
             }
         }
+    }
+
+    /** Neutralize spreadsheet formula prefixes (=, +, -, @, tab, CR) on text cells. */
+    private static String safeCellText(String s) {
+        if (s == null || s.isEmpty()) {
+            return "";
+        }
+        char first = s.charAt(0);
+        if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+            return "'" + s;
+        }
+        return s;
     }
 }

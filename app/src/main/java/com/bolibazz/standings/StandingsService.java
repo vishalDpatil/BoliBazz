@@ -160,7 +160,14 @@ public class StandingsService {
             case IPL -> List.of("Q1", "Eliminator");
             case TOP2 -> List.of("Final");
         };
-        Map<String, ScoringMatchRow> bySlot = matches.listByStage(tid, "PLAYOFF").stream()
+        List<ScoringMatchRow> playoffMatches = matches.listByStage(tid, "PLAYOFF");
+        boolean anyPlayoffStarted = playoffMatches.stream()
+                .anyMatch(m -> !"SCHEDULED".equals(m.status()) && !"LINEUPS_SET".equals(m.status()));
+        if (anyPlayoffStarted) {
+            // AC-COR-05 / BR-COR-07: qualification is fixed once any playoff match has started.
+            return;
+        }
+        Map<String, ScoringMatchRow> bySlot = playoffMatches.stream()
                 .filter(m -> m.slotLabel() != null)
                 .collect(Collectors.toMap(ScoringMatchRow::slotLabel, m -> m, (a, b) -> a));
         int idx = 0;
@@ -170,8 +177,7 @@ public class StandingsService {
             }
             ScoringMatchRow playoff = bySlot.get(slotOrder.get(idx++));
             if (playoff != null) {
-                fixtures.fillPlaceholder(tid, playoff.id(), pairing.getKey());
-                fixtures.fillPlaceholder(tid, playoff.id(), pairing.getValue());
+                fixtures.replacePlayoffPair(tid, playoff.id(), pairing.getKey(), pairing.getValue());
             }
         }
     }
@@ -301,6 +307,10 @@ public class StandingsService {
         MatchFigures awayFigures = homeBatsFirst ? innings2 : innings1;
         int homeLineupSize = lineups.byMatchAndTeam(tid, m.id(), m.homeTeamId()).size();
         int awayLineupSize = lineups.byMatchAndTeam(tid, m.id(), m.awayTeamId()).size();
+        boolean lastBatterPlaysAlone = Boolean.TRUE.equals(rules.lastBatterPlaysAlone());
+        // BR-STD-04 / C-13: when lastBatterPlaysAlone is false, an innings is all out at (lineupSize - 1) wickets.
+        int homeWicketsToEnd = lastBatterPlaysAlone ? homeLineupSize : Math.max(1, homeLineupSize - 1);
+        int awayWicketsToEnd = lastBatterPlaysAlone ? awayLineupSize : Math.max(1, awayLineupSize - 1);
         int oversAllotted = m.oversLimit(rules);
         String effectiveResultType = m.resultType();
         if (effectiveResultType == null) {
@@ -316,9 +326,9 @@ public class StandingsService {
         return new OfficialMatchResult(m.id(), m.homeTeamId(), m.awayTeamId(), m.winnerTeamId(),
                 effectiveResultType, bothAbsent,
                 homeFigures.runs(), homeFigures.legalBalls(),
-                homeLineupSize > 0 && homeFigures.wickets() >= homeLineupSize, oversAllotted,
+                homeLineupSize > 0 && homeFigures.wickets() >= homeWicketsToEnd, oversAllotted,
                 awayFigures.runs(), awayFigures.legalBalls(),
-                awayLineupSize > 0 && awayFigures.wickets() >= awayLineupSize, oversAllotted);
+                awayLineupSize > 0 && awayFigures.wickets() >= awayWicketsToEnd, oversAllotted);
     }
 
     private MatchFigures figuresFor(UUID tid, UUID matchId, String innings) {

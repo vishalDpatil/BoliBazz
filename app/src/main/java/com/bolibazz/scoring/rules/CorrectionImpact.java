@@ -61,7 +61,14 @@ public final class CorrectionImpact {
             }
         }
 
-        if (correctedEndIdx != -1 && correctedEndIdx < correctedList.size() - 1
+        int lastActiveIdx = -1;
+        for (int i = correctedList.size() - 1; i >= 0; i--) {
+            if (!correctedList.get(i).voided()) {
+                lastActiveIdx = i;
+                break;
+            }
+        }
+        if (correctedEndIdx != -1 && correctedEndIdx < lastActiveIdx
                 && (originalEndIdx == -1 || correctedEndIdx < originalEndIdx)) {
             return Classification.LATER_BALLS_NOW_INVALID;
         }
@@ -90,7 +97,7 @@ public final class CorrectionImpact {
             if (wicket) {
                 wickets++;
             }
-            boolean ballFaced = b.control() != Control.WIDE;
+            boolean ballFaced = b.control() != Control.WIDE && b.control() != Control.RETIRED_HURT;
             MatchFigures.BatterFigures bf = batters.getOrDefault(b.strikerId(), new MatchFigures.BatterFigures(0, 0));
             batters.put(b.strikerId(), new MatchFigures.BatterFigures(
                     bf.runs() + b.runsBatter(), bf.ballsFaced() + (ballFaced ? 1 : 0)));
@@ -106,7 +113,7 @@ public final class CorrectionImpact {
 
             freeHitPending = switch (b.control()) {
                 case NO_BALL -> true;
-                case WIDE -> freeHitPending;
+                case WIDE, RETIRED_HURT -> freeHitPending;
                 default -> false;
             };
         }

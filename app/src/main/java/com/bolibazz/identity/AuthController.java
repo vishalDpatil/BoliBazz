@@ -8,7 +8,6 @@ import com.bolibazz.tournament.ScorerService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -25,6 +24,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -35,6 +35,15 @@ public class AuthController {
     }
 
     public record ChangePasswordRequest(String currentPassword, String newPassword) {
+    }
+
+    public record ForgotPasswordRequest(String username) {
+    }
+
+    public record CompletePasswordActionRequest(String token, String newPassword) {
+    }
+
+    public record MessageResponse(String message) {
     }
 
     /** {@code tournamentId} is set only for a scorer, whose login belongs to one tournament. */
@@ -52,16 +61,19 @@ public class AuthController {
     private final UserRepository users;
     private final SecurityContextRepository contexts;
     private final FailureRateLimiter signInLimiter;
+    private final FailureRateLimiter passwordResetLimiter;
     private final ScorerService scorers;
     private final ScorerRepository scorerRows;
 
     public AuthController(AuthService auth, UserRepository users, SecurityContextRepository contexts,
-                          @Qualifier("signInLimiter") FailureRateLimiter signInLimiter, ScorerService scorers,
-                          ScorerRepository scorerRows) {
+                          @Qualifier("signInLimiter") FailureRateLimiter signInLimiter,
+                          @Qualifier("passwordResetLimiter") FailureRateLimiter passwordResetLimiter,
+                          ScorerService scorers, ScorerRepository scorerRows) {
         this.auth = auth;
         this.users = users;
         this.contexts = contexts;
         this.signInLimiter = signInLimiter;
+        this.passwordResetLimiter = passwordResetLimiter;
         this.scorers = scorers;
         this.scorerRows = scorerRows;
     }
@@ -143,13 +155,43 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
-    private static List<SimpleGrantedAuthority> roles(SessionUser user) {
-        List<SimpleGrantedAuthority> roles = new ArrayList<>();
-        roles.add(new SimpleGrantedAuthority("ROLE_ORGANIZER"));
-        if (user.platformAdmin()) {
-            roles.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+    @PostMapping("/forgot-password")
+    public ResponseEntity<MessageResponse> forgotPassword(@RequestBody ForgotPasswordRequest body,
+                                                          HttpServletRequest request) {
+        limitPasswordReset(request);
+        auth.requestPasswordReset(body == null ? null : body.username());
+        return ResponseEntity.accepted().body(new MessageResponse(
+                "If that account exists, a reset request has been sent to the admin."));
+    }
+
+    @GetMapping("/password-action")
+    public AuthService.ActionInfo inspectPasswordAction(@RequestParam String token, HttpServletRequest request) {
+        limitPasswordReset(request);
+        return auth.inspectPasswordAction(token);
+    }
+
+    @PostMapping("/password-action/complete")
+    public ResponseEntity<Void> completePasswordAction(@RequestBody CompletePasswordActionRequest body,
+                                                       HttpServletRequest request) {
+        limitPasswordReset(request);
+        auth.completePasswordAction(body == null ? null : body.token(), body == null ? null : body.newPassword());
+        return ResponseEntity.noContent().build();
+    }
+
+    private void limitPasswordReset(HttpServletRequest request) {
+        String client = ClientAddress.of(request);
+        if (passwordResetLimiter.isBlocked(client)) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED",
+                    "Too many password reset requests from this device. Wait a minute and try again.");
         }
-        return roles;
+        passwordResetLimiter.recordAttempt(client);
+    }
+
+    private static List<SimpleGrantedAuthority> roles(SessionUser user) {
+        if (user.platformAdmin()) {
+            return List.of(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        }
+        return List.of(new SimpleGrantedAuthority("ROLE_ORGANIZER"));
     }
 
     private void signIn(Object user, List<SimpleGrantedAuthority> roles, HttpServletRequest request,
@@ -165,7 +207,7 @@ public class AuthController {
     }
 
     static Me toMe(UserAccount a) {
-        List<String> roles = a.platformAdmin() ? List.of("ORGANIZER", "PLATFORM_ADMIN") : List.of("ORGANIZER");
+        List<String> roles = a.platformAdmin() ? List.of("PLATFORM_ADMIN") : List.of("ORGANIZER");
         return new Me(a.id(), a.username(), a.displayName(), roles, a.mustChangePassword(), null);
     }
 }

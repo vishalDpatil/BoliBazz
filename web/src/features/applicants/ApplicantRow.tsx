@@ -115,7 +115,7 @@ export function ApplicantRow({ tid, applicant, groups, expanded, onToggle }: {
         <p className="muted" style={{ margin: '0.1rem 0 0', fontSize: '0.85rem' }}>
           {[a.declaredBatting && 'Batting', a.declaredBowling && 'Bowling'].filter(Boolean).join(' + ')}
           {a.approvedRole && ` · Approved as ${ROLE_LABEL[a.approvedRole] ?? a.approvedRole}`}
-          {` · Jersey: ${a.jerseySize ?? 'M'}`}
+          {` · Jersey: ${a.jerseySize ?? '38'}`}
         </p>
       </div>
       <span className="status-pill" style={{ fontSize: '0.78rem' }} title="Jersey size">

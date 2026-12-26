@@ -8,12 +8,12 @@ import { useTournamentStream } from './useTournamentStream';
 export function ViewerLayout() {
   const { code } = useParams();
   const enc = encodeURIComponent(code ?? '');
-  const streamStatus = useTournamentStream(code);
   const summary = useQuery({
     queryKey: ['viewer', code],
     queryFn: () => api<PublicSummary>(`/api/v1/viewer/${enc}`),
     staleTime: 30_000,
   });
+  const streamStatus = useTournamentStream(summary.data ? code : undefined);
 
   if (summary.error) {
     return (
@@ -26,8 +26,16 @@ export function ViewerLayout() {
       </main>
     );
   }
+  if (!summary.data) {
+    return (
+      <main className="page narrow">
+        <p className="muted">Loading tournament…</p>
+      </main>
+    );
+  }
 
   const reconnecting = streamStatus === 'reconnecting';
+  const isKnockout = summary.data?.format === 'KNOCKOUT';
 
   return (
     <div className="viewer-shell">
@@ -40,10 +48,13 @@ export function ViewerLayout() {
               {summary.data?.tournamentName ?? 'Tournament'}
             </strong>
           </Link>
-          <span className={`status-pill ${reconnecting ? 'warn' : 'live'}`} style={{ flexShrink: 0 }}>
-            <span className={`live-dot${reconnecting ? ' reconnecting' : ''}`} aria-hidden />
-            {reconnecting ? 'Reconnecting…' : 'Live'}
-          </span>
+          <div className="row" style={{ gap: '0.5rem', flexShrink: 0, flexWrap: 'nowrap' }}>
+            <Link className="button secondary sm" to={`/v/${enc}/big-screen`}>Big screen</Link>
+            <span className={`status-pill ${reconnecting ? 'warn' : 'live'}`}>
+              <span className={`live-dot${reconnecting ? ' reconnecting' : ''}`} aria-hidden />
+              {reconnecting ? 'Reconnecting…' : 'Live'}
+            </span>
+          </div>
         </div>
       </header>
       <main className="page viewer-page">
@@ -52,12 +63,11 @@ export function ViewerLayout() {
           <NavLink className="mobile-dup" to={`/v/${enc}/auction`}>Auction</NavLink>
           <NavLink className="mobile-dup" to={`/v/${enc}/squads`}>Squads</NavLink>
           <NavLink className="mobile-dup" to={`/v/${enc}/fixtures`}>Fixtures</NavLink>
-          <NavLink className="mobile-dup" to={`/v/${enc}/standings`}>Standings</NavLink>
+          <NavLink className="mobile-dup" to={`/v/${enc}/standings`}>{isKnockout ? 'Bracket' : 'Standings'}</NavLink>
           <NavLink to={`/v/${enc}/leaderboards`}>Leaderboards</NavLink>
           <NavLink to={`/v/${enc}/exports`}>Exports</NavLink>
-          <NavLink to={`/v/${enc}/big-screen`}>Big screen</NavLink>
         </nav>
-        <Outlet />
+        <Outlet key={code} />
       </main>
       <nav className="mobile-dock" aria-label="Quick viewer navigation">
         <NavLink end to={`/v/${enc}`}>
@@ -95,7 +105,7 @@ export function ViewerLayout() {
             <path d="M6 4h12v6a6 6 0 0 1-12 0V4z" />
             <path d="M12 16v4M8 20h8" />
           </svg>
-          <span>Standings</span>
+          <span>{isKnockout ? 'Bracket' : 'Standings'}</span>
         </NavLink>
       </nav>
     </div>

@@ -34,6 +34,32 @@ public class LiveScoringIT extends ScoringTestSupport {
     }
 
     @Test
+    public void AC_MAT_08_tossRequiresOneOfTheFixtureTeamsAndAKnownDecision() {
+        ReadyMatch match = readyMatch("toss-validation");
+        ApiClient api = match.organizer().api();
+        String base = "/api/v1/tournaments/" + match.tid() + "/matches/" + match.matchId() + "/scoring";
+        String version = String.valueOf(match.version());
+        String otherTeam = null;
+        for (JsonNode fixture : listFixtures(api, match.tid())) {
+            for (String side : new String[]{"homeTeam", "awayTeam"}) {
+                String id = fixture.get(side).get("teamId").asString();
+                if (!id.equals(match.homeTeamId().toString()) && !id.equals(match.awayTeamId().toString())) {
+                    otherTeam = id;
+                }
+            }
+        }
+        assertThat(otherTeam).isNotNull();
+
+        assertThat(api.post(base + "/toss", "{\"wonByTeamId\":\"" + otherTeam + "\",\"decision\":\"BAT\"}",
+                "If-Match", version).expect(404).code()).isEqualTo("TEAM_NOT_FOUND");
+        assertThat(api.post(base + "/toss", "{\"wonByTeamId\":\"" + match.homeTeamId() + "\",\"decision\":\"SKIP\"}",
+                "If-Match", version).expect(422).code()).isEqualTo("TOSS_INVALID");
+        assertThat(api.get(base).expect(200).json().get("status").asString()).isEqualTo("LINEUPS_SET");
+        assertThat(toss(api, base, match.awayTeamId(), "BOWL", match.version())
+                .get("battingTeamId").asString()).isEqualTo(match.homeTeamId().toString());
+    }
+
+    @Test
     public void AC_SCO_18_retriedIdempotencyKey_doesNotDoubleScoreTheBall() {
         ReadyMatch m = readyMatch("sco18");
         String base = "/api/v1/tournaments/" + m.tid() + "/matches/" + m.matchId() + "/scoring";
@@ -50,6 +76,15 @@ public class LiveScoringIT extends ScoringTestSupport {
         JsonNode retried = api.post(base + "/balls", body, "Idempotency-Key", key).expect(200).json();
         assertThat(retried.get("score").get("runs").asInt()).isEqualTo(2);
         assertThat(retried.get("score").get("legalBalls").asInt()).isEqualTo(1);
+
+        String changedBody = body.replace(striker.toString(), UUID.randomUUID().toString());
+        assertThat(api.post(base + "/balls", changedBody, "Idempotency-Key", key).expect(422).code())
+                .isEqualTo("IDEMPOTENCY_KEY_REUSED");
+
+        api.post(base + "/suspend", "{}", "If-Match", retried.get("version").asString()).expect(200);
+        JsonNode retriedAfterSuspension = api.post(base + "/balls", body, "Idempotency-Key", key).expect(200).json();
+        assertThat(retriedAfterSuspension.get("status").asString()).isEqualTo("SUSPENDED");
+        assertThat(api.get(base + "/deliveries").expect(200).json()).hasSize(1);
     }
 
     @Test

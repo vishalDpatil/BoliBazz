@@ -11,7 +11,9 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys
+        .filter((key) => key.startsWith('bolibazz-') && key !== CACHE)
+        .map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
@@ -20,20 +22,21 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
-  if (['/api/', '/v3/', '/swagger-ui'].some((p) => url.pathname.startsWith(p))) return;
+  if (url.pathname === '/api' || ['/api/', '/v3/', '/swagger-ui'].some((p) => url.pathname.startsWith(p))) return;
 
   if (req.mode === 'navigate') {
     // Network first so a new release shows at once; the cached shell only when offline.
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) { // never keep an error page (e.g. a proxy 502 during a restart) as the offline shell
+          if (res.ok && res.headers.get('content-type')?.includes('text/html')) {
+            // Keep the offline shell even after opening a direct link to a static non-HTML resource.
             const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put('/', copy));
+            event.waitUntil(caches.open(CACHE).then((c) => c.put('/', copy)));
           }
           return res;
         })
-        .catch(() => caches.match('/')),
+        .catch(async () => (await (await caches.open(CACHE)).match('/')) ?? Response.error()),
     );
     return;
   }
@@ -41,13 +44,13 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
     // File names under /assets carry a content hash, so a cached copy is never stale.
     event.respondWith(
-      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
-        }
+      caches.open(CACHE).then(async (cache) => {
+        const hit = await cache.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok) event.waitUntil(cache.put(req, res.clone()));
         return res;
-      })),
+      }),
     );
   }
 });

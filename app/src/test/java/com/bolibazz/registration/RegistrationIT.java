@@ -149,7 +149,7 @@ public class RegistrationIT extends IntegrationTestNg {
     }
 
     @Test
-    public void jerseySizeDefaultsToMAndPersistsCustomSize() {
+    public void jerseySizeDefaultsTo38AndValidatesEvenDigits24To58() {
         Organizer vikas = newOrganizer("vikas");
         UUID tid = createTournament(vikas.api(), "Diwali Cup");
         String token = registrationToken(vikas.api(), tid);
@@ -157,13 +157,40 @@ public class RegistrationIT extends IntegrationTestNg {
         UUID defaultId = submit(vikas.api(), tid, "Default Size", true, false);
         ApiClient.Response custom = anonymous().multipart("POST", "/api/v1/register/" + token,
                 Map.of("name", "Custom Size", "phone", "9876543211", "declaredBatting", "true",
-                        "declaredBowling", "false", "jerseySize", "XL"), "photo", null, null).expect(201);
+                        "declaredBowling", "false", "jerseySize", "42"), "photo", null, null).expect(201);
         UUID customId = UUID.fromString(custom.json().get("applicantId").asString());
 
         assertThat(vikas.api().get("/api/v1/tournaments/" + tid + "/applicants/" + defaultId)
-                .expect(200).json().get("jerseySize").asString()).isEqualTo("M");
+                .expect(200).json().get("jerseySize").asString()).isEqualTo("38");
         assertThat(vikas.api().get("/api/v1/tournaments/" + tid + "/applicants/" + customId)
-                .expect(200).json().get("jerseySize").asString()).isEqualTo("XL");
+                .expect(200).json().get("jerseySize").asString()).isEqualTo("42");
+
+        for (String bad : java.util.List.of("22", "25", "59", "60", "XL")) {
+            ApiClient.Response r = anonymous().multipart("POST", "/api/v1/register/" + token,
+                    Map.of("name", "Bad Size " + bad, "phone", "9876543299", "declaredBatting", "true",
+                            "declaredBowling", "false", "jerseySize", bad), "photo", null, null)
+                    .expect(422);
+            assertThat(r.json().get("code").asString()).isEqualTo("JERSEY_SIZE_INVALID");
+        }
+    }
+
+    @Test
+    public void duplicateRegistrationWithSameNameAndPhoneIsRejectedWith409() {
+        Organizer vikas = newOrganizer("vikas");
+        UUID tid = createTournament(vikas.api(), "Diwali Cup");
+        String token = registrationToken(vikas.api(), tid);
+
+        anonymous().multipart("POST", "/api/v1/register/" + token,
+                Map.of("name", "Rohan Kulkarni", "phone", "9820100001", "declaredBatting", "true"),
+                "photo", null, null).expect(201);
+
+        ApiClient.Response dup = anonymous().multipart("POST", "/api/v1/register/" + token,
+                Map.of("name", "  rohan kulkarni ", "phone", "9820100001", "declaredBatting", "true"),
+                "photo", null, null);
+        assertThat(dup.status()).isEqualTo(409);
+        assertThat(dup.code()).isEqualTo("DUPLICATE_APPLICANT");
+        assertThat(dup.json().get("detail").asString())
+                .isEqualTo("A player with this name and phone number is already registered for this tournament.");
     }
 
     private UUID submit(ApiClient organizer, UUID tid, String name, boolean bat, boolean bowl) {

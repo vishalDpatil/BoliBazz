@@ -74,6 +74,18 @@ public class ProblemHandler {
                 "The image is bigger than 5 MB. Choose a smaller one."));
     }
 
+    /** SSE / async client disconnected mid-stream: normal browser refresh/close, nothing left to write. */
+    @ExceptionHandler(org.springframework.web.context.request.async.AsyncRequestNotUsableException.class)
+    void clientDisconnected(org.springframework.web.context.request.async.AsyncRequestNotUsableException e) {
+        log.debug("Async client disconnected: {}", e.getMessage());
+    }
+
+    /** SSE / async request timed out: complete cleanly without writing ProblemDetail to text/event-stream. */
+    @ExceptionHandler(org.springframework.web.context.request.async.AsyncRequestTimeoutException.class)
+    void asyncTimeout(org.springframework.web.context.request.async.AsyncRequestTimeoutException e) {
+        log.debug("Async request timed out: {}", e.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> unexpected(Exception e) {
         log.error("Unexpected error", e);

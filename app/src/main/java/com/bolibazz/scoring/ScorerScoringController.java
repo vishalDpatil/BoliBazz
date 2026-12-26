@@ -55,12 +55,30 @@ public class ScorerScoringController {
         return views.roster(scorer.tournamentId(), matchId);
     }
 
+    @PostMapping("/takeover")
+    public MatchScoringView takeover(@AuthenticationPrincipal ScorerUser scorer, @PathVariable UUID matchId,
+                                     @RequestHeader(value = "If-Match", required = false) String ifMatch,
+                                     HttpSession session) {
+        Integer expectedVersion = ifMatch == null || ifMatch.isBlank() ? null : RequestHeaders.parseVersion(ifMatch);
+        scoring.takeoverScoring(scorer.tournamentId(), matchId, expectedVersion,
+                Audit.Actor.SCORER, scorer.id(), device(scorer, session));
+        return views.view(scorer.tournamentId(), matchId);
+    }
+
     @PostMapping("/toss")
     public MatchScoringView toss(@AuthenticationPrincipal ScorerUser scorer, @PathVariable UUID matchId,
                                  @RequestHeader("If-Match") String ifMatch, @RequestBody TossRequest body,
                                  HttpSession session) {
         scoring.startMatch(scorer.tournamentId(), matchId, RequestHeaders.parseVersion(ifMatch), body,
                 Audit.Actor.SCORER, scorer.id(), device(scorer, session));
+        return views.view(scorer.tournamentId(), matchId);
+    }
+
+    @PostMapping("/overs")
+    public MatchScoringView overs(@AuthenticationPrincipal ScorerUser scorer, @PathVariable UUID matchId,
+                                  @RequestHeader("If-Match") String ifMatch, @RequestBody OversRequest body) {
+        scoring.setOvers(scorer.tournamentId(), matchId, RequestHeaders.parseVersion(ifMatch), body.overs(),
+                Audit.Actor.SCORER, scorer.id());
         return views.view(scorer.tournamentId(), matchId);
     }
 

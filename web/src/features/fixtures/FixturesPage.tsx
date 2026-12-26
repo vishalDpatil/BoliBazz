@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, api, type MatchView, type RegenerateResult, type RulesView, type Team } from '../../api';
-import { TeamBadge } from '../../shared/ui/components';
+import { QueryErrorNotice, TeamBadge } from '../../shared/ui/components';
 import { ChampionsWall } from './ChampionsWall';
 import { PlayoffBracket } from './PlayoffBracket';
 import { STAGE_LABEL, STATUS_LABEL } from './shared';
+import { MATCH_STATUS_LABEL } from '../scoring/shared';
 import { WalkoverDialog } from './WalkoverDialog';
 import '../scoring/match-center.css';
 
@@ -42,16 +43,20 @@ export function FixturesPage() {
     }
   }
 
-  async function saveSchedule(m: MatchView, date: string, time: string, court: string) {
+  async function saveSchedule(m: MatchView, date: string, time: string, court: string, reason: string, move: string) {
     setError(null);
+    setBusy(true);
     try {
-      const updated = await api<MatchView>(`/api/v1/tournaments/${tid}/fixtures/${m.id}`, {
-        method: 'PATCH', body: { date: date || null, time: time || null, court: court || null },
+      const updated = await api<MatchView[]>(`/api/v1/tournaments/${tid}/fixtures/${m.id}/reschedule`, {
+        method: 'POST',
+        body: { date: date || null, time: time || null, court: court || null, reason: reason || null, move },
         headers: { 'If-Match': String(m.version) },
       });
-      setMatches((fixtures.data ?? []).map((x) => (x.id === updated.id ? updated : x)));
+      setMatches(updated);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -60,11 +65,15 @@ export function FixturesPage() {
     setWalkoverMatch(null);
   }
 
-  if (!fixtures.data) return <p className="muted">Loading fixtures…</p>;
+  if (!fixtures.data) {
+    if (fixtures.error) return <QueryErrorNotice error={fixtures.error} fallback="Could not load fixtures." retry={fixtures.refetch} />;
+    return <p className="muted">Loading fixtures…</p>;
+  }
 
   const matches = fixtures.data;
   const groups = groupByStageAndRound(matches);
   const format = rules.data?.rules.format;
+  const anyStarted = matches.some((m) => m.status !== 'SCHEDULED');
 
   return (
     <div className="screen fixtures-screen">
@@ -74,9 +83,13 @@ export function FixturesPage() {
           <p className="mc-eyebrow">Match Center · Schedule</p>
           <p className="muted" style={{ margin: 0 }}>
             {format ? `Format: ${format.replace(/_/g, ' ')}` : ''} · {matches.length} fixtures
+            {anyStarted && ' · sequence fixed (use Reschedule per match)'}
           </p>
         </div>
-        <button className="secondary sm" onClick={() => setConfirmRegen(true)} disabled={busy}>Regenerate fixtures</button>
+        <button className="secondary sm" onClick={() => setConfirmRegen(true)} disabled={busy || anyStarted}
+          title={anyStarted ? 'Sequence is fixed once a match has started or lineups are set.' : undefined}>
+          Regenerate fixtures
+        </button>
       </div>
 
       {confirmRegen && (
@@ -118,7 +131,7 @@ export function FixturesPage() {
               </div>
               <ul className="mc-fixture-list">
                 {rows.map((m) => (
-                  <FixtureRow key={m.id} tid={tid!} match={m} teamLogos={teamLogos} onSave={saveSchedule} onWalkover={() => setWalkoverMatch(m)} />
+                  <FixtureRow key={m.id} tid={tid!} match={m} allMatches={matches} teamLogos={teamLogos} onSave={saveSchedule} onWalkover={() => setWalkoverMatch(m)} />
                 ))}
               </ul>
             </div>
@@ -152,41 +165,62 @@ function groupByStageAndRound(matches: MatchView[]): [string, [number | string, 
   });
 }
 
-function FixtureRow({ tid, match, teamLogos, onSave, onWalkover }: {
-  tid: string; match: MatchView; teamLogos: Map<string, string | null>; onSave: (m: MatchView, date: string, time: string, court: string) => void; onWalkover: () => void;
+function FixtureRow({ tid, match, allMatches, teamLogos, onSave, onWalkover }: {
+  tid: string; match: MatchView; allMatches: MatchView[]; teamLogos: Map<string, string | null>;
+  onSave: (m: MatchView, date: string, time: string, court: string, reason: string, move: string) => void;
+  onWalkover: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [date, setDate] = useState(match.date ?? '');
   const [time, setTime] = useState(match.time ?? '');
   const [court, setCourt] = useState(match.court ?? '');
+  const [reason, setReason] = useState(match.rescheduleReason ?? '');
 
   const unplayed = match.status === 'SCHEDULED' || match.status === 'LINEUPS_SET';
   const home = match.homeTeam?.name ?? match.homePlaceholder ?? 'TBD';
   const away = match.bye ? 'Bye' : (match.awayTeam?.name ?? match.awayPlaceholder ?? 'TBD');
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 3).toUpperCase() || 'TB';
-  const statusTone = match.status === 'OFFICIAL' || match.status === 'LIVE' ? 'ok'
+  const statusTone = match.status === 'OFFICIAL' || match.status === 'LIVE' || match.status === 'SUPER_OVER' ? 'ok'
     : match.status === 'WALKOVER' || match.status === 'ABANDONED_BOTH_ABSENT' ? 'bad' : 'warn';
+
+  const normalizedTime = time.trim().slice(0, 5);
+  const normalizedCourt = court.trim().toLowerCase();
+  const overlapMatch = editing && date && normalizedTime && normalizedCourt
+    ? allMatches.find((other) =>
+        other.id !== match.id &&
+        !other.bye &&
+        other.date === date &&
+        (other.time ?? '').slice(0, 5) === normalizedTime &&
+        (other.court ?? '').trim().toLowerCase() === normalizedCourt)
+    : undefined;
 
   return (
     <li className="mc-fixture-item">
       <div className="mc-fixture-head">
         <div className="mc-matchup">
+          {match.matchOrder != null && (
+            <span className="mc-meta-chip mc-mono" style={{ fontWeight: 800 }}>M{match.matchOrder}</span>
+          )}
           <TeamBadge shortCode={initials(home)} logoUrl={match.homeTeam ? (teamLogos.get(match.homeTeam.teamId) ?? null) : null} size="sm" />
           <strong>{home}</strong>
           <span className="mc-vs-pill">v</span>
           {!match.bye && <TeamBadge shortCode={initials(away)} logoUrl={match.awayTeam ? (teamLogos.get(match.awayTeam.teamId) ?? null) : null} size="sm" />}
           <strong>{away}</strong>
         </div>
-        <span className={`status-pill ${statusTone}`}>
-          {match.status === 'LIVE' && <span className="live-dot" aria-hidden />}
-          {STATUS_LABEL[match.status] ?? match.status}
-        </span>
+        <div className="row" style={{ gap: '0.4rem' }}>
+          {match.rescheduled && <span className="status-pill warn">Rescheduled</span>}
+          <span className={`status-pill ${statusTone}`}>
+            {(match.status === 'LIVE' || match.status === 'SUPER_OVER') && <span className="live-dot" aria-hidden />}
+            {MATCH_STATUS_LABEL[match.status] ?? STATUS_LABEL[match.status] ?? match.status}
+          </span>
+        </div>
       </div>
 
       <div className="mc-meta-row">
         {match.date && <span className="mc-meta-chip mc-mono">{match.date}{match.time ? ` · ${match.time}` : ''}</span>}
         {!match.date && match.time && <span className="mc-meta-chip mc-mono">{match.time}</span>}
         {match.court && <span className="mc-meta-chip">{match.court}</span>}
+        {match.rescheduleReason && <span className="mc-meta-chip">Rescheduled: {match.rescheduleReason}</span>}
         {match.winnerTeam && <span className="status-pill ok">Winner: {match.winnerTeam.name}</span>}
         {match.walkoverReason && <span className="mc-meta-chip">{match.walkoverReason}</span>}
         {match.repeatBowlerTeam && <span className="status-pill warn">{match.repeatBowlerTeam.name} need a repeat bowler</span>}
@@ -197,17 +231,38 @@ function FixtureRow({ tid, match, teamLogos, onSave, onWalkover }: {
           <div className="grid2">
             <div className="field"><label>Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
             <div className="field"><label>Time</label><input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></div>
+            <div className="field"><label>Court</label><input value={court} onChange={(e) => setCourt(e.target.value)} /></div>
+            <div className="field"><label>Reason (optional)</label><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Team arriving late" /></div>
           </div>
-          <div className="field"><label>Court</label><input value={court} onChange={(e) => setCourt(e.target.value)} /></div>
-          <div className="row">
-            <button onClick={() => { onSave(match, date, time, court); setEditing(false); }}>Save</button>
-            <button className="secondary" onClick={() => setEditing(false)}>Cancel</button>
+          {overlapMatch && (
+            <div className="alert warn" role="status" style={{ marginTop: '0.6rem', marginBottom: '0.6rem' }}>
+              Schedule overlap: {overlapMatch.matchOrder != null ? `M${overlapMatch.matchOrder} (` : ''}
+              {overlapMatch.homeTeam?.name ?? overlapMatch.homePlaceholder ?? 'TBD'} v {overlapMatch.awayTeam?.name ?? overlapMatch.awayPlaceholder ?? 'TBD'}
+              {overlapMatch.matchOrder != null ? ')' : ''} is already scheduled on {date} at {normalizedTime} on {overlapMatch.court}.
+            </div>
+          )}
+          <div className="row" style={{ flexWrap: 'wrap', gap: '0.45rem' }}>
+            <button onClick={() => { onSave(match, date, time, court, reason, 'NONE'); setEditing(false); }}>Save schedule</button>
+            <button className="secondary sm" onClick={() => { onSave(match, date, time, court, reason, 'MOVE_EARLIER'); setEditing(false); }}>↑ Move earlier</button>
+            <button className="secondary sm" onClick={() => { onSave(match, date, time, court, reason, 'MOVE_LATER'); setEditing(false); }}>↓ Move later</button>
+            <button className="secondary sm" onClick={() => { onSave(match, date, time, court, reason, 'MOVE_END'); setEditing(false); }}>Move to end</button>
+            <button className="secondary sm" onClick={() => setEditing(false)}>Cancel</button>
           </div>
         </div>
       )}
 
-      <div className="row">
-        {!editing && <button className="secondary sm" onClick={() => setEditing(true)}>Edit schedule</button>}
+      <div className="row" style={{ flexWrap: 'wrap', gap: '0.45rem' }}>
+        {!editing && unplayed && !match.bye && <button className="secondary sm" onClick={() => setEditing(true)}>Reschedule</button>}
+        {match.status === 'AWAITING_CONFIRMATION' && (
+          <Link className="button sm" to={`/t/${tid}/matches/${match.id}/corrections`}>
+            Review &amp; confirm result
+          </Link>
+        )}
+        {(match.status === 'OFFICIAL' || match.status === 'UNDER_CORRECTION' || match.status === 'RETURNED') && (
+          <Link className="button secondary sm" to={`/t/${tid}/matches/${match.id}/corrections`}>
+            Review / Reopen
+          </Link>
+        )}
         {match.homeTeam && !match.bye && (
           <Link className="button secondary sm" to={`/t/${tid}/fixtures/${match.id}/lineup/${match.homeTeam.teamId}`}>{home} lineup</Link>
         )}
@@ -215,7 +270,9 @@ function FixtureRow({ tid, match, teamLogos, onSave, onWalkover }: {
           <Link className="button secondary sm" to={`/t/${tid}/fixtures/${match.id}/lineup/${match.awayTeam.teamId}`}>{away} lineup</Link>
         )}
         {match.homeTeam && match.awayTeam && !match.bye && match.status !== 'SCHEDULED' && (
-          <Link className="button sm" to={`/t/${tid}/matches/${match.id}/scoring`}>Score match</Link>
+          <Link className={match.status === 'AWAITING_CONFIRMATION' ? 'button secondary sm' : 'button sm'} to={`/t/${tid}/matches/${match.id}/scoring`}>
+            {match.status === 'OFFICIAL' ? 'Scorecard' : 'Score match'}
+          </Link>
         )}
         {unplayed && !match.bye && <button className="secondary sm" onClick={onWalkover}>Walkover</button>}
       </div>

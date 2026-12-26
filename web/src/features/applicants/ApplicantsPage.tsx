@@ -2,11 +2,15 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { api, type Applicant, type BulkApproveResult, type PoolStatus, type PriceGroup } from '../../api';
+import { copyText } from '../../shared/copyText';
 import { ROLE_LABEL } from '../../shared/labels';
 import { useAction } from '../../shared/useAction';
+import { QueryErrorNotice } from '../../shared/ui/components';
 import { ReplacementList, RefundsLedger } from './ApplicantLedgers';
 import { ApplicantRow } from './ApplicantRow';
 import { STATUSES, STATUS_LABEL } from './shared';
+
+const STANDARD_JERSEY_SIZES = Array.from({ length: 18 }, (_, i) => String(24 + i * 2));
 
 /** S13-S17: organizer applicant pipeline (list, approval, edit, close, refunds). LLD 07 §6-7. */
 export function ApplicantsPage() {
@@ -25,12 +29,16 @@ export function ApplicantsPage() {
     queryFn: () => api<Applicant[]>(`/api/v1/tournaments/${tid}/applicants${filter ? `?status=${filter}` : ''}`),
   });
 
-  if (!applicants.data || !pool.data) return <p className="muted">Loading applicants…</p>;
+  if (!applicants.data || !pool.data) {
+    if (applicants.error) return <QueryErrorNotice error={applicants.error} fallback="Could not load applicants." retry={applicants.refetch} />;
+    if (pool.error) return <QueryErrorNotice error={pool.error} fallback="Could not load the applicant pool." retry={pool.refetch} />;
+    return <p className="muted">Loading applicants…</p>;
+  }
   const pct = pool.data.requiredPool > 0 ? Math.min(100, Math.round((pool.data.approvedCount / pool.data.requiredPool) * 100)) : 0;
 
   const pendingCount = applicants.data.filter((a) => a.status === 'SUBMITTED' || a.status === 'PAYMENT_VERIFIED').length;
   const jerseyCounts = applicants.data.reduce<Record<string, number>>((acc, a) => {
-    const size = a.jerseySize ?? 'M';
+    const size = a.jerseySize ?? '38';
     acc[size] = (acc[size] ?? 0) + 1;
     return acc;
   }, {});
@@ -52,9 +60,13 @@ export function ApplicantsPage() {
     const header = 'Name,Status,Role,JerseySize';
     const rows = applicants.data!.map((a) => {
       const role = a.approvedRole ?? (a.declaredBatting && a.declaredBowling ? 'ALL_ROUNDER' : a.declaredBatting ? 'BATSMAN' : 'BOWLER');
-      return `"${a.name.replace(/"/g, '""')}",${a.status},${role},${a.jerseySize ?? 'M'}`;
+      return `"${a.name.replace(/"/g, '""')}",${a.status},${role},${a.jerseySize ?? '38'}`;
     });
-    await navigator.clipboard.writeText([header, ...rows].join('\n'));
+    const ok = await copyText([header, ...rows].join('\n'));
+    if (!ok) {
+      setBulkNotice('Could not copy jersey sizes to clipboard.');
+      return;
+    }
     setCopiedCsv(true);
     setTimeout(() => setCopiedCsv(false), 2000);
   };
@@ -82,8 +94,8 @@ export function ApplicantsPage() {
       {Object.keys(jerseyCounts).length > 0 && (
         <div className="row" style={{ gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
           <span className="muted" style={{ fontSize: '0.85rem' }}>Jersey summary:</span>
-          {['S', 'M', 'L', 'XL'].filter((s) => jerseyCounts[s]).concat(
-            Object.keys(jerseyCounts).filter((s) => !['S', 'M', 'L', 'XL'].includes(s)),
+          {STANDARD_JERSEY_SIZES.filter((s) => jerseyCounts[s]).concat(
+            Object.keys(jerseyCounts).filter((s) => !STANDARD_JERSEY_SIZES.includes(s)),
           ).map((size) => (
             <span key={size} className="status-pill" style={{ fontSize: '0.8rem' }}>
               {size}: {jerseyCounts[size]}

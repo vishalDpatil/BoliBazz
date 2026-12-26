@@ -42,7 +42,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/CreatedAccount"
+                  "$ref" : "#/components/schemas/ActionLink"
                 }
               }
             },
@@ -109,7 +109,75 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/CreatedAccount"
+                  "$ref" : "#/components/schemas/ActionLink"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-controller" ]
+      }
+    },
+    "/api/v1/admin/password-reset-requests" : {
+      "get" : {
+        "operationId" : "listResetRequests",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ResetRequestRow"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-controller" ]
+      }
+    },
+    "/api/v1/admin/password-reset-requests/{id}/dismiss" : {
+      "post" : {
+        "operationId" : "dismissResetRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-controller" ]
+      }
+    },
+    "/api/v1/admin/password-reset-requests/{id}/reset" : {
+      "post" : {
+        "operationId" : "resolveResetRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ActionLink"
                 }
               }
             },
@@ -207,6 +275,34 @@
         "tags" : [ "auth-controller" ]
       }
     },
+    "/api/v1/auth/forgot-password" : {
+      "post" : {
+        "operationId" : "forgotPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
     "/api/v1/auth/login" : {
       "post" : {
         "operationId" : "login",
@@ -258,6 +354,53 @@
                 }
               }
             },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/auth/password-action" : {
+      "get" : {
+        "operationId" : "inspectPasswordAction",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ActionInfo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/auth/password-action/complete" : {
+      "post" : {
+        "operationId" : "completePasswordAction",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CompletePasswordActionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
             "description" : "OK"
           }
         },
@@ -370,7 +513,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "default" : "M"
+            "default" : "38"
           }
         } ],
         "requestBody" : {
@@ -414,6 +557,95 @@
                   "type" : "array",
                   "items" : {
                     "$ref" : "#/components/schemas/MatchView"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "scorer-controller" ]
+      }
+    },
+    "/api/v1/scorer/fixtures/{matchId}/lineups/{teamId}" : {
+      "post" : {
+        "operationId" : "submitLineup_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LineupSubmitRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LineupSubmitResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "scorer-controller" ]
+      }
+    },
+    "/api/v1/scorer/fixtures/{matchId}/lineups/{teamId}/eligible-players" : {
+      "get" : {
+        "operationId" : "eligiblePlayers_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/EligiblePlayerView"
                   }
                 }
               }
@@ -668,6 +900,50 @@
             "type" : "string"
           }
         } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MatchScoringView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "scorer-scoring-controller" ]
+      }
+    },
+    "/api/v1/scorer/matches/{matchId}/scoring/overs" : {
+      "post" : {
+        "operationId" : "overs_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OversRequest"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
@@ -956,6 +1232,40 @@
         "tags" : [ "scorer-scoring-controller" ]
       }
     },
+    "/api/v1/scorer/matches/{matchId}/scoring/takeover" : {
+      "post" : {
+        "operationId" : "takeover",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MatchScoringView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "scorer-scoring-controller" ]
+      }
+    },
     "/api/v1/scorer/matches/{matchId}/scoring/toss" : {
       "post" : {
         "operationId" : "toss_1",
@@ -1052,6 +1362,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ScorerHome"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "scorer-controller" ]
+      }
+    },
+    "/api/v1/scorer/rules" : {
+      "get" : {
+        "operationId" : "rules_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScorerRulesView"
                 }
               }
             },
@@ -2891,6 +3219,60 @@
                   "type" : "array",
                   "items" : {
                     "$ref" : "#/components/schemas/EligiblePlayerView"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "fixture-controller" ]
+      }
+    },
+    "/api/v1/tournaments/{tid}/fixtures/{matchId}/reschedule" : {
+      "post" : {
+        "operationId" : "reschedule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RescheduleRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MatchView"
                   }
                 }
               }
@@ -5474,6 +5856,43 @@
           }
         }
       },
+      "ActionInfo" : {
+        "type" : "object",
+        "properties" : {
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "purpose" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ActionLink" : {
+        "type" : "object",
+        "properties" : {
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "purpose" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        }
+      },
       "AdminDeleteRequest" : {
         "type" : "object",
         "properties" : {
@@ -5989,6 +6408,9 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "specialBowlerPermission" : {
+            "type" : "boolean"
+          },
           "strikerAfter" : {
             "type" : "string",
             "format" : "uuid"
@@ -6141,6 +6563,17 @@
           }
         }
       },
+      "CompletePasswordActionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "newPassword" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          }
+        }
+      },
       "CorrectionDecideRequest" : {
         "type" : "object",
         "properties" : {
@@ -6232,21 +6665,6 @@
           }
         }
       },
-      "CreatedAccount" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "temporaryPassword" : {
-            "type" : "string"
-          },
-          "username" : {
-            "type" : "string"
-          }
-        }
-      },
       "Credentials" : {
         "type" : "object",
         "properties" : {
@@ -6264,6 +6682,10 @@
           "ballInOver" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "bowlerSquadMemberId" : {
+            "type" : "string",
+            "format" : "uuid"
           },
           "control" : {
             "type" : "string"
@@ -6327,6 +6749,14 @@
           "squadMemberId" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }
+      },
+      "ForgotPasswordRequest" : {
+        "type" : "object",
+        "properties" : {
+          "username" : {
+            "type" : "string"
           }
         }
       },
@@ -6479,6 +6909,10 @@
           "dismissalSummary" : {
             "type" : "string"
           },
+          "fours" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "ones" : {
             "type" : "integer",
             "format" : "int32"
@@ -6488,6 +6922,10 @@
           },
           "playerName" : {
             "type" : "string"
+          },
+          "runningFours" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "runs" : {
             "type" : "integer",
@@ -6659,8 +7097,21 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "matchOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pendingReason" : {
+            "type" : "string"
+          },
           "repeatBowlerTeam" : {
             "$ref" : "#/components/schemas/MatchTeamRef"
+          },
+          "rescheduleReason" : {
+            "type" : "string"
+          },
+          "rescheduled" : {
+            "type" : "boolean"
           },
           "round" : {
             "type" : "integer",
@@ -6715,6 +7166,14 @@
             "format" : "uuid"
           },
           "username" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MessageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "message" : {
             "type" : "string"
           }
         }
@@ -6868,6 +7327,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "fours" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "legalBallsBowled" : {
             "type" : "integer",
             "format" : "int32"
@@ -6893,6 +7356,10 @@
           },
           "out" : {
             "type" : "boolean"
+          },
+          "runningFours" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "runs" : {
             "type" : "integer",
@@ -7389,6 +7856,16 @@
           "lineupSet" : {
             "type" : "boolean"
           },
+          "matchOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rescheduleReason" : {
+            "type" : "string"
+          },
+          "rescheduled" : {
+            "type" : "boolean"
+          },
           "round" : {
             "type" : "integer",
             "format" : "int32"
@@ -7757,6 +8234,28 @@
           }
         }
       },
+      "RescheduleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "court" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "move" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "time" : {
+            "type" : "string",
+            "format" : "time-local"
+          }
+        }
+      },
       "ResetAuctionRequest" : {
         "type" : "object",
         "properties" : {
@@ -7764,6 +8263,32 @@
             "type" : "string"
           },
           "reason" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ResetRequestRow" : {
+        "type" : "object",
+        "properties" : {
+          "accountStatus" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "userId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "username" : {
             "type" : "string"
           }
         }
@@ -7958,6 +8483,9 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "requireOrganizerResultApproval" : {
+            "type" : "boolean"
+          },
           "roundRobin" : {
             "type" : "string",
             "enum" : [ "SINGLE", "DOUBLE" ]
@@ -8091,6 +8619,14 @@
           },
           "tournamentName" : {
             "type" : "string"
+          }
+        }
+      },
+      "ScorerRulesView" : {
+        "type" : "object",
+        "properties" : {
+          "rules" : {
+            "$ref" : "#/components/schemas/Rules"
           }
         }
       },

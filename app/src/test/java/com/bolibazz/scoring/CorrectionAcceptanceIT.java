@@ -77,6 +77,34 @@ public class CorrectionAcceptanceIT extends ScoringTestSupport {
     }
 
     @Test
+    public void AC_COR_07_reopenedOfficialLeagueResultKeepsPublicStandingsUntilApproval() {
+        ReadyMatch match = readyMatch("cor07");
+        ApiClient api = match.organizer().api();
+        String code = viewerCode(api, match.tid());
+        String base = playToSubmit(match);
+        confirm(api, base);
+        JsonNode officialTable = viewerStandings(code);
+        assertThat(rowOf(officialTable, match.homeTeamId()).get("won").asInt()).isEqualTo(1);
+
+        api.post(base + "/reopen", "{\"reason\":\"Check a chase delivery\"}", "If-Match", version(api, base)).expect(200);
+
+        assertThat(statusMessage(code, match)).isEqualTo("Under correction");
+        assertThat(viewerStandings(code)).isEqualTo(officialTable);
+
+        String deliveryId = api.get(base + "/deliveries").expect(200).json().get(1).get("id").asString();
+        String proposal = """
+                {"deliveryId":"%s","proposedChange":{"control":"TWO"},"reason":"Missed two runs"}
+                """.formatted(deliveryId);
+        String correctionId = api.post(base + "/corrections", proposal,
+                "Idempotency-Key", UUID.randomUUID().toString()).expect(200).json().get("id").asString();
+        assertThat(viewerStandings(code)).isEqualTo(officialTable);
+
+        api.post(base + "/corrections/" + correctionId + "/decide", "{\"approve\":true}").expect(200);
+        assertThat(rowOf(viewerStandings(code), match.awayTeamId()).get("won").asInt()).isEqualTo(1);
+        assertThat(rowOf(viewerStandings(code), match.homeTeamId()).get("won").asInt()).isZero();
+    }
+
+    @Test
     public void AC_COR_05_correctionAfterPlayoffFill_tableAndNrrUpdate() {
         MiniFixtures m = setup("cor05", "LEAGUE_PLAYOFFS", 3, "SINGLE", "TOP2", 2, 2);
         ApiClient api = m.organizer().api();
@@ -106,8 +134,9 @@ public class CorrectionAcceptanceIT extends ScoringTestSupport {
         api.post(base + "/corrections/" + corr + "/decide", "{\"approve\":true,\"approveVoid\":null}").expect(200);
 
         assertThat(viewerStandings(code).toString()).isNotEqualTo(tableBefore);
-        // NOT IMPLEMENTED (reported): pre-start refill of the playoff slot, and the note
-        // "Qualification fixed when playoffs began".
+        JsonNode finalAfter = playoff(api, m.tid(), "Final");
+        assertThat(finalAfter.get("homeTeam").isNull()).isFalse();
+        assertThat(finalAfter.get("awayTeam").isNull()).isFalse();
     }
 
     @Test
@@ -130,7 +159,7 @@ public class CorrectionAcceptanceIT extends ScoringTestSupport {
         assertThat(fin.get("awayTeam").isNull()).isTrue();
         assertThat(fin.get("homePlaceholder").asString()).isEqualTo("1st place");
         assertThat(fin.get("awayPlaceholder").asString()).isEqualTo("2nd place");
-        // NOT IMPLEMENTED (reported): an explicit "waiting for a league result" reason on the playoff fixture.
+        assertThat(fin.get("pendingReason").asString()).isEqualTo("Waiting for a league result");
     }
 
     @Test
@@ -144,7 +173,9 @@ public class CorrectionAcceptanceIT extends ScoringTestSupport {
         JsonNode view = api.post("/api/v1/tournaments/" + m.tid() + "/matches/" + id + "/scoring/abandon",
                 "{\"reason\":\"Rain\"}", "If-Match", String.valueOf(sf.get("version").asInt())).expect(200).json();
         assertThat(view.get("status").asString()).isEqualTo("OFFICIAL");
-        // NOT IMPLEMENTED (reported): the higher seed advancing to the final after an abandoned semi-final.
+        JsonNode fin = matchByStage(listFixtures(api, m.tid()), "KNOCKOUT", 2);
+        String expectedWinner = sf.get("homeTeam").get("teamId").asString();
+        assertThat(fin.get("homeTeam").get("teamId").asString()).isEqualTo(expectedWinner);
     }
 
     @Test

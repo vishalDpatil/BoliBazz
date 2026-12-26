@@ -22,14 +22,14 @@ export function LeaderboardsPanel({ data }: { data: LeaderboardsView }) {
 
   return (
     <div>
-      <div className="tabs" role="tablist">
-        <button type="button" className={tab === 'runs' ? 'active' : ''} onClick={() => { setTab('runs'); setShowAll(false); }}>
+      <div className="tabs" role="group" aria-label="Leaderboard category">
+        <button type="button" aria-pressed={tab === 'runs'} className={tab === 'runs' ? 'active' : ''} onClick={() => { setTab('runs'); setShowAll(false); }}>
           Most runs
         </button>
-        <button type="button" className={tab === 'wickets' ? 'active' : ''} onClick={() => { setTab('wickets'); setShowAll(false); }}>
+        <button type="button" aria-pressed={tab === 'wickets'} className={tab === 'wickets' ? 'active' : ''} onClick={() => { setTab('wickets'); setShowAll(false); }}>
           Most wickets
         </button>
-        <button type="button" className={tab === 'mvp' ? 'active' : ''} onClick={() => { setTab('mvp'); setShowAll(false); }}>
+        <button type="button" aria-pressed={tab === 'mvp'} className={tab === 'mvp' ? 'active' : ''} onClick={() => { setTab('mvp'); setShowAll(false); }}>
           MVP
         </button>
       </div>
@@ -51,12 +51,14 @@ export function LeaderboardsPanel({ data }: { data: LeaderboardsView }) {
         </section>
       )}
 
-      <section className="card table-scroll">
+      <section className="card">
         {list.length === 0 ? (
           <p className="muted">No Official match statistics recorded yet.</p>
         ) : (
           <>
-            <table className="data-table">
+            <p className="muted table-scroll-hint">Swipe table for full stats →</p>
+            <div className="table-scroll">
+              <table className="data-table leaderboard-table">
               <thead>
                 {tab === 'runs' && (
                   <tr>
@@ -115,6 +117,7 @@ export function LeaderboardsPanel({ data }: { data: LeaderboardsView }) {
                 ))}
               </tbody>
             </table>
+            </div>
             {list.length > 5 && (
               <div style={{ marginTop: '0.8rem' }}>
                 <button type="button" className="secondary" onClick={() => setShowAll(!showAll)}>

@@ -21,6 +21,15 @@ function csrfToken(): string | undefined {
   return c ? decodeURIComponent(c.substring('XSRF-TOKEN='.length)) : undefined;
 }
 
+function parseJson(text: string): Record<string, unknown> {
+  if (!text) return {};
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
 export async function api<T>(
   path: string,
   options: { method?: string; body?: unknown; headers?: Record<string, string> } = {},
@@ -41,7 +50,7 @@ export async function api<T>(
   });
   if (res.status === 204) return undefined as T;
   const text = await res.text();
-  const data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  const data = parseJson(text);
   if (res.status === 401 && !path.startsWith('/api/v1/auth/') && !path.startsWith('/api/v1/viewer/')) {
     // Session ended (signed out elsewhere, password reset): go to sign-in instead of showing errors.
     window.location.assign('/login');
@@ -71,8 +80,20 @@ export async function upload<T>(path: string, file: File): Promise<T> {
     credentials: 'same-origin',
     headers: { 'X-XSRF-TOKEN': csrfToken() ?? '', Accept: 'application/json' },
   });
-  const data = (await res.json()) as Record<string, unknown>;
-  if (!res.ok) throw new ApiError(res.status, String(data.code), String(data.detail), [], data);
+  if (res.status === 401) {
+    window.location.assign('/login');
+  }
+  if (res.status === 204) return undefined as T;
+  const data = parseJson(await res.text());
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      String(data.code ?? 'ERROR'),
+      String(data.detail ?? 'Upload failed. Please try again.'),
+      (data.violations as Violation[]) ?? [],
+      data,
+    );
+  }
   return data as T;
 }
 
@@ -82,8 +103,7 @@ export async function submitMultipart<T>(path: string, fields: Record<string, st
   Object.entries(fields).forEach(([k, v]) => form.append(k, v));
   if (file) form.append('photo', file);
   const res = await fetch(path, { method: 'POST', body: form, credentials: 'same-origin', headers: { Accept: 'application/json' } });
-  const text = await res.text();
-  const data = (text ? JSON.parse(text) : {}) as Record<string, unknown>;
+  const data = parseJson(await res.text());
   if (!res.ok) throw new ApiError(res.status, String(data.code ?? 'ERROR'), String(data.detail ?? 'Something went wrong.'), [], data);
   return data as T;
 }
@@ -98,7 +118,7 @@ export type Me = Schemas['Me'];
 export type NextStep = Schemas['NextStep'];
 export type TournamentSummary = Schemas['TournamentSummary'];
 export type TournamentDetail = Schemas['TournamentDetail'];
-export type Rules = Schemas['Rules'];
+export type Rules = Schemas['Rules'] & { requireOrganizerResultApproval?: boolean };
 export type RuleValue = number | string | boolean | number[] | string[] | null;
 export type Impact = Schemas['Impact'];
 export type Lock = Schemas['Lock'];
@@ -108,6 +128,9 @@ export type Team = Schemas['TeamView'];
 export type PriceGroup = Schemas['PriceGroup'];
 export type TemplateSummary = Schemas['TemplateSummary'];
 export type Credentials = Schemas['Credentials'];
+export type ActionLink = Schemas['ActionLink'];
+export type ActionInfo = Schemas['ActionInfo'];
+export type ResetRequestRow = Schemas['ResetRequestRow'];
 export type Access = Schemas['AccessView'];
 export type PublicSummary = Schemas['PublicSummary'];
 export type OrganizerRow = Schemas['OrganizerRow'];
@@ -138,7 +161,11 @@ export type SquadAlreadyRecorded = Schemas['SquadAlreadyRecorded'];
 export type SquadReplaceResult = Schemas['SquadReplaceResult'];
 
 // ---- module 4: fixtures and lineups ----
-export type MatchView = Schemas['MatchView'];
+export type MatchView = Schemas['MatchView'] & {
+  matchOrder?: number | null;
+  rescheduled?: boolean;
+  rescheduleReason?: string | null;
+};
 export type RegenerateResult = Schemas['RegenerateResult'];
 export type EligiblePlayerView = Schemas['EligiblePlayerView'];
 export type LineupSubmitResult = Schemas['LineupSubmitResult'];

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { api, ApiError, type Access, type Credentials } from '../../api';
-import { TempPassword } from '../../shared/ui/components';
+import { copyText } from '../../shared/copyText';
+import { QueryErrorNotice, TempPassword } from '../../shared/ui/components';
 
 export function AccessPage() {
   const { tid } = useParams();
@@ -10,10 +11,15 @@ export function AccessPage() {
   const access = useQuery({ queryKey: ['access', tid], queryFn: () => api<Access>(`/api/v1/tournaments/${tid}/access`) });
   const [creds, setCreds] = useState<Credentials | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState<'viewer' | 'code' | 'reg' | null>(null);
+  const [copied, setCopied] = useState<'viewer' | 'code' | 'reg' | 'scorer' | null>(null);
 
-  function copy(kind: 'viewer' | 'code' | 'reg', text: string) {
-    navigator.clipboard.writeText(text);
+  async function copy(kind: 'viewer' | 'code' | 'reg' | 'scorer', text: string) {
+    const ok = await copyText(text);
+    if (!ok) {
+      setError('Could not copy automatically. Please select and copy the text manually.');
+      return;
+    }
+    setError(null);
     setCopied(kind);
     setTimeout(() => setCopied((c) => (c === kind ? null : c)), 2000);
   }
@@ -30,11 +36,15 @@ export function AccessPage() {
       setError(e instanceof ApiError ? e.message : 'Something went wrong.');
     }
   }
-  if (!access.data) return <p className="muted">Loading…</p>;
+  if (!access.data) {
+    if (access.error) return <QueryErrorNotice error={access.error} fallback="Could not load tournament access." retry={access.refetch} />;
+    return <p className="muted">Loading…</p>;
+  }
   const viewerLink = `${location.origin}/v/${access.data.viewerCode}`;
 
   async function regenerate() {
     if (!window.confirm('Make a new viewer code? The old code and links stop working immediately.')) return;
+    setError(null);
     try {
       const a = await api<Access>(`/api/v1/tournaments/${tid}/access/viewer-code/regenerate`, { method: 'POST' });
       qc.setQueryData(['access', tid], a);
@@ -131,6 +141,9 @@ export function AccessPage() {
               <strong style={{ fontFamily: "'JetBrains Mono', ui-monospace, monospace" }}>{sc.username}</strong> · {sc.status === 'ACTIVE' ? 'Active' : 'Disabled'}
             </p>
             <div className="btn-row">
+              <button className="secondary" onClick={() => copy('scorer', sc.username)}>
+                {copied === 'scorer' ? 'Username copied!' : 'Copy username'}
+              </button>
               <button className="secondary" onClick={() => scorer('/reset-password', 'Reset the scorer password? Anyone signed in as the scorer is signed out at once.')}>
                 Reset password
               </button>

@@ -204,13 +204,12 @@
 }
 
 .sq-card-head {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.65rem;
   padding: 0.75rem 0.85rem 0.6rem;
-  cursor: pointer;
-  user-select: none;
 }
 
 .sq-card-id {
@@ -267,8 +266,9 @@
 }
 
 .sq-chevron {
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
   border-radius: 8px;
   display: grid;
   place-items: center;
@@ -276,10 +276,24 @@
   border: 1px solid var(--line);
   color: #cbd5e1;
   font-size: 0.8rem;
-  transition: transform 160ms ease;
 }
 
-.sq-chevron.open {
+.sq-chevron::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+button.sq-chevron:not(:disabled):hover {
+  transform: none;
+}
+
+.sq-card-actions .sq-card-btn {
+  position: relative;
+  z-index: 1;
+}
+
+.sq-chevron.open > span {
   transform: rotate(180deg);
 }
 

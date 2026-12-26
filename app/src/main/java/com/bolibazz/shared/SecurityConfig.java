@@ -30,6 +30,7 @@ public class SecurityConfig {
                 .securityContext(s -> s.securityContextRepository(contexts))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/v1/auth/login", "/api/v1/auth/scorer/login", "/api/v1/auth/me",
+                                "/api/v1/auth/forgot-password", "/api/v1/auth/password-action/**",
                                 "/api/v1/viewer/**", "/api/v1/register/**").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/tournaments/**", "/api/v1/templates/**").hasRole("ORGANIZER")
@@ -51,8 +52,13 @@ public class SecurityConfig {
                 .httpBasic(b -> b.disable())
                 .logout(l -> l.disable())
                 .requestCache(r -> r.disable())
-                .headers(h -> h.referrerPolicy(r -> r.policy(
-                        org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
+                .headers(h -> h
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(
+                                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                                        + "img-src 'self' data: blob:; connect-src 'self'; "
+                                        + "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"))
+                        .referrerPolicy(r -> r.policy(
+                                org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
                 .addFilterAfter(new AccountStateFilter(users, scorers, problems), AuthorizationFilter.class);
         return http.build();
     }
