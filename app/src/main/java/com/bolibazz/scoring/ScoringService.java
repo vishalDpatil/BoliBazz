@@ -81,6 +81,19 @@ public class ScoringService {
         }
     }
 
+    private void requireScorerAvailable(ScoringMatchRow match, ScorerDevice device) {
+        if (device == null || (device.sessionId().equals(match.scoringSessionId())
+                && device.credentialVersion().equals(match.scoringCredentialVersion()))) {
+            return;
+        }
+        UUID tid = match.tournamentId();
+        matches.lockScorerClaim(tid);
+        matches.otherScorerLiveMatch(tid, match.id(), device.credentialVersion()).ifPresent(other -> {
+            throw new ApiException(HttpStatus.CONFLICT, "SCORER_MATCH_IN_PROGRESS",
+                    "Finish or suspend " + other + " first.");
+        });
+    }
+
     /** BR-ACC-03a: explicit cross-device takeover for an active scorer session. */
     @Transactional
     public ScoringMatchRow takeoverScoring(UUID tid, UUID matchId, Integer expectedVersion, Audit.Actor actor,
@@ -92,6 +105,7 @@ public class ScoringService {
         if (!"LIVE".equals(m.status()) && !"SUPER_OVER".equals(m.status()) && !"INNINGS2_SUSPENDED".equals(m.status())) {
             throw new ApiException(HttpStatus.CONFLICT, "MATCH_NOT_LIVE", "This match isn't live right now.");
         }
+        requireScorerAvailable(m, device);
         claim(tid, matchId, device);
         audit.record(tid, actor, actorId, "SCORING_DEVICE_TAKEOVER", "match", matchId, null, Map.of());
         events.publish(tid, "MATCH", matchId, "SCORING_TAKEOVER", Map.of());
@@ -126,16 +140,14 @@ public class ScoringService {
         if (!"LINEUPS_SET".equals(m.status())) {
             throw ApiException.unprocessable("TOSS_NOT_ALLOWED", "The lineup must be locked before the toss.");
         }
-        if (body == null || body.wonByTeamId() == null || body.decision() == null) {
+        if (body == null || body.wonByTeamId() == null
+                || !("BAT".equals(body.decision()) || "BOWL".equals(body.decision()))) {
             throw ApiException.unprocessable("TOSS_INVALID", "Record who won the toss and their decision.");
         }
-        if (device != null) {
-            // BR-ACC-03a: the scorer login can have only one match in progress.
-            matches.otherScorerLiveMatch(tid, matchId, device.credentialVersion()).ifPresent(other -> {
-                throw new ApiException(HttpStatus.CONFLICT, "SCORER_MATCH_IN_PROGRESS",
-                        "Finish or suspend " + other + " first.");
-            });
+        if (!body.wonByTeamId().equals(m.homeTeamId()) && !body.wonByTeamId().equals(m.awayTeamId())) {
+            throw ApiException.notFound("TEAM_NOT_FOUND", "That team isn't playing in this match.");
         }
+        requireScorerAvailable(m, device);
         if (!matches.recordToss(tid, matchId, body.wonByTeamId(), body.decision(), null, expectedVersion)) {
             throw staleMatch(tid, matchId);
         }
@@ -169,28 +181,34 @@ public class ScoringService {
         }
         String innings = m.currentInnings();
         boolean restoringInnings1 = "INNINGS2_SUSPENDED".equals(m.status());
-        if (restoringInnings1 && !"1".equals(innings)) {
-            throw ApiException.unprocessable("INNINGS2_SUSPENDED",
-                    "Innings 2 is suspended until the innings-1 correction is resolved.");
-        }
-        if (!restoringInnings1 && !"LIVE".equals(m.status()) && !"SUPER_OVER".equals(m.status())) {
-            throw new ApiException(HttpStatus.CONFLICT, "MATCH_NOT_LIVE", "This match isn't live right now.");
-        }
-        if (innings == null) {
+        String legacyHash = idempotencyKey + "|" + body.ballNumber() + "|" + body.control() + "|" + body.runs()
+                + "|" + body.dismissal() + "|" + body.dismissedSquadMemberId();
+        String requestHash = "ball|" + legacyHash + "|" + body.bowlerSquadMemberId()
+                + "|" + body.strikerSquadMemberId() + "|" + body.nonStrikerSquadMemberId()
+                + "|" + body.strikerAfter() + "|" + body.nonStrikerAfter() + "|" + body.specialBowlerPermission();
+        boolean invalidRestoration = restoringInnings1 && !"1".equals(innings);
+        boolean notLive = !restoringInnings1 && !"LIVE".equals(m.status()) && !"SUPER_OVER".equals(m.status());
+        if (invalidRestoration || notLive || innings == null) {
+            // The original write may have succeeded before the match changed phase.
+            var previous = idempotency.find(actorId, idempotencyKey);
+            if (previous.isPresent()) {
+                return replayBall(m, previous.get(), requestHash, legacyHash);
+            }
+            if (invalidRestoration) {
+                throw ApiException.unprocessable("INNINGS2_SUSPENDED",
+                        "Innings 2 is suspended until the innings-1 correction is resolved.");
+            }
+            if (notLive) {
+                throw new ApiException(HttpStatus.CONFLICT, "MATCH_NOT_LIVE", "This match isn't live right now.");
+            }
             throw new ApiException(HttpStatus.CONFLICT, "SUPER_OVER_NOMINATION_REQUIRED",
                     "Nominate Super Over players before recording balls.");
         }
-        String hash = idempotencyKey + "|" + body.ballNumber() + "|" + body.control() + "|" + body.runs()
-                + "|" + body.dismissal() + "|" + body.dismissedSquadMemberId();
-        if (!idempotency.claim(actorId, idempotencyKey, hash)) {
+        if (!idempotency.claim(actorId, idempotencyKey, requestHash)) {
             IdempotencyRepository.Entry previous = idempotency.find(actorId, idempotencyKey).orElseThrow();
-            if (!previous.requestHash().equals(hash)) {
-                throw ApiException.unprocessable("IDEMPOTENCY_KEY_REUSED",
-                        "This request key was already used for a different ball. Reload and try again.");
-            }
-            // Retried identical request (C-73/BR-SCO-13a): already recorded, return current state.
-            return matches.find(tid, matchId).orElseThrow();
+            return replayBall(m, previous, requestHash, legacyHash);
         }
+        requireScorerAvailable(m, device);
 
         List<DeliveryRow> rows = deliveries.byMatchAndInnings(tid, matchId, innings);
         Rules rules = rulesRepo.find(tid).orElseThrow().rules();
@@ -332,6 +350,17 @@ public class ScoringService {
         return matches.find(tid, matchId).orElseThrow();
     }
 
+    private static ScoringMatchRow replayBall(ScoringMatchRow match, IdempotencyRepository.Entry previous,
+                                              String requestHash, String legacyHash) {
+        // For scoring writes, the idempotency entry stores the match ID as the resulting resource ID.
+        if (!match.id().equals(previous.tournamentId())
+                || !(previous.requestHash().equals(requestHash) || previous.requestHash().equals(legacyHash))) {
+            throw ApiException.unprocessable("IDEMPOTENCY_KEY_REUSED",
+                    "This request key was already used for a different ball. Reload and try again.");
+        }
+        return match;
+    }
+
     /**
      * C-71 / BR-COR-03c (LLD §B.4): closes restored innings 1 after an {@code INNINGS2_SUSPENDED} correction
      * and resumes innings 2 from its existing deliveries without discarding them.
@@ -417,8 +446,10 @@ public class ScoringService {
                     "This match already has an official outcome.");
         }
         fixtures.walkoverFromScoring(tid, matchId, presentTeamId, reason);
-        audit.record(tid, actor, actorId, "MATCH_WALKOVER_RECORDED", "match", matchId, null,
-                Map.of("presentTeamId", presentTeamId, "reason", reason == null ? "" : reason));
+        var walkoverAfter = new java.util.LinkedHashMap<String, Object>();
+        walkoverAfter.put("presentTeamId", presentTeamId);
+        walkoverAfter.put("reason", reason == null ? "" : reason);
+        audit.record(tid, actor, actorId, "MATCH_WALKOVER_RECORDED", "match", matchId, null, walkoverAfter);
         standings.onResultOfficial(tid, matchId);
         return matches.find(tid, matchId).orElseThrow();
     }

@@ -18,6 +18,7 @@ import org.testng.annotations.BeforeMethod;
  * this instead. Same real app, real PostgreSQL, real HTTP behaviour as module 1's JUnit base class.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "server.shutdown=immediate",
         "server.servlet.session.cookie.secure=false",
         "BOLIBAZZ_ADMIN_USERNAME=admin",
         "BOLIBAZZ_ADMIN_INITIAL_PASSWORD=admin-initial-pass",

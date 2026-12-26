@@ -7,6 +7,7 @@ import {
   type PublicMatchScoringView,
   type StandingsRow,
 } from '../../api';
+import { QueryErrorNotice } from '../../shared/ui/components';
 import { MATCH_STATUS_LABEL, chaseSummary, inningsLabel, oversDisplay } from './shared';
 import {
   computeExtras,
@@ -52,7 +53,10 @@ export function PublicScorecardPage() {
     queryFn: () => api<StandingsRow[]>(`/api/v1/viewer/${enc}/standings`),
   });
 
-  if (!scoring.data) return <p className="muted">Loading scorecard…</p>;
+  if (!scoring.data) {
+    if (scoring.error) return <QueryErrorNotice error={scoring.error} fallback="Could not load the scorecard." retry={scoring.refetch} />;
+    return <p className="muted">Loading scorecard…</p>;
+  }
   const match = scoring.data;
   const isLive = match.status === 'LIVE' || match.status === 'SUPER_OVER';
   const crr = match.score && match.score.legalBalls > 0

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, api, type CorrectionRequestView, type MatchScoringView, type MatchView } from '../../api';
+import { QueryErrorNotice } from '../../shared/ui/components';
 import { CLASSIFICATION_LABEL, MATCH_STATUS_LABEL } from './shared';
 import './match-center.css';
 
@@ -93,7 +94,10 @@ export function CorrectionReviewPage() {
     if (v) { setView(v); setNewWinnerTeamId(''); }
   }
 
-  if (!scoring.data) return <p className="muted">Loading…</p>;
+  if (!scoring.data) {
+    if (scoring.error) return <QueryErrorNotice error={scoring.error} fallback="Could not load the scorecard." retry={scoring.refetch} />;
+    return <p className="muted">Loading…</p>;
+  }
   const match = scoring.data;
   const correction = match.pendingCorrection;
 

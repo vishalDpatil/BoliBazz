@@ -5,6 +5,7 @@ import { api, type Applicant, type BulkApproveResult, type PoolStatus, type Pric
 import { copyText } from '../../shared/copyText';
 import { ROLE_LABEL } from '../../shared/labels';
 import { useAction } from '../../shared/useAction';
+import { QueryErrorNotice } from '../../shared/ui/components';
 import { ReplacementList, RefundsLedger } from './ApplicantLedgers';
 import { ApplicantRow } from './ApplicantRow';
 import { STATUSES, STATUS_LABEL } from './shared';
@@ -28,7 +29,11 @@ export function ApplicantsPage() {
     queryFn: () => api<Applicant[]>(`/api/v1/tournaments/${tid}/applicants${filter ? `?status=${filter}` : ''}`),
   });
 
-  if (!applicants.data || !pool.data) return <p className="muted">Loading applicants…</p>;
+  if (!applicants.data || !pool.data) {
+    if (applicants.error) return <QueryErrorNotice error={applicants.error} fallback="Could not load applicants." retry={applicants.refetch} />;
+    if (pool.error) return <QueryErrorNotice error={pool.error} fallback="Could not load the applicant pool." retry={pool.refetch} />;
+    return <p className="muted">Loading applicants…</p>;
+  }
   const pct = pool.data.requiredPool > 0 ? Math.min(100, Math.round((pool.data.approvedCount / pool.data.requiredPool) * 100)) : 0;
 
   const pendingCount = applicants.data.filter((a) => a.status === 'SUBMITTED' || a.status === 'PAYMENT_VERIFIED').length;

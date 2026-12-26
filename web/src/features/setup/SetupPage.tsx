@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, type Access, type Impact, type Preview, type Rules, type RuleValue, type RulesView, type TournamentDetail, type Violation } from '../../api';
+import { QueryErrorNotice } from '../../shared/ui/components';
 import { ImpactBar } from './ImpactBar';
 import { RuleField } from './RuleField';
 import { SECTIONS, getRuleValue, type RuleKey } from './rulesSchema';
@@ -66,7 +67,10 @@ export function SetupPage() {
   const violations = useMemo(() => [...(preview?.violations ?? []), ...saveErrors], [preview, saveErrors]);
   const errorFor = (key: string) => violations.find((v) => v.field === key);
 
-  if (!saved.data || !draft) return <p className="muted">Loading settings…</p>;
+  if (!saved.data || !draft) {
+    if (saved.error) return <QueryErrorNotice error={saved.error} fallback="Could not load settings." retry={saved.refetch} />;
+    return <p className="muted">Loading settings…</p>;
+  }
   const locks = saved.data.locks;
 
   function set(key: RuleKey, value: RuleValue) {

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, api, newKey, type CorrectionRequestView, type DeliveryView, type MatchScoringView, type MatchView, type RulesView } from '../../api';
 import { useAction } from '../../shared/useAction';
+import { QueryErrorNotice } from '../../shared/ui/components';
 import { BallHistoryList, type ProposedDeliveryCorrection } from './BallHistoryList';
 import {
   enqueueOfflineBall,
@@ -53,8 +54,14 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   const rosterNames = new Map(rosterList.map((r) => [r.squadMemberId, r.name]));
   const playerName = (id: string | null | undefined) => (id ? (rosterNames.get(id) ?? id) : '—');
   const battingTeamId = scoring.data?.battingTeamId ?? null;
-  const battingRoster = battingTeamId ? rosterList.filter((r) => r.teamId === battingTeamId) : rosterList;
-  const bowlingRoster = battingTeamId ? rosterList.filter((r) => r.teamId !== battingTeamId) : rosterList;
+  const { battingRoster, bowlingRoster } = useMemo(() => {
+    const players = roster.data ?? [];
+    if (!battingTeamId) return { battingRoster: players, bowlingRoster: players };
+    return {
+      battingRoster: players.filter((player) => player.teamId === battingTeamId),
+      bowlingRoster: players.filter((player) => player.teamId !== battingTeamId),
+    };
+  }, [battingTeamId, roster.data]);
   // Scorer route sits outside any layout, so it opens its own live stream; organizer gets it from TournamentLayout.
   const scorerMe = useQuery({
     queryKey: ['scorer-me'],
@@ -88,18 +95,22 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   const refreshDeliveries = useCallback(() => qc.invalidateQueries({ queryKey: ['deliveries', base] }), [qc, base]);
 
   const currentMatch = scoring.data;
-  const activeInningsDeliveries = (deliveries.data ?? []).filter(
-    (d) => d.innings === currentMatch?.currentInnings && !d.voided,
+  const { currentInnings, striker, nonStriker, bowler } = currentMatch ?? {};
+  const hasCurrentMatch = currentMatch != null;
+  const activeInningsDeliveries = useMemo(
+    () => (deliveries.data ?? []).filter((delivery) => delivery.innings === currentInnings && !delivery.voided),
+    [currentInnings, deliveries.data],
   );
   const lastActiveDelivery = activeInningsDeliveries.length > 0
     ? activeInningsDeliveries[activeInningsDeliveries.length - 1]
     : null;
   const overJustCompleted = Boolean(lastActiveDelivery && lastActiveDelivery.isLegal && lastActiveDelivery.ballInOver >= 6);
   const lastOverBowlerId = overJustCompleted ? (currentMatch?.bowler ?? null) : null;
-  const outBatterIds = new Set(
-    activeInningsDeliveries
-      .filter((d) => d.dismissedSquadMemberId && d.control !== 'RETIRED_HURT')
-      .map((d) => d.dismissedSquadMemberId as string),
+  const outBatterIds = useMemo(
+    () => new Set(activeInningsDeliveries
+      .filter((delivery) => delivery.dismissedSquadMemberId && delivery.control !== 'RETIRED_HURT')
+      .map((delivery) => delivery.dismissedSquadMemberId)),
+    [activeInningsDeliveries],
   );
   const currentOverNumber = nextOverNumber(activeInningsDeliveries);
   const currentOverDeliveries = activeInningsDeliveries.filter((d) => d.overNumber === currentOverNumber);
@@ -158,29 +169,30 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
     setPendingControl(null);
     setExtraWicket('NONE');
     setShowCustomRuns(false);
-  }, [currentMatch?.currentInnings]);
+  }, [currentInnings]);
 
   useEffect(() => {
     setSpecialBowlerPermission(false);
   }, [currentOverNumber]);
 
   useEffect(() => {
-    if (!currentMatch) return;
+    if (!hasCurrentMatch) return;
     if (lastActiveDelivery?.dismissedSquadMemberId) {
       // Right after wicket or retired hurt: trust the server's null slot strictly so the old batter cannot stay selected.
-      setBallStriker(currentMatch.striker ?? '');
-      setBallNonStriker(currentMatch.nonStriker ?? '');
+      setBallStriker(striker ?? '');
+      setBallNonStriker(nonStriker ?? '');
     } else {
-      setBallStriker((prev) => currentMatch.striker ?? (battingRoster.some((p) => p.squadMemberId === prev && !outBatterIds.has(p.squadMemberId)) ? prev : ''));
-      setBallNonStriker((prev) => currentMatch.nonStriker ?? (battingRoster.some((p) => p.squadMemberId === prev && !outBatterIds.has(p.squadMemberId)) ? prev : ''));
+      const keepBatter = (id: string) => !outBatterIds.has(id) && battingRoster.some((player) => player.squadMemberId === id);
+      setBallStriker((prev) => striker ?? (keepBatter(prev) ? prev : ''));
+      setBallNonStriker((prev) => nonStriker ?? (keepBatter(prev) ? prev : ''));
     }
     setBallBowler((prev) => {
       if (overJustCompleted) {
-        return prev && prev !== currentMatch.bowler && bowlingRoster.some((p) => p.squadMemberId === prev) ? prev : '';
+        return prev && prev !== bowler && bowlingRoster.some((player) => player.squadMemberId === prev) ? prev : '';
       }
-      return currentMatch.bowler ?? (bowlingRoster.some((p) => p.squadMemberId === prev) ? prev : '');
+      return bowler ?? (bowlingRoster.some((player) => player.squadMemberId === prev) ? prev : '');
     });
-  }, [currentMatch?.striker, currentMatch?.nonStriker, currentMatch?.bowler, currentMatch?.currentInnings, lastActiveDelivery?.id, overJustCompleted, battingRoster.length, bowlingRoster.length]);
+  }, [battingRoster, bowler, bowlingRoster, currentInnings, hasCurrentMatch, lastActiveDelivery, nonStriker, outBatterIds, overJustCompleted, striker]);
 
   const syncQueuedBalls = useCallback(async () => {
     if (syncBusy || readOfflineQueue(base).length === 0) return;
@@ -426,7 +438,10 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
     return false;
   }
 
-  if (!scoring.data) return <p className="muted">Loading match…</p>;
+  if (!scoring.data) {
+    if (scoring.error) return <QueryErrorNotice error={scoring.error} fallback="Could not load the match." retry={scoring.refetch} />;
+    return <p className="muted">Loading match…</p>;
+  }
   const match = scoring.data;
   const blocked = Boolean(match.pendingCorrection);
   const isLive = match.status === 'LIVE' || match.status === 'SUPER_OVER';

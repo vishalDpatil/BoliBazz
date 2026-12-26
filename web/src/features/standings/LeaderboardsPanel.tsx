@@ -22,14 +22,14 @@ export function LeaderboardsPanel({ data }: { data: LeaderboardsView }) {
 
   return (
     <div>
-      <div className="tabs" role="tablist">
-        <button type="button" className={tab === 'runs' ? 'active' : ''} onClick={() => { setTab('runs'); setShowAll(false); }}>
+      <div className="tabs" role="group" aria-label="Leaderboard category">
+        <button type="button" aria-pressed={tab === 'runs'} className={tab === 'runs' ? 'active' : ''} onClick={() => { setTab('runs'); setShowAll(false); }}>
           Most runs
         </button>
-        <button type="button" className={tab === 'wickets' ? 'active' : ''} onClick={() => { setTab('wickets'); setShowAll(false); }}>
+        <button type="button" aria-pressed={tab === 'wickets'} className={tab === 'wickets' ? 'active' : ''} onClick={() => { setTab('wickets'); setShowAll(false); }}>
           Most wickets
         </button>
-        <button type="button" className={tab === 'mvp' ? 'active' : ''} onClick={() => { setTab('mvp'); setShowAll(false); }}>
+        <button type="button" aria-pressed={tab === 'mvp'} className={tab === 'mvp' ? 'active' : ''} onClick={() => { setTab('mvp'); setShowAll(false); }}>
           MVP
         </button>
       </div>

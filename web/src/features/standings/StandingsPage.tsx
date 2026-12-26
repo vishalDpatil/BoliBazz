@@ -11,6 +11,7 @@ import {
   type StandingsTiedGroupView,
   type Team,
 } from '../../api';
+import { QueryErrorNotice } from '../../shared/ui/components';
 import { PlayoffBracket } from '../fixtures/PlayoffBracket';
 import { StandingsAndOutlookPanel } from './StandingsPanel';
 
@@ -44,7 +45,10 @@ export function StandingsPage() {
   });
   const teamLogos = new Map((teams.data ?? []).map((t) => [t.id, t.logoUrl]));
 
-  if (!rules.data) return <p className="muted">Loading standings…</p>;
+  if (!rules.data) {
+    if (rules.error) return <QueryErrorNotice error={rules.error} fallback="Could not load tournament rules." retry={rules.refetch} />;
+    return <p className="muted">Loading standings…</p>;
+  }
 
   if (isKnockout) {
     return (
@@ -58,6 +62,8 @@ export function StandingsPage() {
         </div>
         {fixtures.data ? (
           <PlayoffBracket matches={fixtures.data} mode="organizer" tid={tid} />
+        ) : fixtures.error ? (
+          <QueryErrorNotice error={fixtures.error} fallback="Could not load the knockout bracket." retry={fixtures.refetch} />
         ) : (
           <p className="muted">Loading bracket…</p>
         )}
@@ -65,7 +71,10 @@ export function StandingsPage() {
     );
   }
 
-  if (!standings.data) return <p className="muted">Loading standings…</p>;
+  if (!standings.data) {
+    if (standings.error) return <QueryErrorNotice error={standings.error} fallback="Could not load standings." retry={standings.refetch} />;
+    return <p className="muted">Loading standings…</p>;
+  }
 
   const drawSection = standings.data.unresolvedTiedGroups.length > 0 && (
     <DrawRecorder

@@ -17,28 +17,13 @@ public class SuperOverIT extends FixtureTestSupport {
 
     @Test
     public void AC_SO_01_to_06_chainedSuperOvers_enforceEligibilityAndUpdateStandings() throws Exception {
-        MiniFixtures m = setup("so01", "LEAGUE", 3, "SINGLE", "TOP4", 3, 3);
-        ApiClient api = m.organizer().api();
-        JsonNode rulesView = api.get("/api/v1/tournaments/" + m.tid() + "/rules").expect(200).json();
-        ObjectNode rules = (ObjectNode) JsonMapper.builder().build().readTree(rulesView.get("rules").toString());
-        rules.put("tiePolicy", "SUPER_OVER_ALWAYS");
-        api.put("/api/v1/tournaments/" + m.tid() + "/rules", rules.toString(),
-                "If-Match", rulesView.get("version").asString()).expect(200);
-
-        regenerate(api, m.tid());
-        JsonNode match = listFixtures(api, m.tid()).get(0);
-        UUID matchId = UUID.fromString(match.get("id").asString());
-        UUID home = UUID.fromString(match.get("homeTeam").get("teamId").asString());
-        UUID away = UUID.fromString(match.get("awayTeam").get("teamId").asString());
-
-        List<UUID> homePlayers = eligibleIds(api, m.tid(), matchId, home);
-        List<UUID> awayPlayers = eligibleIds(api, m.tid(), matchId, away);
-        JsonNode afterHome = submitLineup(api, m.tid(), matchId, home, homePlayers, match.get("version").asInt());
-        JsonNode afterAway = submitLineup(api, m.tid(), matchId, away, awayPlayers, afterHome.get("match").get("version").asInt());
-
-        String base = "/api/v1/tournaments/" + m.tid() + "/matches/" + matchId + "/scoring";
-        JsonNode afterToss = api.post(base + "/toss", "{\"wonByTeamId\":\"" + home + "\",\"decision\":\"BAT\"}",
-                "If-Match", afterAway.get("match").get("version").asString()).expect(200).json();
+        SuperOverFixture fixture = prepareMatch("so01", false);
+        ApiClient api = fixture.api();
+        String base = fixture.base();
+        UUID home = fixture.home();
+        UUID away = fixture.away();
+        List<UUID> homePlayers = fixture.homePlayers();
+        List<UUID> awayPlayers = fixture.awayPlayers();
 
         // Tie normal match at 1-1 -> automatically enters SUPER_OVER with currentInnings = null.
         JsonNode b1 = ball(api, base, 1, "ONE", awayPlayers.get(0), homePlayers.get(0), homePlayers.get(1));
@@ -98,11 +83,88 @@ public class SuperOverIT extends FixtureTestSupport {
                 "If-Match", awaiting.get("version").asString()).expect(200).json();
         assertThat(official.get("status").asString()).isEqualTo("OFFICIAL");
 
-        JsonNode standings = api.get("/api/v1/tournaments/" + m.tid() + "/standings").expect(200).json();
+        JsonNode standings = api.get("/api/v1/tournaments/" + fixture.tid() + "/standings").expect(200).json();
         assertThat(standings.get(0).get("teamId").asString()).isEqualTo(away.toString());
         assertThat(standings.get(0).get("won").asInt()).isEqualTo(1);
         assertThat(standings.get(0).get("tied").asInt()).isZero();
         assertThat(standings.get(0).get("points").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    public void AC_SO_02_AC_SO_03_twoWicketsEndTurnAtFourBallsAndFreeHitDoesNotCarryOver() {
+        SuperOverFixture fixture = prepareMatch("so0203", true);
+        ApiClient api = fixture.api();
+        String base = fixture.base();
+        List<UUID> away = fixture.awayPlayers();
+        List<UUID> home = fixture.homePlayers();
+
+        JsonNode firstInnings = ball(api, base, 1, "ONE", away.get(0), home.get(0), home.get(1));
+        api.post(base + "/end-innings", "{}", "If-Match", firstInnings.get("version").asString()).expect(200);
+        JsonNode noBall = ball(api, base, 1, "NO_BALL", home.get(0), away.get(0), away.get(1));
+        assertThat(noBall.get("freeHitPending").asBoolean()).isTrue();
+        JsonNode tie = api.post(base + "/end-innings", "{}", "If-Match", noBall.get("version").asString()).expect(200).json();
+        assertThat(tie.get("status").asString()).isEqualTo("SUPER_OVER");
+
+        JsonNode started = api.post(base + "/super-over/start", startBody(away, home.get(0), home, away.get(0)),
+                "If-Match", tie.get("version").asString()).expect(200).json();
+        assertThat(started.get("freeHitPending").asBoolean()).isFalse();
+        JsonNode firstWicket = boxOut(api, base, 1, home.get(0), away.get(0), away.get(1));
+        assertThat(firstWicket.get("score").get("wickets").asInt()).isEqualTo(1);
+        ball(api, base, 2, "TWO", home.get(0), away.get(2), away.get(1));
+        ball(api, base, 3, "DOT", home.get(0), away.get(2), away.get(1));
+        JsonNode nextTurn = boxOut(api, base, 4, home.get(0), away.get(2), away.get(1));
+
+        assertThat(nextTurn.get("currentInnings").asString()).isEqualTo("SO1B");
+        assertThat(nextTurn.get("battingTeamId").asString()).isEqualTo(fixture.home().toString());
+        assertThat(nextTurn.get("target").asInt()).isEqualTo(3);
+        List<JsonNode> firstTurn = new ArrayList<>();
+        api.get(base + "/deliveries").expect(200).json().forEach(delivery -> {
+            if ("SO1".equals(delivery.get("innings").asString())) {
+                firstTurn.add(delivery);
+            }
+        });
+        assertThat(firstTurn).hasSize(4);
+        assertThat(firstTurn.getLast().get("overNumber").asInt()).isEqualTo(1);
+        assertThat(firstTurn.getLast().get("ballInOver").asInt()).isEqualTo(4);
+    }
+
+    private SuperOverFixture prepareMatch(String prefix, boolean withSoloBatter) {
+        MiniFixtures fixture = setup(prefix, "LEAGUE", 3, "SINGLE", "TOP4", 3, 3);
+        ApiClient api = fixture.organizer().api();
+        String rulesPath = "/api/v1/tournaments/" + fixture.tid() + "/rules";
+        JsonNode rulesView = api.get(rulesPath).expect(200).json();
+        ObjectNode rules = (ObjectNode) JsonMapper.builder().build().readTree(rulesView.get("rules").toString());
+        rules.put("tiePolicy", "SUPER_OVER_ALWAYS");
+        rules.put("lastBatterPlaysAlone", withSoloBatter);
+        rules.put("freeHit", true);
+        api.put(rulesPath, rules.toString(), "If-Match", rulesView.get("version").asString()).expect(200);
+
+        regenerate(api, fixture.tid());
+        JsonNode match = listFixtures(api, fixture.tid()).get(0);
+        UUID matchId = UUID.fromString(match.get("id").asString());
+        UUID home = UUID.fromString(match.get("homeTeam").get("teamId").asString());
+        UUID away = UUID.fromString(match.get("awayTeam").get("teamId").asString());
+        List<UUID> homePlayers = eligibleIds(api, fixture.tid(), matchId, home);
+        List<UUID> awayPlayers = eligibleIds(api, fixture.tid(), matchId, away);
+        JsonNode afterHome = submitLineup(api, fixture.tid(), matchId, home, homePlayers, match.get("version").asInt());
+        JsonNode afterAway = submitLineup(api, fixture.tid(), matchId, away, awayPlayers, afterHome.get("match").get("version").asInt());
+
+        String base = "/api/v1/tournaments/" + fixture.tid() + "/matches/" + matchId + "/scoring";
+        api.post(base + "/toss", "{\"wonByTeamId\":\"" + home + "\",\"decision\":\"BAT\"}",
+                "If-Match", afterAway.get("match").get("version").asString()).expect(200);
+        return new SuperOverFixture(api, base, fixture.tid(), home, away, homePlayers, awayPlayers);
+    }
+
+    private record SuperOverFixture(ApiClient api, String base, UUID tid, UUID home, UUID away,
+                                    List<UUID> homePlayers, List<UUID> awayPlayers) {
+    }
+
+    private JsonNode boxOut(ApiClient api, String base, int number, UUID bowler, UUID striker, UUID nonStriker) {
+        String request = """
+                {"ballNumber":%d,"control":"BOX_OUT","dismissal":"BOX_OUT","dismissedSquadMemberId":"%s",
+                 "bowlerSquadMemberId":"%s","strikerSquadMemberId":"%s","nonStrikerSquadMemberId":"%s"}
+                """.formatted(number, striker, bowler, striker, nonStriker);
+        return api.post(base + "/balls", request, "Idempotency-Key", UUID.randomUUID().toString()).expect(200).json();
     }
 
     private static String startBody(List<UUID> teamABatters, UUID teamABowler, List<UUID> teamBBatters, UUID teamBBowler) {

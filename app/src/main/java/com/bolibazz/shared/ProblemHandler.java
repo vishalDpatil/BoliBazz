@@ -80,6 +80,12 @@ public class ProblemHandler {
         log.debug("Async client disconnected: {}", e.getMessage());
     }
 
+    /** SSE / async request timed out: complete cleanly without writing ProblemDetail to text/event-stream. */
+    @ExceptionHandler(org.springframework.web.context.request.async.AsyncRequestTimeoutException.class)
+    void asyncTimeout(org.springframework.web.context.request.async.AsyncRequestTimeoutException e) {
+        log.debug("Async request timed out: {}", e.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> unexpected(Exception e) {
         log.error("Unexpected error", e);

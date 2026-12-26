@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { api, type ActionLink, type Credentials } from '../../api';
+import { api, ApiError, type ActionLink, type Credentials } from '../../api';
 import { copyText } from '../copyText';
 
 /** Stadium-broadcast brand crest + wordmark. */
@@ -175,4 +175,13 @@ export function TeamBadge({ shortCode, logoUrl, size = 'md' }: { shortCode: stri
   return logoUrl
     ? <img className={cls} src={logoUrl} alt="" width={dim} height={dim} />
     : <span className={cls} aria-hidden>{shortCode}</span>;
+}
+
+export function QueryErrorNotice({ error, fallback, retry }: { error: Error; fallback: string; retry: () => void }) {
+  return (
+    <div className="alert error">
+      <p role="alert">{error instanceof ApiError ? error.message : fallback}</p>
+      <button type="button" className="secondary" onClick={retry}>Retry</button>
+    </div>
+  );
 }

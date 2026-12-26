@@ -146,6 +146,7 @@ export function ViewerAuctionPage() {
               <button
                 key={t.name}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => setSelectedTeam(t.name)}
                 className={`purse-card broadcast-purse${isLeading ? ' leading' : ''}`}
                 style={{

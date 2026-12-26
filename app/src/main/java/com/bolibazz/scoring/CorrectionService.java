@@ -202,8 +202,8 @@ public class CorrectionService {
         audit.record(tid, actor, actorId, "CORRECTION_APPROVED", "correction_request", correctionId, null,
                 Map.of("classification", classification.name()));
         ScoringMatchRow after = matches.find(tid, c.matchId()).orElseThrow();
-        if (("OFFICIAL".equals(after.status()) || "AWAITING_CONFIRMATION".equals(after.status())
-                || "RETURNED".equals(after.status()))
+        if (("OFFICIAL".equals(after.status()) || "UNDER_CORRECTION".equals(after.status())
+                || "AWAITING_CONFIRMATION".equals(after.status()) || "RETURNED".equals(after.status()))
                 && ("1".equals(delivery.innings()) || "2".equals(delivery.innings()))
                 && !"ABANDONED".equals(after.resultType()) && !"WALKOVER".equals(after.resultType())
                 && !"SUPER_OVER".equals(after.resultType())) {
@@ -216,7 +216,10 @@ public class CorrectionService {
             matches.setResultAndTieResolution(tid, c.matchId(), outcome.resultType(), outcome.tieResolution(),
                     outcome.winnerTeamId());
         }
-        if ("OFFICIAL".equals(after.status())) {
+        if ("OFFICIAL".equals(after.status()) || "UNDER_CORRECTION".equals(after.status())) {
+            if ("UNDER_CORRECTION".equals(after.status())) {
+                matches.setStatus(tid, c.matchId(), "OFFICIAL", after.version());
+            }
             standings.onResultOfficial(tid, c.matchId());
         } else {
             events.publish(tid, "MATCH", c.matchId(), "CORRECTION_DECIDED", Map.of("approved", true));

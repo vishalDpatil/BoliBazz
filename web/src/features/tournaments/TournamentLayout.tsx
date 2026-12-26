@@ -64,7 +64,7 @@ export function TournamentLayout() {
     <div className="organizer-shell">
       <header className="organizer-topbar">
         <div className="organizer-topbar-inner">
-          <Link to="/" aria-label="BoliBazz home"><BrandMark subtitle="Organizer" /></Link>
+            <Link to="/" aria-label="BoliBazz Organizer home"><BrandMark subtitle="Organizer" /></Link>
           <div className="organizer-topbar-actions">
             <label className="tournament-switcher">
               <span className="sr-only">Current tournament</span>
@@ -140,7 +140,7 @@ export function TournamentLayout() {
               </Link>
             </div>
           )}
-          <Outlet />
+          <Outlet key={tid} />
         </main>
       </div>
       <nav className="mobile-dock" aria-label="Quick organizer navigation">

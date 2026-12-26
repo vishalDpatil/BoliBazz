@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { api, ApiError, type Access, type Credentials } from '../../api';
 import { copyText } from '../../shared/copyText';
-import { TempPassword } from '../../shared/ui/components';
+import { QueryErrorNotice, TempPassword } from '../../shared/ui/components';
 
 export function AccessPage() {
   const { tid } = useParams();
@@ -36,11 +36,15 @@ export function AccessPage() {
       setError(e instanceof ApiError ? e.message : 'Something went wrong.');
     }
   }
-  if (!access.data) return <p className="muted">Loading…</p>;
+  if (!access.data) {
+    if (access.error) return <QueryErrorNotice error={access.error} fallback="Could not load tournament access." retry={access.refetch} />;
+    return <p className="muted">Loading…</p>;
+  }
   const viewerLink = `${location.origin}/v/${access.data.viewerCode}`;
 
   async function regenerate() {
     if (!window.confirm('Make a new viewer code? The old code and links stop working immediately.')) return;
+    setError(null);
     try {
       const a = await api<Access>(`/api/v1/tournaments/${tid}/access/viewer-code/regenerate`, { method: 'POST' });
       qc.setQueryData(['access', tid], a);

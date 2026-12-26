@@ -17,6 +17,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * session cookies and CSRF headers. Each test creates its own uniquely named organizers, so tests don't interfere.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "server.shutdown=immediate",
         "server.servlet.session.cookie.secure=false",
         "BOLIBAZZ_ADMIN_USERNAME=admin",
         "BOLIBAZZ_ADMIN_INITIAL_PASSWORD=admin-initial-pass",

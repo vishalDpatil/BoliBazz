@@ -2,6 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { api, type PublicSquadView } from '../../api';
+import { QueryErrorNotice } from '../../shared/ui/components';
 import '../scoring/match-center.css';
 import './squads.css';
 
@@ -55,6 +56,7 @@ export function PublicSquadsPage() {
   }, [teams]);
 
   if (!q.data) {
+    if (q.error) return <QueryErrorNotice error={q.error} fallback="Could not load squads." retry={q.refetch} />;
     return (
       <div className="sq-shell" aria-busy="true" aria-label="Loading squads">
         <div className="sq-hero">
@@ -203,19 +205,7 @@ export function PublicSquadsPage() {
 
           return (
             <section className="sq-card" key={team.teamName} style={cardStyle}>
-              <div
-                className="sq-card-head"
-                role="button"
-                tabIndex={0}
-                aria-expanded={open}
-                onClick={() => toggleTeam(team.teamName, open)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    toggleTeam(team.teamName, open);
-                  }
-                }}
-              >
+              <div className="sq-card-head">
                 <div className="sq-card-id">
                   {team.logoUrl ? (
                     <img src={team.logoUrl} alt="" className="sq-avatar" />
@@ -233,7 +223,7 @@ export function PublicSquadsPage() {
                   </div>
                 </div>
 
-                <div className="sq-card-actions" onClick={(e) => e.stopPropagation()}>
+                <div className="sq-card-actions">
                   {team.teamCardPath && (
                     <a
                       className="sq-card-btn"
@@ -247,9 +237,10 @@ export function PublicSquadsPage() {
                     type="button"
                     className={`sq-chevron${open ? ' open' : ''}`}
                     aria-label={open ? `Collapse ${team.teamName}` : `Expand ${team.teamName}`}
+                    aria-expanded={open}
                     onClick={() => toggleTeam(team.teamName, open)}
                   >
-                    ▾
+                    <span aria-hidden>▾</span>
                   </button>
                 </div>
               </div>

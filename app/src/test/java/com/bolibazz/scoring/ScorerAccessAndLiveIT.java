@@ -7,6 +7,9 @@ import com.bolibazz.support.SseListener;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.testng.annotations.Test;
 import tools.jackson.databind.JsonNode;
 
@@ -190,6 +193,12 @@ public class ScorerAccessAndLiveIT extends ScoringTestSupport {
                 .forEach(p -> bat.add(UUID.fromString(p.get("squadMemberId").asString())));
         org.get("/api/v1/tournaments/" + a.tid() + "/fixtures/" + bId + "/lineups/" + away + "/eligible-players").json()
                 .forEach(p -> bowl.add(UUID.fromString(p.get("squadMemberId").asString())));
+        String bScorerBase = "/api/v1/scorer/matches/" + bId + "/scoring";
+        assertThat(a.scorerApi().post(bScorerBase + "/balls", ballBody(1, "ONE", bowl.get(0), bat.get(0), bat.get(1)),
+                "Idempotency-Key", UUID.randomUUID().toString()).expect(409).code())
+                .isEqualTo("SCORER_MATCH_IN_PROGRESS");
+        assertThat(a.scorerApi().post(bScorerBase + "/takeover", null).expect(409).code())
+                .isEqualTo("SCORER_MATCH_IN_PROGRESS");
         JsonNode scored = ball(org, bBase, 1, "ONE", bowl.get(0), bat.get(0), bat.get(1));
         assertThat(scored.get("score").get("runs").asInt()).isEqualTo(1);
         assertThat(org.get(bBase + "/deliveries").expect(200).json().get(0).get("enteredBy").asString()).isEqualTo("ORGANIZER");
@@ -229,6 +238,41 @@ public class ScorerAccessAndLiveIT extends ScoringTestSupport {
 
         a.scorerApi().post(aBase + "/suspend", "{}", "If-Match", String.valueOf(tossed.get("version").asInt())).expect(200);
         a.scorerApi().post(bScorer + "/toss", bToss, "If-Match", String.valueOf(version)).expect(200);
+    }
+
+    @Test
+    public void AC_ACC_09_concurrentScorerTossesClaimOnlyOneMatch() throws Exception {
+        ReadyMatch first = readyMatch("acc09parallel");
+        ApiClient organizer = first.organizer().api();
+        JsonNode second = listFixtures(organizer, first.tid()).get(1);
+        UUID secondId = UUID.fromString(second.get("id").asString());
+        UUID home = UUID.fromString(second.get("homeTeam").get("teamId").asString());
+        UUID away = UUID.fromString(second.get("awayTeam").get("teamId").asString());
+        JsonNode homeLineup = submitFullLineup(organizer, first.tid(), secondId, home, second.get("version").asInt());
+        JsonNode awayLineup = submitFullLineup(organizer, first.tid(), secondId, away,
+                homeLineup.get("match").get("version").asInt());
+        int secondVersion = awayLineup.get("match").get("version").asInt();
+
+        CountDownLatch ready = new CountDownLatch(2);
+        try (var requests = Executors.newFixedThreadPool(2)) {
+            var firstToss = requests.submit(() -> concurrentScorerToss(first.scorerApi(), first.matchId(),
+                    first.homeTeamId(), first.version(), ready));
+            var secondToss = requests.submit(() -> concurrentScorerToss(first.scorerApi(), secondId, home,
+                    secondVersion, ready));
+            List<ApiClient.Response> results = List.of(firstToss.get(10, TimeUnit.SECONDS),
+                    secondToss.get(10, TimeUnit.SECONDS));
+            assertThat(results).extracting(ApiClient.Response::status).containsExactlyInAnyOrder(200, 409);
+            assertThat(results).filteredOn(response -> response.status() == 409)
+                    .extracting(ApiClient.Response::code).containsExactly("SCORER_MATCH_IN_PROGRESS");
+        }
+    }
+
+    private ApiClient.Response concurrentScorerToss(ApiClient scorer, UUID matchId, UUID home, int version,
+                                                   CountDownLatch ready) throws InterruptedException {
+        ready.countDown();
+        assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+        return scorer.post("/api/v1/scorer/matches/" + matchId + "/scoring/toss",
+                "{\"wonByTeamId\":\"" + home + "\",\"decision\":\"BAT\"}", "If-Match", String.valueOf(version));
     }
 
     @Test

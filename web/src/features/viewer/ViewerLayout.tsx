@@ -67,7 +67,7 @@ export function ViewerLayout() {
           <NavLink to={`/v/${enc}/leaderboards`}>Leaderboards</NavLink>
           <NavLink to={`/v/${enc}/exports`}>Exports</NavLink>
         </nav>
-        <Outlet />
+        <Outlet key={code} />
       </main>
       <nav className="mobile-dock" aria-label="Quick viewer navigation">
         <NavLink end to={`/v/${enc}`}>

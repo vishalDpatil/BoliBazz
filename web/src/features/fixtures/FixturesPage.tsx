@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, api, type MatchView, type RegenerateResult, type RulesView, type Team } from '../../api';
-import { TeamBadge } from '../../shared/ui/components';
+import { QueryErrorNotice, TeamBadge } from '../../shared/ui/components';
 import { ChampionsWall } from './ChampionsWall';
 import { PlayoffBracket } from './PlayoffBracket';
 import { STAGE_LABEL, STATUS_LABEL } from './shared';
@@ -65,7 +65,10 @@ export function FixturesPage() {
     setWalkoverMatch(null);
   }
 
-  if (!fixtures.data) return <p className="muted">Loading fixtures…</p>;
+  if (!fixtures.data) {
+    if (fixtures.error) return <QueryErrorNotice error={fixtures.error} fallback="Could not load fixtures." retry={fixtures.refetch} />;
+    return <p className="muted">Loading fixtures…</p>;
+  }
 
   const matches = fixtures.data;
   const groups = groupByStageAndRound(matches);
