@@ -20,8 +20,7 @@ public final class ApplicantExcel {
     public static final int MAX_ROWS = 500;
     public static final String XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-    public record RawPlayerRow(int rowNumber, String name, String phone, String batting, String bowling,
-                               String jerseySize) {
+    public record RawPlayerRow(int rowNumber, String name, String role, String basePrice, String jerseySize) {
     }
 
     private ApplicantExcel() {
@@ -31,16 +30,21 @@ public final class ApplicantExcel {
         try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet sheet = wb.createSheet("Players");
             Row header = sheet.createRow(0);
-            String[] cols = {"Name", "Phone", "Batting", "Bowling", "Jersey Size"};
+            String[] cols = {"Name", "Role", "Base Price", "Jersey Size"};
             for (int i = 0; i < cols.length; i++) {
                 header.createCell(i).setCellValue(cols[i]);
             }
-            Row sample = sheet.createRow(1);
-            sample.createCell(0).setCellValue("Rahul Sharma");
-            sample.createCell(1).setCellValue("9876543210");
-            sample.createCell(2).setCellValue("Yes");
-            sample.createCell(3).setCellValue("No");
-            sample.createCell(4).setCellValue("38");
+            Object[][] samples = {
+                {"Rahul Sharma", "Batsman", "1000", "38"},
+                {"Virat Patel", "All rounder", "1500", "40"},
+                {"Jasprit Verma", "Bowler", "", "42"}
+            };
+            for (int i = 0; i < samples.length; i++) {
+                Row row = sheet.createRow(i + 1);
+                for (int c = 0; c < samples[i].length; c++) {
+                    row.createCell(c).setCellValue(String.valueOf(samples[i][c]));
+                }
+            }
             wb.write(out);
             return out.toByteArray();
         } catch (IOException e) {
@@ -66,18 +70,17 @@ public final class ApplicantExcel {
                     continue;
                 }
                 String name = fmt.formatCellValue(row.getCell(0)).trim();
-                String phone = fmt.formatCellValue(row.getCell(1)).trim();
-                String batting = fmt.formatCellValue(row.getCell(2)).trim();
-                String bowling = fmt.formatCellValue(row.getCell(3)).trim();
-                String jerseySize = fmt.formatCellValue(row.getCell(4)).trim();
-                if (name.isEmpty() && phone.isEmpty() && batting.isEmpty() && bowling.isEmpty() && jerseySize.isEmpty()) {
+                String role = fmt.formatCellValue(row.getCell(1)).trim();
+                String basePrice = fmt.formatCellValue(row.getCell(2)).trim();
+                String jerseySize = fmt.formatCellValue(row.getCell(3)).trim();
+                if (name.isEmpty() && role.isEmpty() && basePrice.isEmpty() && jerseySize.isEmpty()) {
                     continue;
                 }
                 if (rows.size() >= MAX_ROWS) {
                     throw ApiException.unprocessable("EXCEL_TOO_MANY_ROWS",
                             "Upload at most " + MAX_ROWS + " players per Excel file.");
                 }
-                rows.add(new RawPlayerRow(r + 1, name, phone, batting, bowling, jerseySize));
+                rows.add(new RawPlayerRow(r + 1, name, role, basePrice, jerseySize));
             }
             return rows;
         } catch (ApiException e) {
@@ -88,11 +91,24 @@ public final class ApplicantExcel {
         }
     }
 
-    public static boolean parseYesNo(String raw) {
+    /** Returns {declaredBatting, declaredBowling} for Batsman / Bowler / All rounder. */
+    public static boolean[] parseRole(String raw) {
         if (raw == null || raw.isBlank()) {
-            return false;
+            throw ApiException.unprocessable("ROLE_INVALID", "Role must be Batsman, Bowler, or All rounder.");
         }
-        String s = raw.trim().toLowerCase(Locale.ROOT);
-        return s.equals("yes") || s.equals("y") || s.equals("true") || s.equals("1");
+        String norm = raw.trim().toLowerCase(Locale.ROOT).replaceAll("[\\s_-]+", "");
+        return switch (norm) {
+            case "batsman", "batter", "bat" -> new boolean[] {true, false};
+            case "bowler", "bowl" -> new boolean[] {false, true};
+            case "allrounder", "allround", "ar" -> new boolean[] {true, true};
+            default -> throw ApiException.unprocessable("ROLE_INVALID",
+                    "Role must be Batsman, Bowler, or All rounder.");
+        };
+    }
+
+    /** Deterministic 10-digit placeholder phone so Excel rows without a phone still satisfy DB constraints. */
+    public static String placeholderPhone(String name) {
+        long h = Math.abs((long) name.trim().toLowerCase(Locale.ROOT).hashCode()) % 1_000_000_000L;
+        return String.format(Locale.ENGLISH, "0%09d", h);
     }
 }

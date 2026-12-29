@@ -92,6 +92,18 @@ function RequireOrganizer({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Tournament detail routes: accessible to the owning organizer, and read-only to platform admins. */
+function RequireOrganizerOrAdmin({ children }: { children: ReactNode }) {
+  const me = useMe();
+  const location = useLocation();
+  if (me.isLoading) return <p className="page muted">Loading…</p>;
+  if (me.isError) return <AuthErrorFallback onRetry={() => me.refetch()} />;
+  if (!me.data) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (me.data.mustChangePassword) return <Navigate to="/change-password" replace />;
+  if (me.data.roles.includes('SCORER')) return <Navigate to="/scorer" replace />;
+  return <>{children}</>;
+}
+
 /** Platform admin screens: signed in, password already changed, PLATFORM_ADMIN role only. */
 function RequireAdmin({ children }: { children: ReactNode }) {
   const me = useMe();
@@ -151,7 +163,7 @@ export function App() {
             <Route path="/scorer" element={<RequireScorer><ScorerHomePage /></RequireScorer>} />
             <Route path="/scorer/fixtures/:matchId/lineup/:teamId" element={<RequireScorer><LineupPickerPage scope="scorer" /></RequireScorer>} />
             <Route path="/scorer/matches/:matchId/scoring" element={<RequireScorer><LiveScoringPage scope="scorer" /></RequireScorer>} />
-            <Route path="/t/:tid" element={<RequireOrganizer><TournamentLayout /></RequireOrganizer>}>
+            <Route path="/t/:tid" element={<RequireOrganizerOrAdmin><TournamentLayout /></RequireOrganizerOrAdmin>}>
               <Route index element={<Navigate to="setup" replace />} />
               <Route path="setup" element={<SetupPage />} />
               <Route path="teams" element={<TeamsPage />} />

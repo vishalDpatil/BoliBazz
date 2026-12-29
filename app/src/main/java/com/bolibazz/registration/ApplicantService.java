@@ -173,18 +173,31 @@ public class ApplicantService {
         for (ApplicantExcel.RawPlayerRow row : rows) {
             try {
                 String name = cleanName(row.name());
-                String phone = cleanPhone(row.phone());
-                boolean bat = ApplicantExcel.parseYesNo(row.batting());
-                boolean bowl = ApplicantExcel.parseYesNo(row.bowling());
-                requireSkill(bat, bowl);
+                boolean[] skills = ApplicantExcel.parseRole(row.role());
+                boolean bat = skills[0];
+                boolean bowl = skills[1];
                 String jerseySize = cleanJerseySize(row.jerseySize());
+                String phone = ApplicantExcel.placeholderPhone(name);
                 if (applicants.existsActiveByNameAndPhone(tid, name, phone)) {
                     skipped++;
-                    errors.add(new ImportRowError(row.rowNumber(), name, "Already registered with this name and phone number."));
+                    errors.add(new ImportRowError(row.rowNumber(), name, "Already registered with this name."));
                     continue;
                 }
                 UUID id = Ids.newId();
                 applicants.insert(id, tid, name, phone, bat, bowl, "HELPER", jerseySize);
+                if (row.basePrice() != null && !row.basePrice().isBlank()) {
+                    try {
+                        int price = Integer.parseInt(row.basePrice().trim().replaceAll(",", ""));
+                        if (price > 0) {
+                            boolean exists = priceGroups.list(tid).stream().anyMatch(g -> g.price() == price);
+                            if (!exists) {
+                                priceGroups.insert(Ids.newId(), tid, "Base " + price, price);
+                            }
+                        }
+                    } catch (NumberFormatException ignored) {
+                        // Optional base price: ignore non-numeric text instead of rejecting the player row.
+                    }
+                }
                 imported++;
             } catch (ApiException e) {
                 skipped++;

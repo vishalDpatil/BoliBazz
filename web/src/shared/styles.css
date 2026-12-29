@@ -1430,3 +1430,21 @@ html, body {
   .topbar select { max-width: 36vw; }
   .topbar .button, .topbar button { padding-inline: 0.6rem; }
 }
+
+/* Admin read-only view: hide edit/upload controls across tournament screens while keeping nav, filters, and expand toggles usable. */
+.admin-readonly .organizer-main button:not(.active):not([aria-expanded]),
+.admin-readonly .organizer-main label.button,
+.admin-readonly .organizer-main input[type="file"] {
+  display: none;
+}
+
+.admin-readonly .organizer-main .tabs button {
+  display: inline-flex;
+}
+
+.admin-readonly .organizer-main input,
+.admin-readonly .organizer-main select,
+.admin-readonly .organizer-main textarea {
+  pointer-events: none;
+  opacity: 0.85;
+}

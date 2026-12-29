@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'reac
 import { api, ApiError, type Access, type MatchView, type TournamentDetail, type TournamentSummary } from '../../api';
 import { copyText } from '../../shared/copyText';
 import { BrandMark, SignOutButton } from '../../shared/ui/components';
+import { useMe } from '../auth/useMe';
 import { useTournamentStream } from '../viewer/useTournamentStream';
 
 /** Header with the tournament switcher (S5) and section tabs. The URL carries the current tournament. */
@@ -11,7 +12,14 @@ export function TournamentLayout() {
   const { tid } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const list = useQuery({ queryKey: ['tournaments'], queryFn: () => api<TournamentSummary[]>('/api/v1/tournaments') });
+  const me = useMe();
+  const isAdmin = Boolean(me.data?.roles.includes('PLATFORM_ADMIN'));
+  const homePath = isAdmin ? '/admin' : '/';
+  const list = useQuery({
+    queryKey: ['tournaments'],
+    queryFn: () => api<TournamentSummary[]>('/api/v1/tournaments'),
+    enabled: !isAdmin,
+  });
   const current = useQuery({ queryKey: ['tournament', tid], queryFn: () => api<TournamentDetail>(`/api/v1/tournaments/${tid}`) });
   const access = useQuery({ queryKey: ['access', tid], queryFn: () => api<Access>(`/api/v1/tournaments/${tid}/access`) });
   const fixtures = useQuery({
@@ -61,17 +69,23 @@ export function TournamentLayout() {
   }
 
   return (
-    <div className="organizer-shell">
+    <div className={isAdmin ? 'organizer-shell admin-readonly' : 'organizer-shell'}>
       <header className="organizer-topbar">
         <div className="organizer-topbar-inner">
-            <Link to="/" aria-label="BoliBazz Organizer home"><BrandMark subtitle="Organizer" /></Link>
+            <Link to={homePath} aria-label={isAdmin ? 'BoliBazz Admin home' : 'BoliBazz Organizer home'}>
+              <BrandMark subtitle={isAdmin ? 'Admin (read-only)' : 'Organizer'} />
+            </Link>
           <div className="organizer-topbar-actions">
-            <label className="tournament-switcher">
-              <span className="sr-only">Current tournament</span>
-              <select aria-label="Current tournament" value={tid} onChange={(e) => navigate(`/t/${e.target.value}/${section}`)}>
-                {(list.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
-            </label>
+            {isAdmin ? (
+              <Link className="button secondary sm" to="/admin">← Back to Admin</Link>
+            ) : (
+              <label className="tournament-switcher">
+                <span className="sr-only">Current tournament</span>
+                <select aria-label="Current tournament" value={tid} onChange={(e) => navigate(`/t/${e.target.value}/${section}`)}>
+                  {(list.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </label>
+            )}
             <SignOutButton />
           </div>
         </div>

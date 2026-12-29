@@ -4,6 +4,7 @@ import com.bolibazz.identity.AccountStateFilter;
 import com.bolibazz.identity.UserRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
@@ -33,6 +34,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/forgot-password", "/api/v1/auth/password-action/**",
                                 "/api/v1/viewer/**", "/api/v1/register/**").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/tournaments/**").hasAnyRole("ORGANIZER", "ADMIN")
                         .requestMatchers("/api/v1/tournaments/**", "/api/v1/templates/**").hasRole("ORGANIZER")
                         .requestMatchers("/api/v1/scorer/**").hasRole("SCORER")
                         .requestMatchers("/api/**").authenticated()
