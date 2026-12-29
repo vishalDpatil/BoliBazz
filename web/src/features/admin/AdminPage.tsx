@@ -219,7 +219,10 @@ export function AdminPage() {
                 @{t.ownerUsername} · {t.stage} · {t.status} · {new Date(t.createdAt).toLocaleDateString('en-IN')}
               </div>
             </div>
-            <button className="danger sm" disabled={busy} onClick={() => permanentDelete(t)}>Delete permanently</button>
+            <div className="btn-row">
+              <Link className="button secondary sm" to={`/t/${t.id}`}>View</Link>
+              <button className="danger sm" disabled={busy} onClick={() => permanentDelete(t)}>Delete permanently</button>
+            </div>
           </div>
         ))}
       </main>

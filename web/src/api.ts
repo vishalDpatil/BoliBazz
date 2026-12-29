@@ -69,13 +69,13 @@ export async function api<T>(
 
 export const newKey = (): string => crypto.randomUUID();
 
-/** Multipart upload with the CSRF header (used for logos and applicant photos). */
-export async function upload<T>(path: string, file: File): Promise<T> {
+/** Multipart upload with the CSRF header (used for logos, applicant photos, and Excel imports). */
+export async function upload<T>(path: string, file: File, method: 'PUT' | 'POST' = 'PUT'): Promise<T> {
   if (!csrfToken()) await fetch('/api/v1/auth/me', { credentials: 'same-origin' });
   const form = new FormData();
   form.append('file', file);
   const res = await fetch(path, {
-    method: 'PUT',
+    method,
     body: form,
     credentials: 'same-origin',
     headers: { 'X-XSRF-TOKEN': csrfToken() ?? '', Accept: 'application/json' },

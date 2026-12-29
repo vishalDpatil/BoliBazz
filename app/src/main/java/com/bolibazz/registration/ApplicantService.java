@@ -136,6 +136,69 @@ public class ApplicantService {
     }
 
     @Transactional
+    public ApplicantView create(SessionUser user, UUID tid, CreateApplicantRequest body) {
+        TournamentRow t = tournamentService.ownedForUpdate(user, tid);
+        TournamentService.requireNotArchived(t);
+        String name = cleanName(body == null ? null : body.name());
+        String phone = cleanPhone(body == null ? null : body.phone());
+        boolean bat = body != null && Boolean.TRUE.equals(body.declaredBatting());
+        boolean bowl = body != null && Boolean.TRUE.equals(body.declaredBowling());
+        requireSkill(bat, bowl);
+        String jerseySize = cleanJerseySize(body == null ? null : body.jerseySize());
+        if (applicants.existsActiveByNameAndPhone(tid, name, phone)) {
+            throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE_APPLICANT",
+                    "A player with this name and phone number is already registered for this tournament.");
+        }
+        UUID id = Ids.newId();
+        applicants.insert(id, tid, name, phone, bat, bowl, "HELPER", jerseySize);
+        audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "APPLICANT_SUBMITTED", "applicant", id, null,
+                Map.of("name", name, "submittedBy", "HELPER"));
+        return view(applicants.find(tid, id).orElseThrow());
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] excelTemplate(SessionUser user, UUID tid) {
+        tournamentService.owned(user, tid);
+        return ApplicantExcel.templateBytes();
+    }
+
+    @Transactional
+    public ImportApplicantsResult importExcel(SessionUser user, UUID tid, byte[] fileBytes) {
+        TournamentRow t = tournamentService.ownedForUpdate(user, tid);
+        TournamentService.requireNotArchived(t);
+        List<ApplicantExcel.RawPlayerRow> rows = ApplicantExcel.parse(fileBytes);
+        int imported = 0;
+        int skipped = 0;
+        List<ImportRowError> errors = new ArrayList<>();
+        for (ApplicantExcel.RawPlayerRow row : rows) {
+            try {
+                String name = cleanName(row.name());
+                String phone = cleanPhone(row.phone());
+                boolean bat = ApplicantExcel.parseYesNo(row.batting());
+                boolean bowl = ApplicantExcel.parseYesNo(row.bowling());
+                requireSkill(bat, bowl);
+                String jerseySize = cleanJerseySize(row.jerseySize());
+                if (applicants.existsActiveByNameAndPhone(tid, name, phone)) {
+                    skipped++;
+                    errors.add(new ImportRowError(row.rowNumber(), name, "Already registered with this name and phone number."));
+                    continue;
+                }
+                UUID id = Ids.newId();
+                applicants.insert(id, tid, name, phone, bat, bowl, "HELPER", jerseySize);
+                imported++;
+            } catch (ApiException e) {
+                skipped++;
+                errors.add(new ImportRowError(row.rowNumber(), row.name(), e.getMessage()));
+            }
+        }
+        if (imported > 0) {
+            audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "APPLICANTS_IMPORTED", "tournament", tid, null,
+                    Map.of("importedCount", imported, "skippedCount", skipped));
+        }
+        return new ImportApplicantsResult(imported, skipped, errors);
+    }
+
+    @Transactional
     public ApplicantView update(SessionUser user, UUID tid, UUID id, UpdateApplicantRequest body, int expectedVersion) {
         TournamentRow t = tournamentService.ownedForUpdate(user, tid);
         TournamentService.requireNotArchived(t);

@@ -32,6 +32,27 @@ public class ApplicantController {
         return service.list(user, tid, status);
     }
 
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApplicantView create(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid,
+                                @RequestBody CreateApplicantRequest body) {
+        return service.create(user, tid, body);
+    }
+
+    @GetMapping("/import-template")
+    public ResponseEntity<byte[]> importTemplate(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid) {
+        return ResponseEntity.ok()
+                .header("Content-Type", ApplicantExcel.XLSX_MIME)
+                .header("Content-Disposition", "attachment; filename=\"players-template.xlsx\"")
+                .body(service.excelTemplate(user, tid));
+    }
+
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ImportApplicantsResult importExcel(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid,
+                                              @RequestParam("file") MultipartFile file) throws IOException {
+        return service.importExcel(user, tid, file.getBytes());
+    }
+
     @GetMapping("/{id}")
     public ApplicantView get(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid, @PathVariable UUID id) {
         return service.get(user, tid, id);
