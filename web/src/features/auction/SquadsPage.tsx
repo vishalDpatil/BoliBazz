@@ -5,6 +5,7 @@ import {
   ApiError, api,
   type AuctionStateView, type SquadAlreadyRecorded, type SquadMemberView, type SquadPurseEntryView, type SquadView,
 } from '../../api';
+import { Modal } from '../../shared/ui/Modal';
 import { QueryErrorNotice } from '../../shared/ui/components';
 import { ROLE_LABEL } from './shared';
 import { ReplacementDialog } from './ReplacementDialog';
@@ -198,12 +199,13 @@ function PurseHistoryDrawer({ tid, team, onClose }: { tid: string; team: { id: s
     queryFn: () => api<SquadPurseEntryView[]>(`/api/v1/tournaments/${tid}/squads/teams/${team.id}/purse-history`),
   });
   return (
-    <div className="auction-dialog-backdrop">
-      <div className="card auction-dialog-card" role="dialog" aria-label={`${team.name} purse history`}>
+    <Modal title={`${team.name} purse history`} onClose={onClose} className="app-modal-plain">
+      <div className="card auction-dialog-card">
         <div className="squad-card-header">
           <h3 style={{ margin: 0 }}>{team.name}: purse history</h3>
-          <button className="secondary sm" onClick={onClose}>Close</button>
+          <button autoFocus className="secondary sm" onClick={onClose}>Close</button>
         </div>
+        {q.error && <QueryErrorNotice error={q.error} fallback="Could not load purse history." retry={q.refetch} />}
         <div className="table-scroll">
           <table className="data-table">
             <thead>
@@ -229,6 +231,6 @@ function PurseHistoryDrawer({ tid, team, onClose }: { tid: string; team: { id: s
           </table>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

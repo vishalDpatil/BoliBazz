@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type MatchScoringView } from '../../api';
 import {
   flushOfflineQueue,
@@ -19,11 +19,14 @@ export function useOfflineBallSync(
   const [queuedBalls, setQueuedBalls] = useState<QueuedBall[]>(() => readOfflineQueue(base));
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const inFlight = useRef(false);
 
   const syncQueuedBalls = useCallback(async () => {
-    if (syncBusy || readOfflineQueue(base).length === 0) return;
+    if (inFlight.current || version == null || readOfflineQueue(base).length === 0) return;
+    inFlight.current = true;
     setSyncBusy(true);
     setSyncNotice(null);
+    try {
     const result = await flushOfflineQueue(base, version, (item, nextVersion) =>
       api<MatchScoringView>(`${base}/balls`, {
         method: 'POST',
@@ -42,12 +45,21 @@ export function useOfflineBallSync(
     } else if (result.flushedCount > 0) {
       setSyncNotice(`Synced ${result.flushedCount} offline ball${result.flushedCount === 1 ? '' : 's'}.`);
     }
-    setSyncBusy(false);
-  }, [base, onSynced, syncBusy, version]);
+    } catch {
+      setSyncNotice('Could not access the saved deliveries. Keep this page open and retry.');
+    } finally {
+      inFlight.current = false;
+      setSyncBusy(false);
+    }
+  }, [base, onSynced, version]);
 
   useEffect(() => {
     setQueuedBalls(readOfflineQueue(base));
   }, [base]);
+
+  useEffect(() => {
+    if (isOnline) void syncQueuedBalls();
+  }, [base, isOnline, syncQueuedBalls]);
 
   useEffect(() => {
     const onOnline = () => {
@@ -65,6 +77,7 @@ export function useOfflineBallSync(
 
   return {
     isOnline,
+    setIsOnline,
     queuedBalls,
     setQueuedBalls,
     syncBusy,

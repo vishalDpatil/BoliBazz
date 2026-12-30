@@ -3,7 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, api, newKey, type CorrectionRequestView, type DeliveryView, type MatchScoringView, type MatchView, type RulesView } from '../../api';
 import { useAction } from '../../shared/useAction';
+import { Modal } from '../../shared/ui/Modal';
 import { QueryErrorNotice } from '../../shared/ui/components';
+import { BallEntryModal } from './BallEntryModal';
 import { FieldingCard } from './FieldingCard';
 import { BallHistoryList, type ProposedDeliveryCorrection } from './BallHistoryList';
 import {
@@ -12,6 +14,7 @@ import {
   writeOfflineQueue,
 } from './offlineBallQueue';
 import { useOfflineBallSync } from './useOfflineBallSync';
+import { OfflineScoringNotice } from './OfflineScoringNotice';
 import {
   bowlerMiniStatForInnings,
   buildOversByBowler,
@@ -19,7 +22,7 @@ import {
   countBowlerOvers,
   scoringKeyTone,
 } from './scoringEligibility';
-import { CONTROL_LABEL, DISMISSAL_LABEL, MATCH_STATUS_LABEL, chaseSummary, inningsLabel, nextOverNumber, oversDisplay } from './shared';
+import { CONTROL_LABEL, MATCH_STATUS_LABEL, chaseSummary, inningsLabel, nextOverNumber, oversDisplay } from './shared';
 import { computeExtras, computeOverSummaries, computePartnership } from './cricbuzzStats';
 import { SuperOverDialog } from './SuperOverDialog';
 import { TossForm } from './TossForm';
@@ -76,10 +79,9 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   });
   useTournamentStream(scorerMe.data?.viewerCode ?? undefined, scorerMe.data?.tournamentId);
 
-  const { busy: actionBusy, error, errorCode, setError, run } = useAction();
+  const { busy: actionBusy, error, errorCode, setError, setErrorCode, run } = useAction();
   const [sendingBall, setSendingBall] = useState(false);
   const [fielder, setFielder] = useState('');
-  const busy = actionBusy || sendingBall;
   const [pendingControl, setPendingControl] = useState<string | null>(null);
   const [runs, setRuns] = useState('0');
   const [newOvers, setNewOvers] = useState('');
@@ -104,6 +106,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   }, [refreshDeliveries, setView]);
   const {
     isOnline,
+    setIsOnline,
     queuedBalls,
     setQueuedBalls,
     syncBusy,
@@ -111,6 +114,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
     setSyncNotice,
     syncQueuedBalls,
   } = useOfflineBallSync(base, scoring.data?.version, onOfflineSynced);
+  const busy = actionBusy || sendingBall || syncBusy || queuedBalls.length > 0;
 
   const currentMatch = scoring.data;
   const { currentInnings, striker, nonStriker, bowler } = currentMatch ?? {};
@@ -185,6 +189,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   }, [battingRoster, bowler, bowlingRoster, currentInnings, hasCurrentMatch, lastActiveDelivery, nonStriker, outBatterIds, overJustCompleted, striker]);
 
   function post<T>(path: string, body?: unknown, extraHeaders?: Record<string, string>) {
+    if (queuedBalls.length > 0 || syncBusy) return Promise.resolve(null);
     const version = scoring.data?.version;
     const headers = version != null ? { 'If-Match': String(version), ...extraHeaders } : extraHeaders;
     return run(() => api<T>(`${base}${path}`, { method: 'POST', body, headers }));
@@ -340,6 +345,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
       return;
     }
     setError(null);
+    setErrorCode(null);
     setSendingBall(true);
     try {
       const v = await api<MatchScoringView>(`${base}/balls`, {
@@ -364,6 +370,8 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
         setSyncNotice(`Connection dropped: queued ball #${ballNumber} (${next.length} pending).`);
       } else {
         setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+        setErrorCode(err instanceof ApiError ? err.code : null);
+        if (err instanceof ApiError && err.status === 409) await scoring.refetch();
       }
     } finally {
       setSendingBall(false);
@@ -444,36 +452,18 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
           )}
         </div>
       )}
-      {(!isOnline || queuedBalls.length > 0 || syncNotice) && (
-        <div className={`alert ${!isOnline || queuedBalls.length > 0 ? 'warn' : 'ok'}`} role="status">
-          <div>
-            {!isOnline && <strong>Offline mode — </strong>}
-            {queuedBalls.length > 0
-              ? `${queuedBalls.length} ball${queuedBalls.length === 1 ? '' : 's'} queued offline.`
-              : syncNotice}
-            {queuedBalls.length > 0 && syncNotice && ` ${syncNotice}`}
-          </div>
-          {queuedBalls.length > 0 && (
-            <div className="row" style={{ marginTop: '0.5rem' }}>
-              <button type="button" className="sm" onClick={() => void syncQueuedBalls()} disabled={syncBusy || !isOnline}>
-                {syncBusy ? 'Syncing…' : 'Sync now'}
-              </button>
-              <button
-                type="button"
-                className="secondary sm"
-                onClick={() => {
-                  writeOfflineQueue(base, []);
-                  setQueuedBalls([]);
-                  setSyncNotice(null);
-                }}
-                disabled={syncBusy}
-              >
-                Discard queue
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      <OfflineScoringNotice online={isOnline} count={queuedBalls.length} notice={syncNotice}
+        syncing={syncBusy} onSync={() => void syncQueuedBalls()} onDiscard={() => {
+          try {
+            writeOfflineQueue(base, []);
+            setQueuedBalls([]);
+            setSyncNotice('Queue discarded. Check the server scorecard before recording more balls.');
+            void scoring.refetch();
+            void refreshDeliveries();
+          } catch {
+            setSyncNotice('Could not remove the saved queue. Keep this page open and try again.');
+          }
+        }} />
 
       <section className="mc-scorebug" aria-label="Live scorebug">
         <div className="mc-scorebug-top">
@@ -678,8 +668,8 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
         </div>
       )}
       {match.status === 'SUPER_OVER' && !match.currentInnings && showSuperOver && (
-        <div className="mc-modal-backdrop" role="presentation" onClick={() => setShowSuperOver(false)}>
-          <div className="mc-modal-card warn" onClick={(e) => e.stopPropagation()}>
+        <Modal title="Super Over nominations" onClose={() => setShowSuperOver(false)} className="app-modal-plain">
+          <div className="mc-modal-card warn">
             <SuperOverDialog
               base={base}
               version={match.version}
@@ -690,7 +680,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
               onDone={(v) => { setView(v); setShowSuperOver(false); refreshDeliveries(); }}
             />
           </div>
-        </div>
+        </Modal>
       )}
 
       {match.status === 'INNINGS2_SUSPENDED' && (
@@ -742,8 +732,8 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
           </div>
 
           {needsIncomingBatter && !needsOpeningPair && (
-            <div className="mc-modal-backdrop" role="presentation">
-              <div className="mc-modal-card warn" role="dialog" aria-modal="true" aria-label="Select incoming batter">
+            <Modal title="Select incoming batter" dismissable={false} onClose={() => {}} className="app-modal-plain">
+              <div className="mc-modal-card warn">
                 <div className="mc-modal-header">
                   <div>
                     <p className="mc-eyebrow" style={{ margin: 0 }}>Crease update</p>
@@ -775,12 +765,12 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                     ))}
                 </div>
               </div>
-            </div>
+            </Modal>
           )}
 
           {needsNewBowler && !needsIncomingBatter && !needsOpeningPair && (
-            <div className="mc-modal-backdrop" role="presentation">
-              <div className="mc-modal-card" role="dialog" aria-modal="true" aria-label="Select next bowler">
+            <Modal title="Select next bowler" dismissable={false} onClose={() => {}} className="app-modal-plain">
+              <div className="mc-modal-card">
                 <div className="mc-modal-header">
                   <div>
                     <p className="mc-eyebrow" style={{ margin: 0 }}>End of over</p>
@@ -833,22 +823,18 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                   </div>
                 )}
               </div>
-            </div>
+            </Modal>
           )}
 
           {(needsOpeningPair || editingCrease) && (
-            <div
-              className="mc-modal-backdrop"
-              role="presentation"
-              onClick={() => { if (!needsOpeningPair) setEditingCrease(false); }}
+            <Modal
+              title="Opening crease setup"
+              dismissable={!needsOpeningPair}
+              busy={busy}
+              onClose={() => { if (!needsOpeningPair) setEditingCrease(false); }}
+              className="app-modal-plain"
             >
-              <div
-                className="mc-modal-card warn"
-                role="dialog"
-                aria-modal="true"
-                aria-label="Opening crease setup"
-                onClick={(e) => e.stopPropagation()}
-              >
+              <div className="mc-modal-card warn">
                 <div className="mc-modal-header">
                   <div>
                     <p className="mc-eyebrow" style={{ margin: 0 }}>Crease setup</p>
@@ -922,7 +908,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                   </p>
                 )}
               </div>
-            </div>
+            </Modal>
           )}
 
           <div className="mc-keypad-section">
@@ -967,269 +953,33 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
           </div>
 
           {pendingControl && !scoringLocked && (
-            <div className="mc-modal-backdrop" role="presentation" onClick={() => { if (!busy) setPendingControl(null); }}>
-              <div
-                className={`mc-modal-card${isWicket ? ' warn' : ''}`}
-                role="dialog"
-                aria-modal="true"
-                aria-label={CONTROL_LABEL[pendingControl]}
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="mc-modal-header">
-                  <div className="row" style={{ gap: '0.5rem' }}>
-                    <h3 style={{ margin: 0 }}>{CONTROL_LABEL[pendingControl]}</h3>
-                    <span className={`status-pill ${isRetiredHurt ? 'warn' : isWicket ? 'bad' : 'ok'}`}>
-                      {isRetiredHurt ? 'Not out · no legal ball' : isWicket ? 'Wicket' : 'One-tap to record'}
-                    </span>
-                  </div>
-                  <button type="button" className="secondary sm" onClick={() => setPendingControl(null)} disabled={busy}>
-                    Cancel
-                  </button>
-                </div>
-
-              {isQuickRunControl && (
-                <>
-                  {(pendingControl === 'WIDE' || pendingControl === 'NO_BALL') && (
-                    <div style={{ marginBottom: '0.65rem' }}>
-                      <div className="mc-chip-grid" style={{ marginTop: 0 }}>
-                        <button
-                          type="button"
-                          className={`mc-pick-chip danger${extraWicket === 'RUN_OUT' ? ' selected' : ''}`}
-                          onClick={() => {
-                            const next = extraWicket === 'RUN_OUT' ? 'NONE' : 'RUN_OUT';
-                            setExtraWicket(next);
-                            if (next === 'RUN_OUT') setDismissedWho(effectiveNonStriker ? '' : 'striker');
-                          }}
-                        >
-                          + Run out
-                        </button>
-                        {pendingControl === 'WIDE' && (
-                          <button
-                            type="button"
-                            className={`mc-pick-chip danger${extraWicket === 'STUMPED' ? ' selected' : ''}`}
-                            disabled={match.freeHitPending}
-                            title={match.freeHitPending ? 'On a free hit, only Run out is allowed.' : undefined}
-                            onClick={() => {
-                              const next = extraWicket === 'STUMPED' ? 'NONE' : 'STUMPED';
-                              setExtraWicket(next);
-                              setDismissedWho('striker');
-                            }}
-                          >
-                            + Stumped{match.freeHitPending ? ' (blocked on FH)' : ''}
-                          </button>
-                        )}
-                      </div>
-                      {extraWicket === 'STUMPED' && pendingControl === 'WIDE' && (
-                        <div className="row" style={{ marginTop: '0.55rem' }}>
-                          {fielderSelect(false)}
-                          <button
-                            type="button"
-                            disabled={busy || !fielder}
-                            onClick={() => void submitBall('WIDE', 0, 'STUMPED', 'striker')}
-                          >
-                            Record Wide + Stumped ({playerName(effectiveStriker)} out · 1 run)
-                          </button>
-                        </div>
-                      )}
-                      {extraWicket === 'RUN_OUT' && (
-                        <div style={{ marginTop: '0.55rem' }}>
-                          <p className="muted" style={{ margin: '0 0 0.35rem', fontSize: '0.82rem' }}>Who was run out? (required)</p>
-                          <div className="mc-chip-grid" style={{ marginTop: 0 }}>
-                            <button type="button" className={`mc-pick-chip danger${dismissedWho === 'striker' ? ' selected' : ''}`} onClick={() => setDismissedWho('striker')}>
-                              {playerName(effectiveStriker)} (striker)
-                            </button>
-                            {effectiveNonStriker && (
-                              <button type="button" className={`mc-pick-chip danger${dismissedWho === 'nonStriker' ? ' selected' : ''}`} onClick={() => setDismissedWho('nonStriker')}>
-                                {playerName(effectiveNonStriker)} (non-striker)
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {!(extraWicket === 'STUMPED' && pendingControl === 'WIDE') && (
-                    <div className="mc-quick-runs">
-                      {(pendingControl === 'RUNS'
-                        ? [1, 2, 3, 4]
-                        : pendingControl === 'NO_BALL'
-                          ? [0, 1, 2, 3, 4, 6]
-                          : [0, 1, 2, 3]).map((r) => {
-                        const tag = pendingControl === 'WIDE'
-                          ? (r === 0 ? 'WD' : `WD +${r}`)
-                          : pendingControl === 'NO_BALL'
-                            ? (r === 0 ? 'NB' : `NB +${r}`)
-                            : `${r}`;
-                        const sub = pendingControl === 'WIDE'
-                          ? (extraWicket === 'RUN_OUT' ? `${1 + r} total · Run out` : `${1 + r} total${r % 2 === 1 ? ' · swap' : ''}`)
-                          : pendingControl === 'NO_BALL'
-                            ? (extraWicket === 'RUN_OUT' ? `${1 + r} total · Run out` : `${1 + r} total${r % 2 === 1 ? ' · swap' : ''}`)
-                            : (r === 4 ? 'running · no swap' : r % 2 === 1 ? 'swap strike' : 'keep strike');
-                        const runOutNeedsBatter = extraWicket === 'RUN_OUT' && !dismissedWho;
-                        return (
-                          <button
-                            key={r}
-                            type="button"
-                            className={`mc-quick-run-btn${pendingControl === 'RUNS' ? '' : ' extra'}`}
-                            disabled={busy || runOutNeedsBatter}
-                            onClick={() => {
-                              const extraDismissal = (pendingControl === 'WIDE' || pendingControl === 'NO_BALL') && extraWicket !== 'NONE'
-                                ? extraWicket : undefined;
-                              void submitBall(pendingControl, r, extraDismissal, dismissedWho || 'striker');
-                            }}
-                          >
-                            <span>{tag}</span>
-                            <small>{sub}</small>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <div className="row spread" style={{ marginTop: '0.35rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                    {!(extraWicket === 'STUMPED' && pendingControl === 'WIDE') && (
-                      <button type="button" className="secondary sm" onClick={() => setShowCustomRuns((v) => !v)}>
-                        {showCustomRuns ? 'Hide custom' : 'Custom runs'}
-                      </button>
-                    )}
-                    <button className="secondary sm" onClick={() => setPendingControl(null)} disabled={busy}>Cancel</button>
-                  </div>
-                  {showCustomRuns && !(extraWicket === 'STUMPED' && pendingControl === 'WIDE') && (
-                    <div className="row" style={{ marginTop: '0.65rem' }}>
-                      <input
-                        id="runs"
-                        type="number"
-                        min={pendingControl === 'RUNS' ? 1 : 0}
-                        value={runs}
-                        onChange={(e) => setRuns(e.target.value)}
-                        style={{ width: '5rem' }}
-                        aria-label="Custom runs"
-                      />
-                      <button onClick={confirmBall} disabled={busy || (extraWicket === 'RUN_OUT' && !dismissedWho)}>Record ball</button>
-                    </div>
-                  )}
-                </>
-              )}
-
-              {isRetiredHurt && (
-                <>
-                  <p className="muted" style={{ margin: '0 0 0.5rem', fontSize: '0.84rem' }}>
-                    Tap the batter who retired hurt. Not counted as a wicket or legal ball — they can return later.
-                  </p>
-                  <div className="mc-chip-grid">
-                    <button type="button" className="mc-pick-chip" disabled={busy} onClick={() => void submitBall('RETIRED_HURT', 0, 'RETIRED_HURT', 'striker')}>
-                      {playerName(effectiveStriker)} (striker)
-                    </button>
-                    {effectiveNonStriker && (
-                      <button type="button" className="mc-pick-chip" disabled={busy} onClick={() => void submitBall('RETIRED_HURT', 0, 'RETIRED_HURT', 'nonStriker')}>
-                        {playerName(effectiveNonStriker)} (non-striker)
-                      </button>
-                    )}
-                  </div>
-                  <div className="row" style={{ marginTop: '0.65rem' }}>
-                    <button className="secondary sm" onClick={() => setPendingControl(null)} disabled={busy}>Cancel</button>
-                  </div>
-                </>
-              )}
-
-              {isWicket && (
-                <>
-                  <div className="field">
-                    <label>
-                      Dismissal type
-                      {match.freeHitPending && <span className="muted"> (Free hit: only Run out allowed)</span>}
-                    </label>
-                    <div className="mc-chip-grid">
-                      {Object.entries(DISMISSAL_LABEL)
-                        .filter(([k]) => k !== 'RETIRED_HURT')
-                        .map(([k, v]) => {
-                          const illegalOnFreeHit = match.freeHitPending && k !== 'RUN_OUT';
-                          return (
-                            <button
-                              key={k}
-                              type="button"
-                              className={`mc-pick-chip danger${dismissalType === k ? ' selected' : ''}`}
-                              disabled={pendingControl === 'BOX_OUT' || illegalOnFreeHit}
-                              title={illegalOnFreeHit ? 'On a free hit, only Run out is allowed.' : undefined}
-                              onClick={() => {
-                                setDismissalType(k);
-                                setFielder('');
-                                if (k === 'RUN_OUT') {
-                                  setDismissedWho(effectiveNonStriker ? '' : 'striker');
-                                } else {
-                                  // BOWLED, STUMPED, and BOX_OUT can only dismiss the striker, with 0 completed runs.
-                                  setDismissedWho('striker');
-                                  setRuns('0');
-                                }
-                              }}
-                            >
-                              {v}
-                            </button>
-                          );
-                        })}
-                    </div>
-                  </div>
-
-                  {(dismissalType === 'CAUGHT' || dismissalType === 'STUMPED') && fielderSelect(dismissalType === 'CAUGHT')}
-                  <div className="field" style={{ marginTop: '0.65rem' }}>
-                    <label>
-                      Who’s out?{' '}
-                      {dismissalType === 'RUN_OUT'
-                        ? <span className="muted">(required)</span>
-                        : <span className="muted">(striker only)</span>}
-                    </label>
-                    <div className="mc-chip-grid">
-                      <button
-                        type="button"
-                        className={`mc-pick-chip danger${dismissedWho === 'striker' ? ' selected' : ''}`}
-                        onClick={() => setDismissedWho('striker')}
-                      >
-                        {playerName(effectiveStriker)} (striker)
-                      </button>
-                      {dismissalType === 'RUN_OUT' && effectiveNonStriker && (
-                        <button
-                          type="button"
-                          className={`mc-pick-chip danger${dismissedWho === 'nonStriker' ? ' selected' : ''}`}
-                          onClick={() => setDismissedWho('nonStriker')}
-                        >
-                          {playerName(effectiveNonStriker)} (non-striker)
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {dismissalType === 'RUN_OUT' && (
-                    <div className="field" style={{ marginTop: '0.65rem' }}>
-                      <label>Completed runs before run-out</label>
-                      <div className="mc-quick-runs">
-                        {[0, 1, 2, 3].map((r) => (
-                          <button
-                            key={r}
-                            type="button"
-                            className={`mc-pick-chip${runs === String(r) ? ' selected' : ''}`}
-                            onClick={() => setRuns(String(r))}
-                          >
-                            {r}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="row" style={{ marginTop: '0.75rem' }}>
-                    <button
-                      onClick={confirmBall}
-                      disabled={busy || (dismissalType === 'RUN_OUT' && !dismissedWho)
-                        || (['CAUGHT', 'STUMPED'].includes(dismissalType) && !fielder)}
-                    >
-                      Record wicket
-                    </button>
-                    <button className="secondary" onClick={() => setPendingControl(null)} disabled={busy}>Cancel</button>
-                  </div>
-                </>
-              )}
-              </div>
-            </div>
+            <BallEntryModal
+              pendingControl={pendingControl}
+              busy={busy}
+              isWicket={isWicket}
+              isRetiredHurt={isRetiredHurt}
+              isQuickRunControl={isQuickRunControl}
+              freeHitPending={Boolean(match.freeHitPending)}
+              extraWicket={extraWicket}
+              setExtraWicket={setExtraWicket}
+              dismissalType={dismissalType}
+              setDismissalType={setDismissalType}
+              dismissedWho={dismissedWho}
+              setDismissedWho={setDismissedWho}
+              fielder={fielder}
+              setFielder={setFielder}
+              runs={runs}
+              setRuns={setRuns}
+              showCustomRuns={showCustomRuns}
+              setShowCustomRuns={setShowCustomRuns}
+              effectiveStriker={effectiveStriker}
+              effectiveNonStriker={effectiveNonStriker}
+              playerName={playerName}
+              fielderSelect={fielderSelect}
+              onSubmitBall={(c, r, d, w) => void submitBall(c, r, d, w)}
+              onConfirmBall={() => void confirmBall()}
+              onClose={() => setPendingControl(null)}
+            />
           )}
 
           <div className="mc-match-actions">

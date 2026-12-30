@@ -6,6 +6,7 @@ import { copyText } from '../../shared/copyText';
 import { BrandMark, SignOutButton } from '../../shared/ui/components';
 import { useMe } from '../auth/useMe';
 import { useTournamentStream } from '../viewer/useTournamentStream';
+import { AdminTournamentReadOnly } from '../admin/AdminTournamentReadOnly';
 
 /** Header with the tournament switcher (S5) and section tabs. The URL carries the current tournament. */
 export function TournamentLayout() {
@@ -69,7 +70,7 @@ export function TournamentLayout() {
   }
 
   return (
-    <div className={isAdmin ? 'organizer-shell admin-readonly' : 'organizer-shell'}>
+    <div className="organizer-shell">
       <header className="organizer-topbar">
         <div className="organizer-topbar-inner">
             <Link to={homePath} aria-label={isAdmin ? 'BoliBuzz Admin home' : 'BoliBuzz Organizer home'}>
@@ -154,7 +155,9 @@ export function TournamentLayout() {
               </Link>
             </div>
           )}
-          <Outlet key={tid} />
+          {isAdmin && !['auction-history', 'standings', 'leaderboards', 'exports'].includes(section)
+            ? <AdminTournamentReadOnly key={`${tid}:${section}`} tid={tid!} section={section} viewerCode={access.data?.viewerCode} />
+            : <Outlet key={tid} />}
         </main>
       </div>
       <nav className="mobile-dock" aria-label="Quick organizer navigation">

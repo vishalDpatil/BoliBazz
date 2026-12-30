@@ -12,6 +12,7 @@ import {
   type Team,
 } from '../../api';
 import { QueryErrorNotice } from '../../shared/ui/components';
+import { useMe } from '../auth/useMe';
 import { PlayoffBracket } from '../fixtures/PlayoffBracket';
 import { StandingsAndOutlookPanel } from './StandingsPanel';
 
@@ -19,6 +20,8 @@ import { StandingsAndOutlookPanel } from './StandingsPanel';
 export function StandingsPage() {
   const { tid } = useParams();
   const qc = useQueryClient();
+  const me = useMe();
+  const isAdmin = Boolean(me.data?.roles?.includes('PLATFORM_ADMIN'));
   const rules = useQuery({
     queryKey: ['rules', tid],
     queryFn: () => api<RulesView>(`/api/v1/tournaments/${tid}/rules`),
@@ -76,7 +79,7 @@ export function StandingsPage() {
     return <p className="muted">Loading standings…</p>;
   }
 
-  const drawSection = standings.data.unresolvedTiedGroups.length > 0 && (
+  const drawSection = !isAdmin && standings.data.unresolvedTiedGroups.length > 0 && (
     <DrawRecorder
       tid={tid!}
       groups={standings.data.unresolvedTiedGroups}

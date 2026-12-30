@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, api, submitMultipart, type RegisterResult, type RegistrationInfo } from '../../api';
 
+import { QueryErrorNotice } from '../../shared/ui/components';
+
 const JERSEY_SIZES = Array.from({ length: 18 }, (_, i) => String(24 + i * 2));
 
 /** S11/S12: the public registration form (BR-REG-01, 02, 06). No sign-in; the link token is the only key. */
@@ -34,6 +36,8 @@ export function RegistrationFormPage() {
       </main>
     );
   }
+  if (!info.data && info.error) return <main className="page narrow"><QueryErrorNotice error={info.error}
+    fallback="Could not load registration. Check your connection and try again." retry={info.refetch} /></main>;
   if (!info.data) return <p className="page muted">Loading…</p>;
 
   if (result) {

@@ -28,6 +28,7 @@ export function ImpactBar({
   changes,
   blockingCount,
   archived,
+  busy = false,
   onSave,
   statusMessage,
 }: {
@@ -35,6 +36,7 @@ export function ImpactBar({
   changes: Preview['changes'];
   blockingCount: number;
   archived: boolean;
+  busy?: boolean;
   onSave: () => void;
   statusMessage?: { kind: 'ok' | 'error' | 'warn'; text: string } | null;
 }) {
@@ -89,7 +91,7 @@ export function ImpactBar({
         <div className="row">
           <button
             onClick={onSave}
-            disabled={blockingCount > 0 || archived}
+            disabled={blockingCount > 0 || archived || busy}
             aria-describedby={blockingCount > 0 ? 'why-disabled' : undefined}
           >
             Save settings

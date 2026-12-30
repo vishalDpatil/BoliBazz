@@ -878,10 +878,13 @@ describe('scoring feature', () => {
     await userEvent.selectOptions(screen.getByLabelText('Striker *'), 's3');
     expect(screen.getByRole('button', { name: 'Dot' })).toBeEnabled();
 
-    // Offline -> queue -> Discard queue
+    // Offline -> queue -> Discard queue (requires confirmation)
     act(() => { window.dispatchEvent(new Event('offline')); });
     await userEvent.click(screen.getByRole('button', { name: 'Dot' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Discard queue' }));
+    expect(await screen.findByRole('dialog', { name: 'Discard unsaved deliveries?' })).toBeVisible();
+    expect(screen.getByText(/1 unsaved ball/i)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Discard unsaved deliveries' }));
     expect(screen.queryByRole('button', { name: 'Discard queue' })).not.toBeInTheDocument();
     act(() => { window.dispatchEvent(new Event('online')); });
   });

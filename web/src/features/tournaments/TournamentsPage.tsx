@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError, newKey, type TemplateSummary, type TournamentDetail, type TournamentSummary } from '../../api';
-import { BrandMark, SignOutButton } from '../../shared/ui/components';
+import { BrandMark, SignOutButton, QueryErrorNotice } from '../../shared/ui/components';
 
 type SourceType = 'DEFAULTS' | 'TOURNAMENT' | 'TEMPLATE';
 
@@ -87,6 +87,7 @@ export function TournamentsPage() {
           <span className="muted">Pick up where you left off</span>
         </div>
 
+        {list.error && <QueryErrorNotice error={list.error} fallback="Could not load tournaments." retry={list.refetch} />}
         {list.isLoading && <p className="muted">Loading…</p>}
         {list.data && list.data.length === 0 && (
           <div className="empty-state">

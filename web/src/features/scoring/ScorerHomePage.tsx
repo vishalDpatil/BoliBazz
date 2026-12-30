@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate } from 'react-router-dom';
 import { api, type MatchView, type PublicSummary } from '../../api';
-import { BrandMark, SignOutButton, TeamBadge } from '../../shared/ui/components';
+import { BrandMark, SignOutButton, TeamBadge, QueryErrorNotice } from '../../shared/ui/components';
 import { useMe } from '../auth/useMe';
 import { ChampionsWall } from '../fixtures/ChampionsWall';
 import { PlayoffBracket } from '../fixtures/PlayoffBracket';
@@ -170,8 +170,10 @@ export function ScorerHomePage() {
           </section>
         )}
 
+        {scorerMe.error && <QueryErrorNotice error={scorerMe.error} fallback="Could not load your tournament." retry={scorerMe.refetch} />}
+        {fixtures.error && <QueryErrorNotice error={fixtures.error} fallback="Could not load fixtures." retry={fixtures.refetch} />}
         {fixtures.isLoading && <p className="muted">Loading fixtures…</p>}
-        {!fixtures.isLoading && stages.length === 0 && (
+        {!fixtures.isLoading && !fixtures.isError && stages.length === 0 && (
           <div className="card">
             <p className="muted" style={{ margin: 0 }}>
               No fixtures yet. Once the organizer generates fixtures, matches will appear here for lineups, pre-match setup, and live scoring.

@@ -44,7 +44,7 @@
 }
 
 /* Isolate broadcast colours so controls and captions inherit readable contrast. */
-:is(.topbar, .organizer-topbar, .organizer-sidebar, .mobile-dock, .impact, .hero-banner,
+:is(.login-intro, .login-panel, .topbar, .organizer-topbar, .organizer-sidebar, .mobile-dock, .impact, .hero-banner,
     .mc-viewer-hero, .organizer-hero, .viewer-hero, .mc-scorebug, .mc-champions-wall,
     .sq-card, .sq-controls, .sq-stats-bar, .auction-shell, .mc-modal-card,
     .mc-page-header, .utility-screen .page-header, .setup-quick-start, .broadcast-ticker,
@@ -72,6 +72,44 @@
 }
 
 body { background: var(--paper); font-variant-numeric: tabular-nums; }
+.login-intro h1,
+.login-intro strong,
+.login-panel h2 { color: var(--ink); }
+.login-panel .login-form {
+  --ink: var(--primary-text);
+  --muted: var(--secondary-text);
+  --card: var(--white);
+  --line: #dfe4ee;
+  color-scheme: light;
+  background: var(--card);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.app-modal {
+  width: min(480px, calc(100% - 2rem));
+  max-height: calc(100svh - 2rem);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  background: var(--white);
+  color: var(--primary-text);
+}
+.app-modal::backdrop { background: #0b1227bb; }
+.app-modal-plain {
+  width: min(560px, calc(100% - 2rem));
+  border: 0;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+}
+.app-modal-plain > .card,
+.app-modal-plain > form.card,
+.app-modal-plain > .mc-modal-card {
+  max-height: calc(100svh - 2rem);
+  overflow: auto;
+  margin: 0;
+}
 h1, h2, h3 { letter-spacing: -.02em; line-height: 1.27; overflow-wrap: anywhere; }
 h1 { text-transform: none; }
 label { color: var(--ink); }
