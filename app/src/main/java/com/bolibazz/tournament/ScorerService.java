@@ -133,13 +133,25 @@ public class ScorerService {
         return scorers.find(tid).orElseThrow(() -> ApiException.notFound("SCORER_NOT_FOUND", "No scorer login yet."));
     }
 
-    /** "Diwali Cup" -> "diwalicup-scorer", then "diwalicup-scorer2" if taken. */
+    /** "Diwali Cup" -> "diwalicup-scorer", "Mumbai Box Cricket League 2026" -> "mumbaiboxcricket-scorer" (whole words <= 20). */
     private String suggest(String tournamentName) {
-        String slug = tournamentName.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
-        if (slug.length() < 2) {
-            slug = "bb";
+        String[] words = tournamentName.toLowerCase(Locale.ROOT).split("[^a-z0-9]+");
+        StringBuilder sb = new StringBuilder();
+        for (String w : words) {
+            if (w.isEmpty()) {
+                continue;
+            }
+            if (sb.length() + w.length() <= 20) {
+                sb.append(w);
+            } else if (sb.isEmpty()) {
+                sb.append(w, 0, 20);
+                break;
+            } else {
+                break;
+            }
         }
-        String base = slug.substring(0, Math.min(slug.length(), 20)) + "-scorer";
+        String slug = sb.length() < 2 ? "bb" : sb.toString();
+        String base = slug + "-scorer";
         String candidate = base;
         for (int i = 2; scorers.usernameTaken(candidate); i++) {
             candidate = base + i;

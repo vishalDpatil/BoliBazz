@@ -56,6 +56,23 @@ Withdrawn and released players don't count toward the approved pool (BR-APP-07),
 5. The organizer approves with a role and, optionally, a price group (until the auction starts). If it's blocked, the reason and a working alternative are shown, and the applicant stays pending.
 6. At 48 of 48, further approvals are blocked; remaining paid applicants form the replacement list.
 
+## 3a. Organizer onboarding and password reset (C-51, C-75)
+
+```mermaid
+flowchart LR
+    A["Organizer taps 'Forgot password?' on /login"] --> B["Submits username on /forgot-password"]
+    B --> C["Generic 202 confirmation (no enumeration)"]
+    C --> D["Admin sees pending request on /admin"]
+    D --> E["Admin clicks 'Generate reset link'"]
+    E --> F["Old sessions end & old tokens invalidated"]
+    F --> G["Admin shares 24h one-time URL via WhatsApp"]
+    G --> H["Organizer opens /set-password?token=..."]
+    H --> I["Sets new password → token marked used"]
+    I --> J["Redirected to /login to sign in"]
+```
+
+New organizer onboarding reuses the same `/set-password?token=...` mechanism: when the admin creates an organizer on `/admin`, the server returns a one-time `SETUP` link (valid 24 hours) instead of a temporary password.
+
 ## 4. Auction flow
 
 ```mermaid

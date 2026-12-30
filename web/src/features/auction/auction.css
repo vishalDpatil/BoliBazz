@@ -226,6 +226,7 @@
 
 .purse-card.broadcast-purse {
   min-width: 0;
+  color: var(--ink, #f2f7f3);
   background: var(--card, #0c1220);
   border: 1px solid var(--line, rgba(148, 163, 184, 0.16));
   border-radius: 14px;

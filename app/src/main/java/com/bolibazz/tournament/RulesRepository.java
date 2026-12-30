@@ -24,7 +24,8 @@ public class RulesRepository {
             bowling_pattern_type, bowling_pattern, last_batter_plays_alone, solo_run_counting, free_hit, tie_policy,
             points_win, points_tie, points_no_result, points_loss, tie_breakers, round_robin, playoff_format,
             registration_fee_inr, refund_before_auction, refund_after_auction_start, refund_released_unapproved,
-            photo_required, mvp_points_run, mvp_points_wicket, mvp_points_dot, outlook_threshold_pct""";
+            photo_required, mvp_points_run, mvp_points_wicket, mvp_points_dot, outlook_threshold_pct,
+            require_organizer_result_approval""";
 
     private static final String VALUES = """
             :format, :teamCount, :squadSize, :playingSide, :batMin, :batMax, :bowlMin, :bowlMax, :arMin, :arMax,
@@ -33,7 +34,7 @@ public class RulesRepository {
             :tiePolicy, :pointsWin, :pointsTie, :pointsNoResult, :pointsLoss, CAST(:tieBreakers AS text[]),
             :roundRobin, :playoffFormat, :registrationFeeInr, :refundBeforeAuction, :refundAfterAuctionStart,
             :refundReleasedUnapproved, :photoRequired, :mvpPointsRun, :mvpPointsWicket, :mvpPointsDot,
-            :outlookThresholdPct""";
+            :outlookThresholdPct, :requireOrganizerResultApproval""";
 
     private final JdbcClient jdbc;
 
@@ -83,7 +84,8 @@ public class RulesRepository {
                 .param("refundReleasedUnapproved", name(r.refundReleasedUnapproved()))
                 .param("photoRequired", r.photoRequired())
                 .param("mvpPointsRun", r.mvpPointsRun()).param("mvpPointsWicket", r.mvpPointsWicket())
-                .param("mvpPointsDot", r.mvpPointsDot()).param("outlookThresholdPct", r.outlookThresholdPct());
+                .param("mvpPointsDot", r.mvpPointsDot()).param("outlookThresholdPct", r.outlookThresholdPct())
+                .param("requireOrganizerResultApproval", !Boolean.FALSE.equals(r.requireOrganizerResultApproval()));
     }
 
     private static String name(Enum<?> e) {
@@ -117,7 +119,7 @@ public class RulesRepository {
                 Rules.Refund.valueOf(rs.getString("refund_after_auction_start")),
                 Rules.Refund.valueOf(rs.getString("refund_released_unapproved")), rs.getBoolean("photo_required"),
                 rs.getInt("mvp_points_run"), rs.getInt("mvp_points_wicket"), rs.getInt("mvp_points_dot"),
-                rs.getInt("outlook_threshold_pct"));
+                rs.getInt("outlook_threshold_pct"), rs.getBoolean("require_organizer_result_approval"));
     }
 
     private static List<Integer> intList(Array a) throws SQLException {

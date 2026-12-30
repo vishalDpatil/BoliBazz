@@ -334,6 +334,9 @@ public class TournamentService {
     // Public: module 2 (and later modules) resolve ownership through these same checks, so someone else's
     // tournament is always reported as "not found", never 403, from any module (LLD §3.5).
     public TournamentRow owned(SessionUser user, UUID tid) {
+        if (user.platformAdmin()) {
+            return tournaments.findById(tid).orElseThrow(TournamentService::notFound);
+        }
         return tournaments.findOwned(tid, user.id()).orElseThrow(TournamentService::notFound);
     }
 

@@ -26,6 +26,16 @@ public final class ApplicantDtos {
     public record BulkApproveResult(int verifiedCount, int approvedCount, int skippedCount) {
     }
 
+    public record CreateApplicantRequest(String name, String phone, Boolean declaredBatting, Boolean declaredBowling,
+                                         String jerseySize) {
+    }
+
+    public record ImportRowError(int row, String name, String message) {
+    }
+
+    public record ImportApplicantsResult(int importedCount, int skippedCount, List<ImportRowError> errors) {
+    }
+
     public record UpdateApplicantRequest(String name, String phone, Boolean declaredBatting, Boolean declaredBowling,
                                          String jerseySize) {
     }

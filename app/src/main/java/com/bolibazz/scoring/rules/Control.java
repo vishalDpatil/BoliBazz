@@ -4,11 +4,15 @@ package com.bolibazz.scoring.rules;
 public enum Control {
     ONE,
     TWO,
+    /** 4-run boundary hit. */
+    FOUR,
     DOT,
     BOX_OUT,
     NO_BALL,
     WIDE,
     WICKET,
     /** Completed running runs on a legal ball that doesn't reach a 1D/2D zone (BR-SCO-02a). */
-    RUNS
+    RUNS,
+    /** Batter retires hurt: not a wicket, not a legal ball, may return later. */
+    RETIRED_HURT
 }

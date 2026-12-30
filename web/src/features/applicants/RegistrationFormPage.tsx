@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { ApiError, api, submitMultipart, type RegisterResult, type RegistrationInfo } from '../../api';
 
+const JERSEY_SIZES = Array.from({ length: 18 }, (_, i) => String(24 + i * 2));
+
 /** S11/S12: the public registration form (BR-REG-01, 02, 06). No sign-in; the link token is the only key. */
 export function RegistrationFormPage() {
   const { token } = useParams();
@@ -18,7 +20,7 @@ export function RegistrationFormPage() {
   const [submittedBy, setSubmittedBy] = useState<'SELF' | 'HELPER'>('SELF');
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
-  const [jerseySize, setJerseySize] = useState<'S' | 'M' | 'L' | 'XL'>('M');
+  const [jerseySize, setJerseySize] = useState('38');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<RegisterResult | null>(null);
@@ -126,11 +128,10 @@ export function RegistrationFormPage() {
         <div className="grid2">
           <div className="field">
             <label htmlFor="reg-size">Kit / Jersey size</label>
-            <select id="reg-size" value={jerseySize} onChange={(e) => setJerseySize(e.target.value as 'S' | 'M' | 'L' | 'XL')}>
-              <option value="S">Small (S)</option>
-              <option value="M">Medium (M)</option>
-              <option value="L">Large (L)</option>
-              <option value="XL">Extra Large (XL)</option>
+            <select id="reg-size" value={jerseySize} onChange={(e) => setJerseySize(e.target.value)}>
+              {JERSEY_SIZES.map((sz) => (
+                <option key={sz} value={sz}>{sz}</option>
+              ))}
             </select>
           </div>
           <div className="field">

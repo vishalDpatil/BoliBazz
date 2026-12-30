@@ -78,7 +78,7 @@ export function BigScreenPage() {
 }
 
 function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting: boolean }) {
-  const { data, newEvents } = usePolling<PublicAuctionView, PublicAuctionView['events'][number]>((afterSeq) =>
+  const { data, newEvents, error } = usePolling<PublicAuctionView, PublicAuctionView['events'][number]>((afterSeq) =>
     api<PublicAuctionView>(`/api/v1/viewer/${encodeURIComponent(code)}/auction?afterSeq=${afterSeq}`), 2000, preAuctionView);
   const fixtures = useQuery({
     queryKey: ['public-fixtures', code],
@@ -100,14 +100,21 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
     if (banner !== null || queue.length === 0) return;
     setBanner(queue[0]);
     setQueue((q) => q.slice(1));
+  }, [queue, banner]);
+
+  useEffect(() => {
+    if (banner === null) return;
     const t = setTimeout(() => setBanner(null), 3000);
     return () => clearTimeout(t);
-  }, [queue, banner]);
+  }, [banner]);
+
+  const auctionBanner = banner && <div className="auction-banner broadcast-banner" role="status">{banner}</div>;
+  const connectionLost = reconnecting || Boolean(error);
 
   if (!data) {
     return (
       <main className="page auction-shell big-screen-page">
-        {reconnecting && <div className="alert warn">Reconnecting…</div>}
+        {connectionLost && <div className="alert warn" role="status">Reconnecting…</div>}
         <div className="card lot-stage broadcast-stage big-screen">
           <p className="muted" style={{ fontSize: '1.2rem', margin: 0 }}>Loading…</p>
         </div>
@@ -119,16 +126,20 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
     const liveMatch = fixtures.data?.matches.find(
       (m) => m.id && (m.status === 'LIVE' || m.status === 'SUPER_OVER' || m.status === 'AWAITING_CONFIRMATION' || m.status === 'SUSPENDED'),
     );
-    if (liveMatch?.id) {
-      return <BigScreenMatchView code={code} matchId={liveMatch.id} reconnecting={reconnecting} />;
-    }
-    return <FinishedSquadCycle code={code} reconnecting={reconnecting} />;
+    return (
+      <>
+        {auctionBanner}
+        {liveMatch?.id
+          ? <BigScreenMatchView code={code} matchId={liveMatch.id} reconnecting={connectionLost} />
+          : <FinishedSquadCycle code={code} reconnecting={connectionLost} />}
+      </>
+    );
   }
 
   if (data.status === 'NOT_STARTED') {
     return (
       <main className="page auction-shell big-screen-page">
-        {reconnecting && <div className="alert warn">Reconnecting…</div>}
+        {connectionLost && <div className="alert warn" role="status">Reconnecting…</div>}
         <div className="card lot-stage broadcast-stage big-screen">
           <span className="broadcast-pill neutral" style={{ marginBottom: '0.8rem' }}>Standby</span>
           <h1 className="lot-name">Auction has not started</h1>
@@ -147,8 +158,8 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
 
   return (
     <main className="page auction-shell big-screen-page">
-      {reconnecting && <div className="alert warn" style={{ textAlign: 'center', fontSize: '1.1rem' }}>Reconnecting…</div>}
-      {banner && <div className="auction-banner broadcast-banner">{banner}</div>}
+      {connectionLost && <div className="alert warn" role="status" style={{ textAlign: 'center', fontSize: '1.1rem' }}>Reconnecting…</div>}
+      {auctionBanner}
 
       <div className="broadcast-kicker">
         <span className="broadcast-pill">

@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -51,6 +52,10 @@ public class SuperOverService {
                                  Audit.Actor actor, UUID actorId) {
         ScoringMatchRow m = matches.findForUpdate(tid, matchId).orElseThrow(ScoringService::matchNotFound);
         ScoringService.requireVersion(m, expectedVersion);
+        if (!"SUPER_OVER".equals(m.status()) || m.currentInnings() != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "SUPER_OVER_NOT_EXPECTED",
+                    "A Super Over can only start when the match is tied and awaiting nominations.");
+        }
         if (body == null || body.teamABatters() == null || body.teamABatters().size() != 3
                 || body.teamBBatters() == null || body.teamBBatters().size() != 3
                 || body.teamABowler() == null || body.teamBBowler() == null) {
@@ -86,6 +91,13 @@ public class SuperOverService {
                                          boolean tiedAgain, Audit.Actor actor, UUID actorId) {
         ScoringMatchRow m = matches.findForUpdate(tid, matchId).orElseThrow(ScoringService::matchNotFound);
         ScoringService.requireVersion(m, expectedVersion);
+        if (!"SUPER_OVER".equals(m.status())) {
+            throw new ApiException(HttpStatus.CONFLICT, "NOT_SUPER_OVER", "This match isn't in a Super Over.");
+        }
+        if (!tiedAgain && (winnerTeamId == null
+                || (!winnerTeamId.equals(m.homeTeamId()) && !winnerTeamId.equals(m.awayTeamId())))) {
+            throw ApiException.unprocessable("INVALID_WINNER_TEAM", "Winner must be one of the two teams in this match.");
+        }
         SuperOverRow round = superOvers.byMatch(tid, matchId).stream().filter(r -> r.roundNumber() == roundNumber)
                 .findFirst().orElseThrow(() -> ApiException.notFound("SUPER_OVER_ROUND_NOT_FOUND", "Super Over round not found."));
         if (tiedAgain) {
@@ -124,6 +136,7 @@ public class SuperOverService {
 
     private List<UUID> dismissedIn(UUID tid, UUID matchId, String innings) {
         return deliveries.byMatchAndInnings(tid, matchId, innings).stream()
+                .filter(d -> !d.voided() && !"RETIRED_HURT".equals(d.outcome()))
                 .map(DeliveryRow::dismissedSquadMemberId).filter(java.util.Objects::nonNull).toList();
     }
 }

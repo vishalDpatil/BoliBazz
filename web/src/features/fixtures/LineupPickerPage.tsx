@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -9,24 +9,66 @@ import { ROLE_LABEL } from '../auction/shared';
 import { previewBowlingFeasibility, previewHeadcount } from './shared';
 import '../scoring/match-center.css';
 
-/** S25: lineup picker, organizer. Checklist of the team's active squad; live count vs required/accepted
- * size; inline bowling-pattern feedback; submit disabled until feasible. LLD §B.6. */
-export function LineupPickerPage() {
+/** S25: lineup picker for organizer and scorer. Pre-selects available players up to required size so
+ * match-day confirmation is one tap when everyone is available. LLD §B.6. */
+export function LineupPickerPage({ scope = 'organizer' }: { scope?: 'organizer' | 'scorer' }) {
   const { tid, matchId, teamId } = useParams();
   const qc = useQueryClient();
-  const fixtures = useQuery({ queryKey: ['fixtures', tid], queryFn: () => api<MatchView[]>(`/api/v1/tournaments/${tid}/fixtures`) });
-  const rules = useQuery({ queryKey: ['rules', tid], queryFn: () => api<RulesView>(`/api/v1/tournaments/${tid}/rules`) });
+  const isScorer = scope === 'scorer';
+  const fixturesKey = isScorer ? ['scorer-fixtures'] : ['fixtures', tid];
+  const backPath = isScorer ? '/scorer' : `/t/${tid}/fixtures`;
+  const eligibleUrl = isScorer
+    ? `/api/v1/scorer/fixtures/${matchId}/lineups/${teamId}/eligible-players`
+    : `/api/v1/tournaments/${tid}/fixtures/${matchId}/lineups/${teamId}/eligible-players`;
+  const submitUrl = isScorer
+    ? `/api/v1/scorer/fixtures/${matchId}/lineups/${teamId}`
+    : `/api/v1/tournaments/${tid}/fixtures/${matchId}/lineups/${teamId}`;
+
+  const fixtures = useQuery({
+    queryKey: fixturesKey,
+    queryFn: () => api<MatchView[]>(isScorer ? '/api/v1/scorer/fixtures' : `/api/v1/tournaments/${tid}/fixtures`),
+  });
+  const rules = useQuery({
+    queryKey: isScorer ? ['scorer-rules'] : ['rules', tid],
+    queryFn: () => api<RulesView>(isScorer ? '/api/v1/scorer/rules' : `/api/v1/tournaments/${tid}/rules`),
+  });
   const players = useQuery({
-    queryKey: ['eligible-players', tid, matchId, teamId],
-    queryFn: () => api<EligiblePlayerView[]>(`/api/v1/tournaments/${tid}/fixtures/${matchId}/lineups/${teamId}/eligible-players`),
+    queryKey: ['eligible-players', scope, tid, matchId, teamId],
+    queryFn: () => api<EligiblePlayerView[]>(eligibleUrl),
   });
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [initialized, setInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<LineupSubmitResult | null>(null);
 
+  useEffect(() => {
+    setInitialized(false);
+    setSelected(new Set());
+    setResult(null);
+  }, [matchId, teamId]);
+
+  useEffect(() => {
+    if (initialized || !players.data || !rules.data) return;
+    const headcount = previewHeadcount(players.data.length, rules.data.rules.playingSide);
+    const defaultIds = players.data.slice(0, headcount.requiredSize).map((p) => p.squadMemberId);
+    setSelected(new Set(defaultIds));
+    setInitialized(true);
+  }, [initialized, players.data, rules.data]);
+
+  if (fixtures.isError || rules.isError || players.isError) {
+    const err = fixtures.error ?? rules.error ?? players.error;
+    return (
+      <div className={isScorer ? 'page' : ''}>
+        <div className="alert error" role="alert">
+          {err instanceof ApiError ? err.message : 'Could not load lineup.'}
+        </div>
+        <Link className="button secondary" to={backPath}>Back</Link>
+      </div>
+    );
+  }
   const match = fixtures.data?.find((m) => m.id === matchId);
-  if (!match || !rules.data || !players.data) return <p className="muted">Loading lineup…</p>;
+  if (!match || !rules.data || !players.data) return <p className={isScorer ? 'page muted' : 'muted'}>Loading lineup…</p>;
 
   const teamName = match.homeTeam?.teamId === teamId ? match.homeTeam.name
     : match.awayTeam?.teamId === teamId ? match.awayTeam?.name : 'Team';
@@ -46,14 +88,19 @@ export function LineupPickerPage() {
     });
   }
 
+  function selectDefaultAll() {
+    if (!players.data) return;
+    setSelected(new Set(players.data.slice(0, headcount.requiredSize).map((p) => p.squadMemberId)));
+  }
+
   async function submit() {
     setBusy(true); setError(null);
     try {
-      const r = await api<LineupSubmitResult>(`/api/v1/tournaments/${tid}/fixtures/${matchId}/lineups/${teamId}`, {
+      const r = await api<LineupSubmitResult>(submitUrl, {
         method: 'POST', body: { squadMemberIds: [...selected] }, headers: { 'If-Match': String(matchVersion) },
       });
       setResult(r);
-      qc.invalidateQueries({ queryKey: ['fixtures', tid] });
+      qc.invalidateQueries({ queryKey: fixturesKey });
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
     } finally {
@@ -61,8 +108,10 @@ export function LineupPickerPage() {
     }
   }
 
+  const wrap = (node: React.ReactNode) => (isScorer ? <main className="page">{node}</main> : <>{node}</>);
+
   if (result) {
-    return (
+    return wrap(
       <div className="card">
         <h2>Lineup submitted</h2>
         <p className="tick">✓ {result.accepted} selected (of {result.requiredSize} required).</p>
@@ -72,12 +121,19 @@ export function LineupPickerPage() {
             confirmation on the day.
           </p>
         )}
-        <Link to={`/t/${tid}/fixtures`}>Back to fixtures</Link>
+        <div className="row">
+          {isScorer && result.match.status === 'LINEUPS_SET' && (
+            <Link className="button" to={`/scorer/matches/${matchId}/scoring`}>Start pre-match setup</Link>
+          )}
+          <Link className={isScorer && result.match.status === 'LINEUPS_SET' ? 'button secondary' : 'button'} to={backPath}>
+            {isScorer ? 'Back to scorer home' : 'Back to fixtures'}
+          </Link>
+        </div>
       </div>
     );
   }
 
-  return (
+  return wrap(
     <div>
       <div className="mc-page-header">
         <div>
@@ -94,14 +150,20 @@ export function LineupPickerPage() {
         <div className="alert error" role="alert">
           Only {available} players are available ({required} required) — more than one short. Record a walkover
           for this fixture instead of submitting a lineup.
-          <div className="row" style={{ marginTop: '0.5rem' }}><Link className="button secondary sm" to={`/t/${tid}/fixtures`}>Back to fixtures</Link></div>
+          <div className="row" style={{ marginTop: '0.5rem' }}><Link className="button secondary sm" to={backPath}>Back</Link></div>
         </div>
       ) : (
         <div className="card">
-          <p className="muted" style={{ marginTop: 0 }}>
-            {selected.size} selected of {headcount.requiredSize} required ({available} available)
-            {headcount.requiredSize < required && ' · playing one short'}
-          </p>
+          <div className="row spread" style={{ marginBottom: '0.6rem' }}>
+            <p className="muted" style={{ margin: 0 }}>
+              {selected.size} selected of {headcount.requiredSize} required ({available} available)
+              {headcount.requiredSize < required && ' · playing one short'}
+            </p>
+            <div className="row" style={{ gap: '0.4rem' }}>
+              <button type="button" className="secondary sm" onClick={selectDefaultAll}>Select all</button>
+              <button type="button" className="secondary sm" onClick={() => setSelected(new Set())}>Clear</button>
+            </div>
+          </div>
           {bowling === 'FEASIBLE_NEEDS_REPEAT_BOWLER' && (
             <p className="alert warn">
               {selected.size} selected — one player will need to bowl a second over, with the batting side's
@@ -138,9 +200,9 @@ export function LineupPickerPage() {
 
           <div className="row" style={{ marginTop: '1rem' }}>
             <button onClick={submit} disabled={busy || selected.size !== headcount.requiredSize || bowling === 'REJECTED'}>
-              Submit lineup
+              Confirm lineup
             </button>
-            <Link to={`/t/${tid}/fixtures`} className="button secondary">Cancel</Link>
+            <Link to={backPath} className="button secondary">Cancel</Link>
           </div>
         </div>
       )}

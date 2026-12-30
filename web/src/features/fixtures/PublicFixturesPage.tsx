@@ -1,19 +1,33 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { api, type PublicFixturesView, type PublicMatchView } from '../../api';
+import { ApiError, api, type PublicFixturesView, type PublicMatchView } from '../../api';
+import { MATCH_STATUS_LABEL } from '../scoring/shared';
 import { PlayoffBracket } from './PlayoffBracket';
 import { STAGE_LABEL, STATUS_LABEL } from './shared';
 import '../scoring/match-center.css';
 
-/** S26: public fixtures / bracket, `/v/{code}/fixtures`. Read-only version of S24's data; placeholders
- * shown as "1st place v 4th place" / "Winner SF1" until filled. LLD §B.6. */
+const LIVE_STATUSES = new Set(['LIVE', 'SUPER_OVER', 'SUSPENDED', 'INNINGS2_SUSPENDED']);
+const VIEWER_STATUS_LABEL: Record<string, string> = { ...STATUS_LABEL, ...MATCH_STATUS_LABEL };
+
+/** S26: public fixtures / bracket, `/v/{code}/fixtures`. */
 export function PublicFixturesPage() {
   const { code } = useParams();
+  const enc = encodeURIComponent(code ?? '');
   const q = useQuery({
     queryKey: ['public-fixtures', code],
-    queryFn: () => api<PublicFixturesView>(`/api/v1/viewer/${encodeURIComponent(code ?? '')}/fixtures`),
+    queryFn: () => api<PublicFixturesView>(`/api/v1/viewer/${enc}/fixtures`),
+    refetchInterval: 10_000,
   });
 
+  if (q.isError) {
+    return (
+      <div className="viewer-screen public-fixtures-screen">
+        <div className="alert error" role="alert">
+          {q.error instanceof ApiError ? q.error.message : 'Could not load fixtures.'}
+        </div>
+      </div>
+    );
+  }
   if (!q.data) return <p className="muted">Loading fixtures…</p>;
 
   const order = ['LEAGUE', 'KNOCKOUT', 'PLAYOFF'];
@@ -30,8 +44,8 @@ export function PublicFixturesPage() {
     <div className="viewer-screen public-fixtures-screen">
       <div className="mc-page-header">
         <div>
-          <p className="mc-eyebrow">Match Center · Viewing (read-only)</p>
-          <h1 className="mc-display" style={{ margin: 0 }}>Fixtures</h1>
+          <p className="mc-eyebrow">Match Center</p>
+          <h1 className="mc-display" style={{ margin: 0 }}>Fixtures &amp; Bracket</h1>
         </div>
       </div>
       {stages.length === 0 && (
@@ -45,17 +59,19 @@ export function PublicFixturesPage() {
             <h2 className="mc-display" style={{ margin: 0 }}>{STAGE_LABEL[stage] ?? stage}</h2>
             <span className="mc-meta-chip mc-mono">{rows.length} match{rows.length === 1 ? '' : 'es'}</span>
           </div>
-          {stage === 'PLAYOFF' ? (
+          {stage === 'PLAYOFF' || stage === 'KNOCKOUT' ? (
             <PlayoffBracket matches={rows} mode="viewer" code={code} />
           ) : (
             <ul className="mc-fixture-list">
             {rows.map((m, i) => {
               const home = m.homeTeam?.name ?? m.homePlaceholder ?? 'TBD';
               const away = m.awayTeam?.name ?? m.awayPlaceholder ?? 'TBD';
-              const statusTone = m.status === 'OFFICIAL' || m.status === 'LIVE' ? 'ok'
+              const isMatchLive = LIVE_STATUSES.has(m.status);
+              const statusTone = isMatchLive ? 'live'
+                : m.status === 'OFFICIAL' ? 'ok'
                 : m.status === 'WALKOVER' || m.status === 'ABANDONED_BOTH_ABSENT' ? 'bad' : 'warn';
               return (
-                <li key={i} className="mc-fixture-item">
+                <li key={m.id ?? i} className="mc-fixture-item">
                   <div className="mc-fixture-head">
                     <div className="mc-matchup">
                       <span className="badge sm" aria-hidden>{initials(home)}</span>
@@ -71,8 +87,8 @@ export function PublicFixturesPage() {
                       )}
                     </div>
                     <span className={`status-pill ${statusTone}`}>
-                      {m.status === 'LIVE' && <span className="live-dot" aria-hidden />}
-                      {STATUS_LABEL[m.status] ?? m.status}
+                      {isMatchLive && <span className="live-dot" aria-hidden />}
+                      {VIEWER_STATUS_LABEL[m.status] ?? m.status}
                     </span>
                   </div>
 
@@ -81,18 +97,17 @@ export function PublicFixturesPage() {
                     {m.date && <span className="mc-meta-chip mc-mono">{m.date}{m.time ? ` · ${m.time}` : ''}</span>}
                     {!m.date && m.time && <span className="mc-meta-chip mc-mono">{m.time}</span>}
                     {m.court && <span className="mc-meta-chip">{m.court}</span>}
-                    {m.lineupSet && <span className="status-pill ok">Lineups set</span>}
                     {m.winnerTeam && <span className="status-pill ok">Winner: {m.winnerTeam.name}</span>}
                   </div>
 
                   {!m.bye && m.id && (
                     <div className="row">
-                      <Link className="button secondary sm"
-                            to={`/v/${encodeURIComponent(code ?? '')}/matches/${m.id}`}>
-                        Scorecard
+                      <Link className={isMatchLive ? 'button sm' : 'button secondary sm'}
+                            to={`/v/${enc}/matches/${m.id}`}>
+                        {isMatchLive ? 'Watch live →' : 'Scorecard'}
                       </Link>
                       <Link className="button secondary sm"
-                            to={`/v/${encodeURIComponent(code ?? '')}/big-screen?matchId=${m.id}`}>
+                            to={`/v/${enc}/big-screen?matchId=${m.id}`}>
                         Big screen
                       </Link>
                     </div>

@@ -16,7 +16,7 @@ public final class OverHistory {
             if (ball.voided()) {
                 continue;
             }
-            if (ball.overNumber() > lastOver) {
+            if (ball.overNumber() >= lastOver) {
                 lastOver = ball.overNumber();
                 bowler = ball.bowlerId();
             }

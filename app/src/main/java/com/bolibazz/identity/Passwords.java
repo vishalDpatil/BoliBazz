@@ -1,5 +1,6 @@
 package com.bolibazz.identity;
 
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Locale;
 import java.util.Optional;
@@ -30,7 +31,7 @@ public final class Passwords {
             return Optional.of(Violation.of("newPassword", "PASSWORD_TOO_SHORT",
                     "Use at least " + MIN_LENGTH + " characters."));
         }
-        if (password.length() > MAX_LENGTH) {
+        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_LENGTH) {
             return Optional.of(Violation.of("newPassword", "PASSWORD_TOO_LONG",
                     "Use at most " + MAX_LENGTH + " characters."));
         }

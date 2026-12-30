@@ -41,6 +41,12 @@ public class TournamentRepository {
                 .param("id", id).param("owner", ownerId).query(TournamentRepository::map).optional();
     }
 
+    /** Platform admin read-only lookup (callers must check {@code user.platformAdmin()}). */
+    public Optional<TournamentRow> findById(UUID id) {
+        return jdbc.sql("SELECT " + COLS + " FROM tournament WHERE id = :id")
+                .param("id", id).query(TournamentRepository::map).optional();
+    }
+
     /** Same as findOwned, but locks the row for the rest of the transaction (serializes edits). */
     public Optional<TournamentRow> findOwnedForUpdate(UUID id, UUID ownerId) {
         return jdbc.sql("SELECT " + COLS + " FROM tournament WHERE id = :id AND owner_id = :owner FOR UPDATE")

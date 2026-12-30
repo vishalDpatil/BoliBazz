@@ -19,4 +19,13 @@ describe('big screen text', () => {
   it('AC_DSP_04_automaticSaleBanner', () => {
     expect(bannerText({ type: 'AUTOMATIC_SALE', teamName: 'Titans', amount: 500 })).toBe('Automatic sale – Titans – 500');
   });
+  it('covers remaining setProgressText and bannerText variants', () => {
+    expect(setProgressText(2, null)).toBe('Round 2');
+    expect(setProgressText(1, { role: null, left: 2, total: 4 })).toBe('Round 1 · Set · 2 of 4 left');
+    expect(setProgressText(1, { role: 'CUSTOM', left: 1, total: 3 })).toBe('Round 1 · CUSTOM · 1 of 3 left');
+    expect(bannerText({ type: 'UNSOLD', applicantName: 'Smith' })).toBe('Unsold – Smith');
+    expect(bannerText({ type: 'TOPUP', teamName: 'Kings' })).toBe('Top-up activated – Kings');
+    expect(bannerText({ type: 'AUCTION_STARTED' })).toBe('Auction started');
+    expect(bannerText({ type: 'OTHER' })).toBe('OTHER');
+  });
 });

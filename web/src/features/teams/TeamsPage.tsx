@@ -2,12 +2,15 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, upload, type Team } from '../../api';
-import { TeamBadge } from '../../shared/ui/components';
+import { QueryErrorNotice, TeamBadge } from '../../shared/ui/components';
 
 export function TeamsPage() {
   const { tid } = useParams();
   const teams = useQuery({ queryKey: ['teams', tid], queryFn: () => api<Team[]>(`/api/v1/tournaments/${tid}/teams`) });
-  if (!teams.data) return <p className="muted">Loading teams…</p>;
+  if (!teams.data) {
+    if (teams.error) return <QueryErrorNotice error={teams.error} fallback="Could not load teams." retry={teams.refetch} />;
+    return <p className="muted">Loading teams…</p>;
+  }
   const logoCount = teams.data.filter((t) => !!t.logoUrl).length;
   return (
     <div className="screen teams-screen">
@@ -139,8 +142,13 @@ function TeamRow({ tid, team }: { tid: string; team: Team }) {
         </label>
         {team.logoUrl && (
           <button className="secondary" onClick={async () => {
-            await api(`/api/v1/tournaments/${tid}/teams/${team.id}/logo`, { method: 'DELETE' });
-            qc.invalidateQueries({ queryKey: ['teams', tid] });
+            setError(null);
+            try {
+              await api(`/api/v1/tournaments/${tid}/teams/${team.id}/logo`, { method: 'DELETE' });
+              qc.invalidateQueries({ queryKey: ['teams', tid] });
+            } catch (err) {
+              setError(err instanceof ApiError ? err.message : 'Could not remove logo.');
+            }
           }}>Remove logo</button>
         )}
         {saved && !dirty && <span className="tick">✓ Saved</span>}

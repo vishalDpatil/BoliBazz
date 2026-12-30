@@ -22,13 +22,15 @@ public class MatchRepository {
                            String slotLabel, UUID homeTeamId, UUID awayTeamId, String homePlaceholder,
                            String awayPlaceholder, boolean bye, LocalDate scheduledDate, LocalTime scheduledTime,
                            String court, String status, UUID winnerTeamId, String walkoverReason,
-                           UUID repeatBowlerTeamId, Instant lineupLockedAt, int version) {
+                           UUID repeatBowlerTeamId, Instant lineupLockedAt, int version,
+                           Integer matchOrder, boolean rescheduled, String rescheduleReason) {
     }
 
     private static final String COLS = """
             id, tournament_id, stage, round_robin_round, knockout_round, slot_label, home_team_id, away_team_id,
             home_placeholder, away_placeholder, bye, scheduled_date, scheduled_time, court, status, winner_team_id,
-            walkover_reason, repeat_bowler_team_id, lineup_locked_at, version""";
+            walkover_reason, repeat_bowler_team_id, lineup_locked_at, version,
+            match_order, rescheduled, reschedule_reason""";
 
     private final JdbcClient jdbc;
 
@@ -60,8 +62,29 @@ public class MatchRepository {
 
     public List<MatchRow> list(UUID tid) {
         return jdbc.sql("SELECT " + COLS + " FROM match WHERE tournament_id = :tid "
-                        + "ORDER BY stage, round_robin_round NULLS LAST, knockout_round NULLS LAST, slot_label NULLS LAST")
+                        + "ORDER BY match_order NULLS LAST, "
+                        + "CASE stage WHEN 'LEAGUE' THEN 1 WHEN 'KNOCKOUT' THEN 2 WHEN 'PLAYOFF' THEN 3 ELSE 4 END, "
+                        + "round_robin_round NULLS LAST, knockout_round NULLS LAST, slot_label NULLS LAST, id")
                 .param("tid", tid).query(MatchRepository::map).list();
+    }
+
+    public void setMatchOrder(UUID tid, UUID id, int order) {
+        jdbc.sql("UPDATE match SET match_order = :order, updated_at = now() WHERE tournament_id = :tid AND id = :id")
+                .param("order", order).param("tid", tid).param("id", id).update();
+    }
+
+    public boolean reschedule(UUID tid, UUID id, LocalDate date, LocalTime time, String court, String reason,
+                              int expectedVersion) {
+        return jdbc.sql("""
+                UPDATE match SET scheduled_date = :date, scheduled_time = :time, court = :court,
+                                rescheduled = true, reschedule_reason = :reason,
+                                updated_at = now(), version = version + 1
+                WHERE tournament_id = :tid AND id = :id AND version = :v""")
+                .param("date", date == null ? null : Date.valueOf(date))
+                .param("time", time == null ? null : Time.valueOf(time))
+                .param("court", court)
+                .param("reason", reason)
+                .param("tid", tid).param("id", id).param("v", expectedVersion).update() == 1;
     }
 
     /** True once any match has moved past SCHEDULED - a regenerate must not silently discard recorded work. */
@@ -141,6 +164,7 @@ public class MatchRepository {
                 date == null ? null : date.toLocalDate(), time == null ? null : time.toLocalTime(),
                 rs.getString("court"), rs.getString("status"), (UUID) rs.getObject("winner_team_id"),
                 rs.getString("walkover_reason"), (UUID) rs.getObject("repeat_bowler_team_id"),
-                lineupLockedAt == null ? null : lineupLockedAt.toInstant(), rs.getInt("version"));
+                lineupLockedAt == null ? null : lineupLockedAt.toInstant(), rs.getInt("version"),
+                (Integer) rs.getObject("match_order"), rs.getBoolean("rescheduled"), rs.getString("reschedule_reason"));
     }
 }

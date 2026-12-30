@@ -124,7 +124,7 @@ export function AuctionHistoryPage() {
                       </td>
                       <td>{details || <span className="muted">—</span>}</td>
                       <td className="num mono-num">
-                        {e.amount != null ? `₹${e.amount}` : <span className="muted">—</span>}
+                        {e.amount != null ? `${e.amount.toLocaleString('en-IN')} pts` : <span className="muted">—</span>}
                       </td>
                       <td className="num muted" style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
                         {new Date(e.at).toLocaleString('en-IN')}

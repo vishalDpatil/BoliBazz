@@ -37,4 +37,10 @@ public class AppConfig {
     FailureRateLimiter registrationLimiter(@Value("${bolibazz.registration.max-submissions-per-minute:5}") int limit, Clock clock) {
         return new FailureRateLimiter(limit, 60_000, clock);
     }
+
+    /** Forgot-password requests and reset-token checks per client address per minute. */
+    @Bean
+    FailureRateLimiter passwordResetLimiter(@Value("${bolibazz.auth.max-reset-requests-per-minute:10}") int limit, Clock clock) {
+        return new FailureRateLimiter(limit, 60_000, clock);
+    }
 }

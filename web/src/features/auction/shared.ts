@@ -55,27 +55,33 @@ export function usePolling<T extends { latestSeq: number; events?: E[] }, E>(
   const [data, setData] = useState<T | null>(null);
   const [newEvents, setNewEvents] = useState<E[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const seqRef = useRef(0);
+  const seqRef = useRef<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    let fetching = false;
     async function tick() {
+      if (fetching) return;
+      fetching = true;
       try {
-        const firstFetch = seqRef.current === 0;
-        const r = await fetcher(seqRef.current);
+        const previousSeq = seqRef.current;
+        const r = await fetcher(previousSeq ?? 0);
         if (cancelled) return;
         seqRef.current = r.latestSeq;
         setError(null);
         setData(r);
-        setNewEvents(firstFetch ? [] : (r.events ?? []));
+        setNewEvents(previousSeq === null ? [] : (r.events ?? []));
       } catch (e) {
         if (!cancelled && fallback && isAuctionNotStarted(e)) {
+          seqRef.current = 0;
           setError(null);
           setData(fallback());
           setNewEvents([]);
         } else if (!cancelled) {
           setError('Lost connection to the server. Retrying…');
         }
+      } finally {
+        fetching = false;
       }
     }
     tick();

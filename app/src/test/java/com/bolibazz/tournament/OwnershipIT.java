@@ -168,16 +168,76 @@ class OwnershipIT extends IntegrationTest {
     }
 
     @Test
-    void temporaryPasswordMustBeChangedBeforeAnythingElse() {
-        String username = "temp-" + UUID.randomUUID().toString().substring(0, 8);
-        String temp = admin().post("/api/v1/admin/organizers", "{\"username\":\"" + username + "\",\"displayName\":\"Temp\"}")
-                .expect(201).json().get("temporaryPassword").asString();
+    void AC_ACC_12_setupLinkCreatesAccountAndCanOnlyBeUsedOnce() {
+        String username = "setup-" + UUID.randomUUID().toString().substring(0, 8);
+        ApiClient.Response created = admin().post("/api/v1/admin/organizers",
+                "{\"username\":\"" + username + "\",\"displayName\":\"Setup User\"}").expect(201);
+        String path = created.json().get("path").asString();
+        assertThat(path).startsWith("/set-password?token=");
+        assertThat(created.json().has("temporaryPassword")).isFalse();
+        String token = path.substring(path.indexOf("token=") + "token=".length());
+
         ApiClient c = anonymous();
-        assertThat(c.post("/api/v1/auth/login", "{\"username\":\"" + username + "\",\"password\":\"" + temp + "\"}")
-                .expect(200).json().get("mustChangePassword").asBoolean()).isTrue();
-        ApiClient.Response blocked = c.get("/api/v1/tournaments");
-        assertThat(blocked.status()).isEqualTo(403);
-        assertThat(blocked.code()).isEqualTo("PASSWORD_CHANGE_REQUIRED");
+        ApiClient.Response info = c.get("/api/v1/auth/password-action?token=" + token).expect(200);
+        assertThat(info.json().get("username").asString()).isEqualTo(username);
+        assertThat(info.json().get("purpose").asString()).isEqualTo("SETUP");
+
+        String password = "setup-strong-pass-1";
+        c.post("/api/v1/auth/password-action/complete",
+                "{\"token\":\"" + token + "\",\"newPassword\":\"" + password + "\"}").expect(204);
+        // Reusing the same link fails with 410 TOKEN_USED.
+        ApiClient.Response reused = c.post("/api/v1/auth/password-action/complete",
+                "{\"token\":\"" + token + "\",\"newPassword\":\"another-strong-pass-2\"}");
+        assertThat(reused.status()).isEqualTo(410);
+        assertThat(reused.code()).isEqualTo("TOKEN_USED");
+        // Organizer can now sign in without a forced password change.
+        ApiClient.Response login = c.post("/api/v1/auth/login",
+                "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}").expect(200);
+        assertThat(login.json().get("mustChangePassword").asBoolean()).isFalse();
+    }
+
+    @Test
+    void AC_ACC_11_adminCannotCreateOrListTournamentsOrTemplates() {
+        ApiClient a = admin();
+        assertThat(a.get("/api/v1/tournaments").status()).isEqualTo(403);
+        assertThat(a.post("/api/v1/tournaments", "{\"name\":\"Forbidden Cup\"}",
+                "Idempotency-Key", UUID.randomUUID().toString()).status()).isEqualTo(403);
+        assertThat(a.get("/api/v1/templates").status()).isEqualTo(403);
+    }
+
+    @Test
+    void AC_ACC_13_forgotPasswordRequestAndAdminResetLinkFlowWorks() {
+        Organizer vikas = newOrganizer("vikas");
+        // Unknown user gets the exact same generic 202 response.
+        ApiClient.Response unknown = anonymous().post("/api/v1/auth/forgot-password",
+                "{\"username\":\"nobody-here\"}").expect(202);
+        ApiClient.Response known = anonymous().post("/api/v1/auth/forgot-password",
+                "{\"username\":\"" + vikas.username() + "\"}").expect(202);
+        assertThat(unknown.json().get("message")).isEqualTo(known.json().get("message"));
+
+        // Admin sees the pending request and issues a one-time reset link.
+        String requestsJson = admin().get("/api/v1/admin/password-reset-requests").expect(200).body();
+        assertThat(requestsJson).contains(vikas.username());
+        String reqId = jdbc.sql("SELECT id FROM password_reset_request WHERE user_id = :u AND status = 'PENDING'")
+                .param("u", vikas.id()).query(UUID.class).single().toString();
+        ApiClient.Response link = admin().post("/api/v1/admin/password-reset-requests/" + reqId + "/reset", null).expect(200);
+        String path = link.json().get("path").asString();
+        String token = path.substring(path.indexOf("token=") + "token=".length());
+
+        // Old session ended immediately and request is no longer pending.
+        assertThat(vikas.api().get("/api/v1/tournaments").code()).isEqualTo("SESSION_ENDED");
+        assertThat(admin().get("/api/v1/admin/password-reset-requests").expect(200).body()).doesNotContain(vikas.username());
+
+        // Resetting the platform admin via organizer endpoint is blocked.
+        UUID adminId = jdbc.sql("SELECT id FROM app_user WHERE is_platform_admin = true LIMIT 1").query(UUID.class).single();
+        assertThat(admin().post("/api/v1/admin/organizers/" + adminId + "/reset-password", null).status()).isEqualTo(422);
+
+        // Organizer sets a new password via the link and signs in.
+        String newPw = "fresh-captain-pass-9";
+        anonymous().post("/api/v1/auth/password-action/complete",
+                "{\"token\":\"" + token + "\",\"newPassword\":\"" + newPw + "\"}").expect(204);
+        anonymous().post("/api/v1/auth/login",
+                "{\"username\":\"" + vikas.username() + "\",\"password\":\"" + newPw + "\"}").expect(200);
     }
 
     @Test
@@ -211,7 +271,8 @@ class OwnershipIT extends IntegrationTest {
     void passwordResetEndsTheOldSession() {
         Organizer vikas = newOrganizer("vikas");
         vikas.api().get("/api/v1/tournaments").expect(200);
-        admin().post("/api/v1/admin/organizers/" + vikas.id() + "/reset-password", null).expect(200);
+        ApiClient.Response link = admin().post("/api/v1/admin/organizers/" + vikas.id() + "/reset-password", null).expect(200);
+        assertThat(link.json().get("path").asString()).startsWith("/set-password?token=");
         ApiClient.Response r = vikas.api().get("/api/v1/tournaments");
         assertThat(r.status()).isEqualTo(401);
         assertThat(r.code()).isEqualTo("SESSION_ENDED");

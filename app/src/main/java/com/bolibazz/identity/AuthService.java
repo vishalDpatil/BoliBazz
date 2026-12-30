@@ -4,6 +4,15 @@ import com.bolibazz.shared.ApiException;
 import com.bolibazz.shared.Audit;
 import com.bolibazz.shared.Ids;
 import com.bolibazz.shared.Violation;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -18,17 +27,24 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthService {
 
     private static final String USERNAME_PATTERN = "^[a-z0-9._-]{3,30}$";
+    private static final Duration ACTION_LINK_TTL = Duration.ofHours(24);
+    private static final SecureRandom TOKEN_RANDOM = new SecureRandom();
 
     private final UserRepository users;
+    private final PasswordActionRepository passwordActions;
     private final PasswordEncoder encoder;
     private final Audit audit;
     private final PasswordCheck passwords;
+    private final Clock clock;
 
-    public AuthService(UserRepository users, PasswordEncoder encoder, Audit audit, PasswordCheck passwords) {
+    public AuthService(UserRepository users, PasswordActionRepository passwordActions, PasswordEncoder encoder,
+                       Audit audit, PasswordCheck passwords, Clock clock) {
         this.users = users;
+        this.passwordActions = passwordActions;
         this.encoder = encoder;
         this.audit = audit;
         this.passwords = passwords;
+        this.clock = clock;
     }
 
     /** Checks the password. Failure counts are saved even though the request is refused. */
@@ -69,11 +85,14 @@ public class AuthService {
         return version;
     }
 
-    public record CreatedAccount(UUID id, String username, String temporaryPassword) {
+    public record ActionLink(UUID id, String username, String purpose, String path, Instant expiresAt) {
+    }
+
+    public record ActionInfo(String username, String purpose, Instant expiresAt) {
     }
 
     @Transactional
-    public CreatedAccount createOrganizer(UUID adminId, String username, String displayName, String phone) {
+    public ActionLink createOrganizer(UUID adminId, String username, String displayName, String phone) {
         String u = username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
         if (!u.matches(USERNAME_PATTERN)) {
             throw invalid("username", "USERNAME_INVALID",
@@ -86,22 +105,148 @@ public class AuthService {
         if (users.findByUsername(u).isPresent()) {
             throw invalid("username", "USERNAME_TAKEN", "The username " + u + " is already taken.");
         }
-        String temp = Passwords.temporary();
         UUID id = Ids.newId();
-        users.insert(id, u, name, blankToNull(phone), encoder.encode(temp), false);
+        // Store an unguessable random password hash; the organizer sets their real password via the one-time setup link.
+        users.insert(id, u, name, blankToNull(phone), encoder.encode(newRawToken()), false);
         audit.record(null, Audit.Actor.ADMIN, adminId, "ORGANIZER_CREATED", "app_user", id, null,
                 Map.of("username", u, "displayName", name));
-        return new CreatedAccount(id, u, temp);
+        return issueActionLink(adminId, id, u, "SETUP");
     }
 
     @Transactional
-    public CreatedAccount resetPassword(UUID adminId, UUID organizerId) {
+    public ActionLink resetPassword(UUID adminId, UUID organizerId) {
         UserAccount account = users.findById(organizerId)
                 .orElseThrow(() -> ApiException.notFound("ORGANIZER_NOT_FOUND", "Organizer not found."));
-        String temp = Passwords.temporary();
-        users.changePassword(organizerId, encoder.encode(temp), true);
+        if (account.platformAdmin()) {
+            throw ApiException.unprocessable("CANNOT_RESET_ADMIN",
+                    "The platform admin account can't be reset from the organizer list.");
+        }
+        if (!"ACTIVE".equals(account.status())) {
+            throw ApiException.unprocessable("ACCOUNT_DISABLED",
+                    "Enable this organizer before resetting their password.");
+        }
+        // Immediately end all open sessions and invalidate any prior password.
+        users.changePassword(organizerId, encoder.encode(newRawToken()), true);
+        passwordActions.resolvePendingRequestsForUser(organizerId, adminId);
         audit.record(null, Audit.Actor.ADMIN, adminId, "PASSWORD_RESET", "app_user", organizerId, null, null);
-        return new CreatedAccount(organizerId, account.username(), temp);
+        return issueActionLink(adminId, organizerId, account.username(), "RESET");
+    }
+
+    /** Public forgot-password submission: always returns quietly to prevent username enumeration. */
+    @Transactional
+    public void requestPasswordReset(String username) {
+        String u = username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
+        if (u.isEmpty()) {
+            return;
+        }
+        Optional<UserAccount> found = users.findByUsername(u);
+        if (found.isEmpty()) {
+            return;
+        }
+        UserAccount account = found.get();
+        if (account.platformAdmin() || !"ACTIVE".equals(account.status())) {
+            return;
+        }
+        if (passwordActions.hasPendingRequest(account.id())) {
+            return;
+        }
+        UUID reqId = Ids.newId();
+        if (passwordActions.insertResetRequestIfNonePending(reqId, account.id(), u) > 0) {
+            audit.record(null, Audit.Actor.ORGANIZER, account.id(), "PASSWORD_RESET_REQUESTED",
+                    "password_reset_request", reqId, null, Map.of("username", account.username()));
+        }
+    }
+
+    public List<PasswordActionRepository.ResetRequestRow> listPendingResetRequests() {
+        return passwordActions.listPendingRequests();
+    }
+
+    @Transactional
+    public ActionLink resolveResetRequest(UUID adminId, UUID requestId) {
+        PasswordActionRepository.ResetRequestRow req = passwordActions.findPendingRequestById(requestId)
+                .orElseThrow(() -> ApiException.notFound("RESET_REQUEST_NOT_FOUND", "Reset request not found."));
+        return resetPassword(adminId, req.userId());
+    }
+
+    @Transactional
+    public void dismissResetRequest(UUID adminId, UUID requestId) {
+        int updated = passwordActions.dismissRequest(requestId, adminId);
+        if (updated == 0) {
+            throw ApiException.notFound("RESET_REQUEST_NOT_FOUND", "Reset request not found.");
+        }
+        audit.record(null, Audit.Actor.ADMIN, adminId, "PASSWORD_RESET_DISMISSED",
+                "password_reset_request", requestId, null, null);
+    }
+
+    public ActionInfo inspectPasswordAction(String rawToken) {
+        TokenContext ctx = validateActionToken(rawToken);
+        return new ActionInfo(ctx.account().username(), ctx.token().purpose(), ctx.token().expiresAt());
+    }
+
+    @Transactional
+    public void completePasswordAction(String rawToken, String newPassword) {
+        TokenContext ctx = validateActionToken(rawToken);
+        Passwords.check(newPassword, ctx.account().username()).ifPresent(v -> {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, v.code(), v.message(), List.of(v), Map.of());
+        });
+        if (passwordActions.markTokenUsed(ctx.token().id(), clock.instant()) == 0) {
+            throw new ApiException(HttpStatus.GONE, "TOKEN_USED",
+                    "This link has already been used or expired. Ask the admin for a new link.");
+        }
+        users.changePassword(ctx.account().id(), encoder.encode(newPassword), false);
+        passwordActions.resolvePendingRequestsForUser(ctx.account().id(), null);
+        audit.record(null, ctx.account().platformAdmin() ? Audit.Actor.ADMIN : Audit.Actor.ORGANIZER, ctx.account().id(),
+                "SETUP".equals(ctx.token().purpose()) ? "PASSWORD_SET_VIA_LINK" : "PASSWORD_RESET_VIA_LINK",
+                "app_user", ctx.account().id(), null, null);
+    }
+
+    private record TokenContext(PasswordActionRepository.TokenRow token, UserAccount account) {
+    }
+
+    private TokenContext validateActionToken(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            throw ApiException.notFound("TOKEN_INVALID", "This link is invalid. Ask the admin for a new link.");
+        }
+        PasswordActionRepository.TokenRow token = passwordActions.findTokenByHash(sha256Hex(rawToken.trim()))
+                .orElseThrow(() -> ApiException.notFound("TOKEN_INVALID", "This link is invalid. Ask the admin for a new link."));
+        if (token.usedAt() != null) {
+            throw new ApiException(HttpStatus.GONE, "TOKEN_USED",
+                    "This link has already been used. Ask the admin for a new link.");
+        }
+        if (token.expiresAt().isBefore(clock.instant())) {
+            throw new ApiException(HttpStatus.GONE, "TOKEN_EXPIRED",
+                    "This link has expired. Ask the admin for a new link.");
+        }
+        UserAccount account = users.findById(token.userId())
+                .orElseThrow(() -> ApiException.notFound("TOKEN_INVALID", "This link is invalid. Ask the admin for a new link."));
+        if (!"ACTIVE".equals(account.status())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_DISABLED",
+                    "This account is disabled. Contact the platform admin.");
+        }
+        return new TokenContext(token, account);
+    }
+
+    private ActionLink issueActionLink(UUID adminId, UUID userId, String username, String purpose) {
+        passwordActions.invalidateOpenTokens(userId);
+        String raw = newRawToken();
+        Instant expiresAt = clock.instant().plus(ACTION_LINK_TTL);
+        passwordActions.insertToken(Ids.newId(), userId, sha256Hex(raw), purpose, expiresAt, adminId);
+        return new ActionLink(userId, username, purpose, "/set-password?token=" + raw, expiresAt);
+    }
+
+    private static String newRawToken() {
+        byte[] bytes = new byte[32];
+        TOKEN_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private static String sha256Hex(String value) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(md.digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 not available", e);
+        }
     }
 
     @Transactional

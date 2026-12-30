@@ -20,7 +20,8 @@ public final class PublicFixtureDtos {
     public record PublicMatchView(UUID id, String stage, Integer round, String slotLabel, PublicMatchTeamRef homeTeam,
                                   String homePlaceholder, PublicMatchTeamRef awayTeam, String awayPlaceholder,
                                   boolean bye, LocalDate date, LocalTime time, String court, String status,
-                                  PublicMatchTeamRef winnerTeam, String walkoverReason, boolean lineupSet) {
+                                  PublicMatchTeamRef winnerTeam, String walkoverReason, boolean lineupSet,
+                                  Integer matchOrder, boolean rescheduled, String rescheduleReason) {
     }
 
     public record PublicFixturesView(List<PublicMatchView> matches) {

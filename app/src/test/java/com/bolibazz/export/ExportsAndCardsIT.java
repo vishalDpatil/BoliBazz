@@ -110,7 +110,7 @@ public class ExportsAndCardsIT extends AuctionTestSupport {
             // At least one approved player row + Size Summary table
             assertThat(sheet.getRow(3).getCell(0).getStringCellValue()).isNotBlank();
             assertThat(sheet.getRow(3).getCell(1).getStringCellValue()).isEqualTo("Unassigned");
-            assertThat(sheet.getRow(3).getCell(3).getStringCellValue()).isIn("S", "M", "L", "XL");
+            assertThat(Integer.parseInt(sheet.getRow(3).getCell(3).getStringCellValue())).isBetween(24, 58).isEven();
 
             boolean foundSummary = false;
             for (int r = 4; r <= sheet.getLastRowNum(); r++) {

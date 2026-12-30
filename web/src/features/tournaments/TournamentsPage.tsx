@@ -2,13 +2,11 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError, newKey, type TemplateSummary, type TournamentDetail, type TournamentSummary } from '../../api';
-import { useMe } from '../auth/useMe';
 import { BrandMark, SignOutButton } from '../../shared/ui/components';
 
 type SourceType = 'DEFAULTS' | 'TOURNAMENT' | 'TEMPLATE';
 
 export function TournamentsPage() {
-  const me = useMe();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [archived, setArchived] = useState(false);
@@ -47,7 +45,6 @@ export function TournamentsPage() {
   const options = sourceType === 'TOURNAMENT'
     ? (all.data ?? []).map((t) => ({ id: t.id, label: t.name }))
     : (templates.data ?? []).map((t) => ({ id: t.id, label: `${t.name} (${t.summary})` }));
-  const isAdmin = me.data?.roles.includes('PLATFORM_ADMIN');
 
   return (
     <>
@@ -56,7 +53,7 @@ export function TournamentsPage() {
           <BrandMark />
           <div className="row">
             <Link className="button secondary sm" to="/templates">Templates</Link>
-            {isAdmin && <Link className="button secondary sm" to="/admin">Admin</Link>}
+            <Link className="button secondary sm" to="/change-password">Change password</Link>
             <SignOutButton />
           </div>
         </div>

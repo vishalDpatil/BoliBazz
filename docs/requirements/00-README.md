@@ -72,3 +72,10 @@ Accepting the package also accepts the recommendations for any P-15 to P-21 item
 ## Change control
 
 After approval, any rule change gets a new decision-log entry, and the old rule is marked Superseded. Every affected business rule, workflow, edge case and acceptance criterion is updated in the same change.
+
+## Updates since version 1.2
+
+See [../decision-log.md](../decision-log.md) for all decisions recorded after approval (`C-50` through `C-75`), including:
+
+- **C-51 & C-75:** Invite-only organizer accounts, strict platform admin vs organizer role separation, one-time 24-hour setup/reset URLs (`/set-password?token=...`), and the organizer forgot-password request queue (`/forgot-password` → `/admin`).
+- **C-69 – C-72:** Closed `O-12` through `O-15` (short-handed bowling pattern, correction voiding/reopening, single live match per scorer login).

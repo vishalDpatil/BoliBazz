@@ -77,6 +77,10 @@ public class ApplicantService {
         requireSkill(declaredBatting, declaredBowling);
         String submittedBy = "HELPER".equalsIgnoreCase(rawSubmittedBy) ? "HELPER" : "SELF";
         String jerseySize = cleanJerseySize(rawJerseySize);
+        if (applicants.existsActiveByNameAndPhone(t.id(), name, phone)) {
+            throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE_APPLICANT",
+                    "A player with this name and phone number is already registered for this tournament.");
+        }
         if (r.photoRequired() && (photo == null || photo.length == 0)) {
             throw ApiException.unprocessable("PHOTO_REQUIRED", "Add a photo to submit your application.");
         }
@@ -129,6 +133,82 @@ public class ApplicantService {
     public ApplicantView get(SessionUser user, UUID tid, UUID id) {
         tournamentService.owned(user, tid);
         return view(applicants.find(tid, id).orElseThrow(ApplicantService::notFound));
+    }
+
+    @Transactional
+    public ApplicantView create(SessionUser user, UUID tid, CreateApplicantRequest body) {
+        TournamentRow t = tournamentService.ownedForUpdate(user, tid);
+        TournamentService.requireNotArchived(t);
+        String name = cleanName(body == null ? null : body.name());
+        String phone = cleanPhone(body == null ? null : body.phone());
+        boolean bat = body != null && Boolean.TRUE.equals(body.declaredBatting());
+        boolean bowl = body != null && Boolean.TRUE.equals(body.declaredBowling());
+        requireSkill(bat, bowl);
+        String jerseySize = cleanJerseySize(body == null ? null : body.jerseySize());
+        if (applicants.existsActiveByNameAndPhone(tid, name, phone)) {
+            throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE_APPLICANT",
+                    "A player with this name and phone number is already registered for this tournament.");
+        }
+        UUID id = Ids.newId();
+        applicants.insert(id, tid, name, phone, bat, bowl, "HELPER", jerseySize);
+        audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "APPLICANT_SUBMITTED", "applicant", id, null,
+                Map.of("name", name, "submittedBy", "HELPER"));
+        return view(applicants.find(tid, id).orElseThrow());
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] excelTemplate(SessionUser user, UUID tid) {
+        tournamentService.owned(user, tid);
+        return ApplicantExcel.templateBytes();
+    }
+
+    @Transactional
+    public ImportApplicantsResult importExcel(SessionUser user, UUID tid, byte[] fileBytes) {
+        TournamentRow t = tournamentService.ownedForUpdate(user, tid);
+        TournamentService.requireNotArchived(t);
+        List<ApplicantExcel.RawPlayerRow> rows = ApplicantExcel.parse(fileBytes);
+        int imported = 0;
+        int skipped = 0;
+        List<ImportRowError> errors = new ArrayList<>();
+        for (ApplicantExcel.RawPlayerRow row : rows) {
+            try {
+                String name = cleanName(row.name());
+                boolean[] skills = ApplicantExcel.parseRole(row.role());
+                boolean bat = skills[0];
+                boolean bowl = skills[1];
+                String jerseySize = cleanJerseySize(row.jerseySize());
+                String phone = ApplicantExcel.placeholderPhone(name);
+                if (applicants.existsActiveByNameAndPhone(tid, name, phone)) {
+                    skipped++;
+                    errors.add(new ImportRowError(row.rowNumber(), name, "Already registered with this name."));
+                    continue;
+                }
+                UUID id = Ids.newId();
+                applicants.insert(id, tid, name, phone, bat, bowl, "HELPER", jerseySize);
+                if (row.basePrice() != null && !row.basePrice().isBlank()) {
+                    try {
+                        int price = Integer.parseInt(row.basePrice().trim().replaceAll(",", ""));
+                        if (price > 0) {
+                            boolean exists = priceGroups.list(tid).stream().anyMatch(g -> g.price() == price);
+                            if (!exists) {
+                                priceGroups.insert(Ids.newId(), tid, "Base " + price, price);
+                            }
+                        }
+                    } catch (NumberFormatException ignored) {
+                        // Optional base price: ignore non-numeric text instead of rejecting the player row.
+                    }
+                }
+                imported++;
+            } catch (ApiException e) {
+                skipped++;
+                errors.add(new ImportRowError(row.rowNumber(), row.name(), e.getMessage()));
+            }
+        }
+        if (imported > 0) {
+            audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "APPLICANTS_IMPORTED", "tournament", tid, null,
+                    Map.of("importedCount", imported, "skippedCount", skipped));
+        }
+        return new ImportApplicantsResult(imported, skipped, errors);
     }
 
     @Transactional
@@ -434,7 +514,11 @@ public class ApplicantService {
 
     private TournamentRow byToken(String token) {
         String t = token == null ? "" : token.trim();
-        return tournaments.findByRegistrationToken(t).orElseThrow(ApplicantService::invalidToken);
+        TournamentRow row = tournaments.findByRegistrationToken(t).orElseThrow(ApplicantService::invalidToken);
+        if ("ARCHIVED".equals(row.status())) {
+            throw invalidToken();
+        }
+        return row;
     }
 
     private Rules currentRules(UUID tid) {
@@ -452,16 +536,25 @@ public class ApplicantService {
 
     static String cleanJerseySize(String raw) {
         if (raw == null || raw.isBlank()) {
-            return "M";
+            return "38";
         }
-        String s = raw.trim().toUpperCase(Locale.ROOT);
-        if (s.length() > 8) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "JERSEY_SIZE_INVALID",
-                    "Jersey size must be at most 8 characters.",
-                    List.of(Violation.of("jerseySize", "JERSEY_SIZE_INVALID", "Jersey size must be at most 8 characters.")),
-                    Map.of());
+        String s = raw.trim();
+        int size;
+        try {
+            size = Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            throw invalidJerseySize();
         }
-        return s;
+        if (size < 24 || size > 58 || size % 2 != 0) {
+            throw invalidJerseySize();
+        }
+        return Integer.toString(size);
+    }
+
+    private static ApiException invalidJerseySize() {
+        String msg = "Choose an even jersey size from 24 to 58 (e.g. 24, 26, 28, ..., 58).";
+        return new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "JERSEY_SIZE_INVALID", msg,
+                List.of(Violation.of("jerseySize", "JERSEY_SIZE_INVALID", msg)), Map.of());
     }
 
     static Role parseRole(String raw) {

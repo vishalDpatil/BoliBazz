@@ -78,7 +78,7 @@ public class ScoringViewService {
         boolean repeatBowlerNeeded = isRepeatBowlerConfirmationNeeded(tid, m, innings, rows);
         UUID[] ends = nextEnds(last, isSoloBatterAtCrease(rulesRepo.find(tid).orElseThrow().rules(), innings,
                 rows, m, tid));
-        int oversLimit = m.oversLimit(rulesRepo.find(tid).orElseThrow().rules());
+        int oversLimit = (innings != null && innings.startsWith("SO")) ? 1 : m.oversLimit(rulesRepo.find(tid).orElseThrow().rules());
         return new MatchScoringView(matchId, m.status(), innings, battingTeamId(m, innings),
                 new ScoreView(figures.runs(), figures.wickets(), figures.legalBalls()), target(tid, matchId, innings),
                 ends[0], ends[1], last == null ? null : last.bowlerSquadMemberId(), figures.freeHitPending(),
@@ -90,8 +90,8 @@ public class ScoringViewService {
         matches.find(tid, matchId).orElseThrow(ScoringService::matchNotFound);
         return deliveries.byMatch(tid, matchId).stream()
                 .map(r -> new DeliveryView(r.id(), r.innings(), r.overNumber(), r.ballInOver(), r.sequence(), r.outcome(),
-                        r.runsBatter(), r.runsExtra(), r.isLegal(), r.freeHit(), r.dismissedSquadMemberId(),
-                        r.dismissalType(), r.voided(), r.enteredBy()))
+                        r.runsBatter(), r.runsExtra(), r.isLegal(), r.freeHit(), r.bowlerSquadMemberId(),
+                        r.dismissedSquadMemberId(), r.dismissalType(), r.voided(), r.enteredBy()))
                 .toList();
     }
 
@@ -110,7 +110,7 @@ public class ScoringViewService {
         UUID striker = last.strikerSquadMemberId();
         UUID non = last.nonStrikerSquadMemberId();
         int running = switch (last.outcome()) {
-            case "RUNS", "NO_BALL" -> last.runsBatter();
+            case "RUNS", "NO_BALL", "WICKET" -> last.runsBatter();
             case "WIDE" -> last.runsExtra() - 1;
             default -> 0;
         };
@@ -139,7 +139,8 @@ public class ScoringViewService {
         }
         UUID battingTeam = battingTeamId(match, innings);
         int lineupSize = battingTeam == null ? 0 : lineups.byMatchAndTeam(tid, match.id(), battingTeam).size();
-        long wickets = rows.stream().filter(row -> !row.voided() && row.dismissedSquadMemberId() != null).count();
+        long wickets = rows.stream().filter(row -> !row.voided() && row.dismissedSquadMemberId() != null
+                && !"RETIRED_HURT".equals(row.outcome())).count();
         return lineupSize >= 2 && wickets == lineupSize - 1L;
     }
 
@@ -185,7 +186,7 @@ public class ScoringViewService {
                 .map(ScoringViewService::shortBallBadge)
                 .toList();
         MatchPlayerCards cards = leaderboards.matchCards(tid, m);
-        int oversLimit = m.oversLimit(rules);
+        int oversLimit = (innings != null && innings.startsWith("SO")) ? 1 : m.oversLimit(rules);
         UUID[] ends = nextEnds(last, isSoloBatterAtCrease(rules, innings, rows, m, tid));
 
         return new PublicMatchScoringView(matchId, m.status(), statusMessage, innings,
@@ -203,6 +204,9 @@ public class ScoringViewService {
     }
 
     private static String shortBallBadge(DeliveryRow d) {
+        if ("RETIRED_HURT".equals(d.outcome())) {
+            return "RH";
+        }
         if (d.dismissedSquadMemberId() != null || "BOX_OUT".equals(d.outcome()) || "WICKET".equals(d.outcome())) {
             return "W";
         }
@@ -218,6 +222,7 @@ public class ScoringViewService {
 
     @Transactional(readOnly = true)
     public List<PublicDeliveryView> publicDeliveries(UUID tid, UUID matchId) {
+        matches.find(tid, matchId).orElseThrow(ScoringService::matchNotFound);
         return deliveries.byMatch(tid, matchId).stream()
                 .map(r -> new PublicDeliveryView(r.id(), r.innings(), r.overNumber(), r.ballInOver(), r.sequence(),
                         r.outcome(), r.runsBatter(), r.runsExtra(), r.isLegal(), r.freeHit(), r.dismissedSquadMemberId(),

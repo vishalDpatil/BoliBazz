@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { api, type SquadView } from '../../api';
+import { QueryErrorNotice } from '../../shared/ui/components';
 import '../scoring/match-center.css';
 
 /** S33: organizer exports (Squads PDF, organizer-only Excel workbook, team & player share cards). */
@@ -60,7 +61,9 @@ export function ExportsPage() {
           <h2 className="mc-display" style={{ margin: 0 }}>Team &amp; player share cards (PNG)</h2>
           <span className="mc-format-badge">PNG</span>
         </div>
-        {!squads.data ? (
+        {!squads.data && squads.error ? (
+          <QueryErrorNotice error={squads.error} fallback="Could not load squads." retry={squads.refetch} />
+        ) : !squads.data ? (
           <p className="muted">Loading squads…</p>
         ) : squads.data.length === 0 ? (
           <p className="muted">No teams available yet.</p>

@@ -5,6 +5,7 @@ import {
   ApiError, api,
   type AuctionStateView, type SquadAlreadyRecorded, type SquadMemberView, type SquadPurseEntryView, type SquadView,
 } from '../../api';
+import { QueryErrorNotice } from '../../shared/ui/components';
 import { ROLE_LABEL } from './shared';
 import { ReplacementDialog } from './ReplacementDialog';
 import './auction.css';
@@ -50,7 +51,10 @@ export function SquadsPage() {
     }
   }
 
-  if (!squads.data) return <p className="muted">Loading squads…</p>;
+  if (!squads.data) {
+    if (squads.error) return <QueryErrorNotice error={squads.error} fallback="Could not load squads." retry={squads.refetch} />;
+    return <p className="muted">Loading squads…</p>;
+  }
 
   return (
     <div className="auction-shell match-ops-screen squads-screen">

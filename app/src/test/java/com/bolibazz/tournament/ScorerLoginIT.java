@@ -128,6 +128,14 @@ class ScorerLoginIT extends IntegrationTest {
                 .isEqualTo("Create the scorer login");
         vikas.api().post("/api/v1/tournaments/" + tid + "/access/scorer", null).expect(201);
         assertThat(vikas.api().get("/api/v1/tournaments/" + tid + "/progress").json().get("nextStep").get("label").asString())
-                .isEqualTo("Share the viewer code. Registrations open in module 2.");
+                .isEqualTo("Open registration or start the auction.");
+    }
+
+    @Test
+    void longTournamentNameSlugDoesNotTruncateMidWord() {
+        Organizer vikas = newOrganizer("vikas");
+        UUID tid = createTournament(vikas.api(), "Mumbai Box Cricket League 2026");
+        JsonNode created = vikas.api().post("/api/v1/tournaments/" + tid + "/access/scorer", null).expect(201).json();
+        assertThat(created.get("username").asString()).startsWith("mumbaiboxcricket-scorer");
     }
 }

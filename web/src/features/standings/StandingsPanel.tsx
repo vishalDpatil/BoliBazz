@@ -44,7 +44,7 @@ export function StandingsAndOutlookPanel({
 
       {drawSection}
 
-      <section className="card table-scroll">
+      <section className="card">
         <div className="row spread" style={{ marginBottom: '0.6rem' }}>
           <div>
             <p className="mc-eyebrow" style={{ margin: 0 }}>Standings</p>
@@ -57,7 +57,10 @@ export function StandingsAndOutlookPanel({
         {standings.rows.length === 0 ? (
           <p className="muted">No teams configured yet.</p>
         ) : (
-          <table className="data-table">
+          <>
+            <p className="muted table-scroll-hint">Swipe table for NRR →</p>
+            <div className="table-scroll">
+              <table className="data-table standings-table">
             <thead>
               <tr>
                 <th>#</th>
@@ -146,6 +149,8 @@ export function StandingsAndOutlookPanel({
               })}
             </tbody>
           </table>
+            </div>
+          </>
         )}
         {standings.rows.length > 0 && (
           <p className="muted" style={{ margin: '0.65rem 0 0', fontSize: '0.78rem' }}>

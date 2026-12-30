@@ -67,6 +67,7 @@ export const SECTIONS: Section[] = [
       { key: 'soloRunCounting', label: 'Solo batter runs', kind: 'select', options: [['ALL', 'Count every completed run'], ['PAIRS_ONLY', 'Completed pairs only']] },
       { key: 'freeHit', label: 'Free hit after a no-ball', kind: 'bool' },
       { key: 'tiePolicy', label: 'Ties', kind: 'select', options: [['LEAGUE_POINT_KNOCKOUT_SUPER_OVER', 'League: 1 point each; knockout: Super Over'], ['SUPER_OVER_ALWAYS', 'Super Over for every tie']] },
+      { key: 'requireOrganizerResultApproval', label: 'Require organizer approval before result is Official', kind: 'bool' },
     ],
   },
   {

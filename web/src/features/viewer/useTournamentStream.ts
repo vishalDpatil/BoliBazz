@@ -46,6 +46,7 @@ export function useTournamentStream(code: string | undefined, tournamentId?: str
       if (matchId) {
         const base = `/api/v1/viewer/${encoded}/matches/${matchId}/scoring`;
         qc.invalidateQueries({ queryKey: ['public-scoring', base] });
+        qc.invalidateQueries({ queryKey: ['public-scoring', code, matchId] });
         qc.invalidateQueries({ queryKey: ['public-deliveries', base] });
       }
     };

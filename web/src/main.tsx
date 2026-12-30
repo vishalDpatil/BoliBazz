@@ -21,5 +21,9 @@ createRoot(document.getElementById('root')!).render(
 
 // PWA: installable app with an offline shell. Production builds only, so `npm run dev` is never cached.
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
+      console.warn('Could not register the BoliBazz service worker.', error);
+    });
+  }, { once: true });
 }

@@ -32,6 +32,6 @@ public record Ball(
     }
 
     public boolean isWicket() {
-        return dismissedSquadMemberId != null;
+        return dismissedSquadMemberId != null && control != Control.RETIRED_HURT;
     }
 }

@@ -24,14 +24,14 @@ public class LeaderboardsIT extends ScoringTestSupport {
         List<UUID> homePlayers = rosterIds(api, base, m.homeTeamId());
         List<UUID> awayPlayers = rosterIds(api, base, m.awayTeamId());
 
-        // Home batter 0 scores 2; away bowler 0 takes a wicket on ball 2 (12 MVP pts).
+        // Home batter 0 scores 2 (stays on strike); away bowler 0 takes a wicket (BOX_OUT) on ball 2 (12 MVP pts).
         ball(api, base, 1, "TWO", awayPlayers.get(0), homePlayers.get(0), homePlayers.get(1));
         api.post(base + "/balls",
                 "{\"ballNumber\":2,\"control\":\"BOX_OUT\",\"dismissal\":\"BOX_OUT\","
-                        + "\"dismissedSquadMemberId\":\"" + homePlayers.get(1) + "\","
+                        + "\"dismissedSquadMemberId\":\"" + homePlayers.get(0) + "\","
                         + "\"bowlerSquadMemberId\":\"" + awayPlayers.get(0) + "\","
-                        + "\"strikerSquadMemberId\":\"" + homePlayers.get(1) + "\","
-                        + "\"nonStrikerSquadMemberId\":\"" + homePlayers.get(0) + "\"}",
+                        + "\"strikerSquadMemberId\":\"" + homePlayers.get(0) + "\","
+                        + "\"nonStrikerSquadMemberId\":\"" + homePlayers.get(1) + "\"}",
                 "Idempotency-Key", UUID.randomUUID().toString()).expect(200);
         // End innings 1 -> innings 2: away batter scores 1, submits.
         api.post(base + "/end-innings", "{}", "If-Match",

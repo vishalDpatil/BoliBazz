@@ -21,6 +21,9 @@ Unless stated otherwise, the example tournament is: 6 teams (Strikers, Kings, Wa
 | AC-ACC-08 | Given the scorer is scoring Match A on one phone, when the same login opens Match A on a second phone and records a ball, then it's blocked: "This match is being scored on another device." | BR-ACC-03a, BR-SCO-15 |
 | AC-ACC-09 | Given Match A is live, when the scorer tries to start Match B, then it's blocked: "Finish or suspend Match A first." The organizer can start and score Match B, and those balls are labelled as organizer-entered. | BR-ACC-03a/03b |
 | AC-ACC-10 | Given the organizer resets the scorer login during a match, then the old session's next action is refused and the new login continues from the current ball. | BR-ACC-06 |
+| AC-ACC-11 | Given a platform admin is signed in, when they try to list or create tournaments or templates, then access is refused (HTTP 403), and signing in lands on `/admin`. | BR-ACC-08 |
+| AC-ACC-12 | Given the admin creates an organizer, when the organizer opens the one-time setup link (`/set-password?token=...`) and sets a valid password, then they can sign in without a forced password change, and reusing the link returns HTTP 410 `TOKEN_USED`. | BR-ACC-09 |
+| AC-ACC-13 | Given an organizer submits their username on `/forgot-password`, then known and unknown usernames return the same generic 202 response; when the admin approves the pending request on `/admin`, the organizer's open sessions end immediately and the one-time reset link lets them set a new password. | BR-ACC-09, BR-ACC-10 |
 
 ## Setup and reuse
 

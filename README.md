@@ -36,16 +36,39 @@ Convenience wrappers are available for common tasks:
 | Lint and typecheck web | `.\scripts\lint.ps1` | `./scripts/lint.sh` |
 | Start Docker Compose | `.\scripts\docker-up.ps1` | `./scripts/docker-up.sh` |
 
-- First sign-in: username `admin`, password `change-me-first`. You'll be asked to set your own password.
+- First sign-in (platform admin): username `admin`, password `change-me-first`. You'll be asked to set your own password, then taken straight to `/admin`.
 - Data is kept between runs in `app/.local-data/postgres` (embedded PostgreSQL on port 54329, no Docker needed).
   Delete that folder to start from scratch.
-- Viewer page: <http://localhost:8080/v> (enter the code from the tournament's **Access** tab).
-- Swagger UI (test every endpoint without the screens, C-54): <http://localhost:8080/swagger-ui>
 - Different admin login on first start: set `BOLIBAZZ_ADMIN_USERNAME` and `BOLIBAZZ_ADMIN_INITIAL_PASSWORD` before
   the first run.
-
-- Scorer sign-in: the "I'm a scorer" tab on the sign-in page (create the scorer login under a tournament's **Access** tab).
 - If a previous run was closed hard, the next start reuses or cleans up the local database automatically.
+
+## Roles & key URLs
+
+BoliBazz separates platform governance from running tournaments:
+
+| Role | Access |
+|---|---|
+| **Platform Admin** | Signs in straight to `/admin`. Creates, disables/enables, and resets organizer accounts; reviews forgot-password requests; views or permanently deletes tournaments. **Cannot** create or run tournaments or templates. |
+| **Organizer** | Invite-only (created by the admin via a **one-time 24-hour setup link**). Creates and manages their own tournaments, templates, registrations, auctions, fixtures, and scoring. |
+| **Scorer** | Single-tournament login created by the organizer under the tournament's **Access** tab. Signs in via the **"I'm a scorer"** tab on `/login`. |
+| **Viewer** | Read-only public access via the tournament's viewer code (`/v`). No sign-in required. |
+
+| URL | Purpose |
+|---|---|
+| <http://localhost:8080/login> | Organizer, admin, and scorer sign-in (includes **Forgot password?** for organizers) |
+| <http://localhost:8080/forgot-password> | Organizer password reset request form (approved by the admin on `/admin`) |
+| <http://localhost:8080/set-password> | One-time setup or reset link landing page (`/set-password?token=...`) |
+| <http://localhost:8080/change-password> | Change password while signed in (linked in both admin and organizer headers) |
+| <http://localhost:8080/admin> | Platform admin console (accounts, password reset requests, all tournaments) |
+| <http://localhost:8080/v> | Public viewer portal (enter the tournament viewer code) |
+| <http://localhost:8080/swagger-ui> | Swagger UI to test every REST endpoint (enabled locally / staging, C-54) |
+
+## Password resets & onboarding (C-75)
+
+1. **New organizer:** On `/admin`, fill in **Add organizer** to generate a one-time **setup URL** (valid for 24 hours) with **Copy link** and **Share on WhatsApp** buttons. The organizer sets their own password directly — no temporary password is needed.
+2. **Forgot password:** On `/login`, the organizer taps **Forgot password?**, enters their username, and submits a request. The admin approves it on `/admin` to generate a one-time **reset URL** (ending open sessions and invalidating older links).
+3. **Change password:** Signed-in admins and organizers can change their password anytime from the **Change password** button in the header.
 
 ## API journey with Bruno (C-54)
 

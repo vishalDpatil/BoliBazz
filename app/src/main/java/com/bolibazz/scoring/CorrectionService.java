@@ -136,11 +136,22 @@ public class CorrectionService {
         ScoringMatchRow matchRow = matches.find(tid, c.matchId()).orElseThrow();
         Rules rules = rulesRepo.find(tid).orElseThrow().rules();
         Ball correctedBall = correctedBall(delivery, c.proposedChange(), rows, matchRow, rules, tid);
-        int oversLimit = matchRow.oversLimit(rules);
-        boolean lastBatterPlaysAlone = Boolean.TRUE.equals(rules.lastBatterPlaysAlone());
-        UUID battingTeamId = battingTeamFor(matchRow, delivery.innings());
-        int lineupSize = battingTeamId == null ? 0 : lineups.byMatchAndTeam(tid, c.matchId(), battingTeamId).size();
-        Integer target = "2".equals(delivery.innings()) ? firstInningsTotal(tid, c.matchId()) + 1 : null;
+        int oversLimit = delivery.innings().startsWith("SO") ? 1 : matchRow.oversLimit(rules);
+        boolean lastBatterPlaysAlone = !delivery.innings().startsWith("SO") && Boolean.TRUE.equals(rules.lastBatterPlaysAlone());
+        int lineupSize;
+        if (delivery.innings().startsWith("SO")) {
+            lineupSize = 3;
+        } else {
+            UUID battingTeamId = battingTeamFor(matchRow, delivery.innings());
+            int rawSize = battingTeamId == null ? 0 : lineups.byMatchAndTeam(tid, c.matchId(), battingTeamId).size();
+            lineupSize = rawSize >= 2 ? rawSize : Integer.MAX_VALUE;
+        }
+        Integer target = "2".equals(delivery.innings()) ? Integer.valueOf(firstInningsTotal(tid, c.matchId()) + 1)
+                : (delivery.innings().startsWith("SO") && delivery.innings().endsWith("B")
+                        ? Integer.valueOf(CorrectionImpact.recalculate(deliveries.byMatchAndInnings(tid, c.matchId(),
+                                delivery.innings().substring(0, delivery.innings().length() - 1))
+                                .stream().map(ScoringService::toBall).toList()).runs() + 1)
+                        : null);
         Classification classification = CorrectionImpact.classify(originalBalls, correctedBall, oversLimit, target,
                 lineupSize, lastBatterPlaysAlone);
 
@@ -165,17 +176,34 @@ public class CorrectionService {
         if (needsVoidApproval) {
             deliveries.markVoidedFrom(tid, c.matchId(), delivery.innings(), delivery.sequence() + 1);
         }
-        if (classification == Classification.INNINGS_RESTORED
-                && !deliveries.byMatchAndInnings(tid, c.matchId(), "2").isEmpty()) {
+        if (classification == Classification.INNINGS_RESTORED) {
             ScoringMatchRow m = matches.findForUpdate(tid, c.matchId()).orElseThrow(ScoringService::matchNotFound);
-            matches.setStatusAndCurrentInnings(tid, c.matchId(), "INNINGS2_SUSPENDED", "1", m.version());
+            if ("1".equals(delivery.innings())) {
+                if (!deliveries.byMatchAndInnings(tid, c.matchId(), "2").isEmpty()) {
+                    matches.setStatusAndCurrentInnings(tid, c.matchId(), "INNINGS2_SUSPENDED", "1", m.version());
+                } else if ("2".equals(m.currentInnings())) {
+                    matches.setStatusAndCurrentInnings(tid, c.matchId(), "LIVE", "1", m.version());
+                }
+            } else if ("2".equals(delivery.innings())) {
+                matches.setResultAndTieResolution(tid, c.matchId(), null, null, null);
+                ScoringMatchRow refreshed = matches.findForUpdate(tid, c.matchId()).orElseThrow(ScoringService::matchNotFound);
+                matches.setStatusAndCurrentInnings(tid, c.matchId(), "LIVE", "2", refreshed.version());
+            }
+        }
+        // Recalculate match.free_hit_pending from active deliveries of the current innings so recordBall stays accurate.
+        ScoringMatchRow currentState = matches.find(tid, c.matchId()).orElseThrow();
+        if (currentState.currentInnings() != null) {
+            boolean freeHitNow = CorrectionImpact.recalculate(
+                    deliveries.byMatchAndInnings(tid, c.matchId(), currentState.currentInnings())
+                            .stream().map(ScoringService::toBall).toList()).freeHitPending();
+            matches.setFreeHitPending(tid, c.matchId(), freeHitNow);
         }
         corrections.decide(tid, correctionId, "APPROVED", needsVoidApproval ? approveVoid : null, actorId);
         audit.record(tid, actor, actorId, "CORRECTION_APPROVED", "correction_request", correctionId, null,
                 Map.of("classification", classification.name()));
         ScoringMatchRow after = matches.find(tid, c.matchId()).orElseThrow();
-        if (("OFFICIAL".equals(after.status()) || "AWAITING_CONFIRMATION".equals(after.status())
-                || "RETURNED".equals(after.status()))
+        if (("OFFICIAL".equals(after.status()) || "UNDER_CORRECTION".equals(after.status())
+                || "AWAITING_CONFIRMATION".equals(after.status()) || "RETURNED".equals(after.status()))
                 && ("1".equals(delivery.innings()) || "2".equals(delivery.innings()))
                 && !"ABANDONED".equals(after.resultType()) && !"WALKOVER".equals(after.resultType())
                 && !"SUPER_OVER".equals(after.resultType())) {
@@ -188,7 +216,10 @@ public class CorrectionService {
             matches.setResultAndTieResolution(tid, c.matchId(), outcome.resultType(), outcome.tieResolution(),
                     outcome.winnerTeamId());
         }
-        if ("OFFICIAL".equals(after.status())) {
+        if ("OFFICIAL".equals(after.status()) || "UNDER_CORRECTION".equals(after.status())) {
+            if ("UNDER_CORRECTION".equals(after.status())) {
+                matches.setStatus(tid, c.matchId(), "OFFICIAL", after.version());
+            }
             standings.onResultOfficial(tid, c.matchId());
         } else {
             events.publish(tid, "MATCH", c.matchId(), "CORRECTION_DECIDED", Map.of("approved", true));
@@ -243,13 +274,17 @@ public class CorrectionService {
             runs = ((Number) change.get("runs")).intValue();
         } else if (change.get("runsBatter") != null) {
             runs = ((Number) change.get("runsBatter")).intValue();
+        } else if ("WIDE".equals(delivery.outcome()) && control == Control.WIDE) {
+            runs = Math.max(0, delivery.runsExtra() - 1);
         }
         boolean isWicketControl = control == Control.WICKET || control == Control.BOX_OUT;
         String dismissal = change.containsKey("dismissal") ? (String) change.get("dismissal")
-                : (isWicketControl ? delivery.dismissalType() : null);
+                : (control == Control.BOX_OUT ? "BOX_OUT" : (isWicketControl ? delivery.dismissalType() : null));
         UUID dismissedId = change.containsKey("dismissedSquadMemberId")
                 ? (change.get("dismissedSquadMemberId") == null ? null : UUID.fromString((String) change.get("dismissedSquadMemberId")))
-                : (dismissal != null ? delivery.dismissedSquadMemberId() : null);
+                : (dismissal != null
+                        ? (delivery.dismissedSquadMemberId() != null ? delivery.dismissedSquadMemberId() : delivery.strikerSquadMemberId())
+                        : null);
         if (runs != null && rules.lastBatterPlaysAlone()
                 && rules.soloRunCounting() == Rules.SoloRunCounting.PAIRS_ONLY
                 && RunCounting.isCompletedRunControl(control) && soloAtDelivery(tid, match, delivery, rows)) {
@@ -267,7 +302,7 @@ public class CorrectionService {
         UUID battingTeam = battingTeamFor(match, delivery.innings());
         int lineupSize = battingTeam == null ? 0 : lineups.byMatchAndTeam(tid, match.id(), battingTeam).size();
         long wicketsBefore = rows.stream().filter(row -> !row.voided() && row.sequence() < delivery.sequence()
-                && row.dismissedSquadMemberId() != null).count();
+                && row.dismissedSquadMemberId() != null && !"RETIRED_HURT".equals(row.outcome())).count();
         return lineupSize >= 2 && wicketsBefore == lineupSize - 1L;
     }
 
