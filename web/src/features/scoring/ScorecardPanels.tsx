@@ -19,20 +19,24 @@ export function buildInningsSeries(rows: DeliveryView[], innings: string) {
   let totalRuns = 0;
   let legalBalls = 0;
   let wickets = 0;
-  sorted.forEach((d, idx) => {
+  let runOuts = 0;
+  let stumpings = 0;
+  sorted.forEach(d => {
+    if (d.dismissalType === 'RUN_OUT') runOuts += 1;
+    if (d.dismissalType === 'STUMPED') stumpings += 1;
     totalRuns += d.runsBatter + d.runsExtra;
     if (d.isLegal) legalBalls += 1;
     const isWicket = Boolean(d.dismissalType) && d.control !== 'RETIRED_HURT';
     if (isWicket) wickets += 1;
     points.push({
-      ball: idx + 1,
+      ball: points.length,
       runs: totalRuns,
       wicket: isWicket,
       overLabel: `${d.overNumber}.${d.ballInOver}`,
     });
   });
   const runRate = legalBalls > 0 ? ((totalRuns * 6) / legalBalls).toFixed(2) : '0.00';
-  return { points, totalRuns, wickets, legalBalls, runRate };
+  return { points, totalRuns, wickets, legalBalls, runRate, runOuts, stumpings };
 }
 
 export function resolveInningsTeamIds(
@@ -137,6 +141,18 @@ export function MomentumSparkline({
         </div>
       </div>
 
+      {[inn1, inn2].map((series, index) => {
+        if (series.points.length === 1) return null;
+        const innings = index + 1;
+        const fielders = index === 0 ? inn2Name : inn1Name;
+        return (
+          <div className="fielding-line" key={innings}>
+            <strong>Fielding · {fielders || 'Innings ' + innings}</strong>
+            <span>Run outs {series.runOuts}</span>
+            <span>Stumpings {series.stumpings}</span>
+          </div>
+        );
+      })}
       <svg className="mc-sparkline-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Cumulative runs per ball for innings 1 and 2">
         <defs>
           <linearGradient id="mc-inn1-area" x1="0" y1="0" x2="0" y2="1">

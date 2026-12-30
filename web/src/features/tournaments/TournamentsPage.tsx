@@ -63,20 +63,13 @@ export function TournamentsPage() {
         <section className="organizer-hero">
           <div className="organizer-hero-copy">
             <span className="eyebrow">Organizer console</span>
-            <h1>{archived ? 'Your tournament archive' : 'Make match day memorable.'}</h1>
-            <p>Everything you need to run a beautiful, fair tournament—from the first registration to the final scorecard.</p>
+            <h1>{archived ? 'Your tournament archive' : 'Manage tournaments'}</h1>
             <div className="btn-row">
               <a className="button" href="#create-tournament">Create a tournament</a>
               <button className="secondary sm" onClick={() => setArchived(!archived)}>
                 {archived ? 'Show active tournaments' : 'View archive'}
               </button>
             </div>
-          </div>
-          <div className="organizer-hero-mark" aria-hidden="true">
-            <span className="organizer-hero-ring ring-one" />
-            <span className="organizer-hero-ring ring-two" />
-            <span className="organizer-hero-ball">●</span>
-            <span className="organizer-hero-label">LIVE<br />SPORTS<br />CONTROL</span>
           </div>
         </section>
 

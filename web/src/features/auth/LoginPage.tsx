@@ -61,6 +61,10 @@ export function LoginPage() {
         </p>
       </div>
 
+      <Link className="button viewer-shortcut" to="/v">
+        <span>Watch live cricket</span>
+        <span>Enter a viewer code →</span>
+      </Link>
       <div className="tabs sign-in-mode" aria-label="Choose sign-in type">
         <button type="button" aria-pressed={!asScorer} className={asScorer ? '' : 'active'}
                 onClick={() => setAsScorer(false)}>Organizer / Admin</button>
@@ -99,11 +103,6 @@ export function LoginPage() {
         )}
       </form>
 
-      <div className="card" style={{ textAlign: 'center', padding: '0.5rem 1rem' }}>
-        <p className="muted" style={{ margin: 0 }}>
-          Watching a tournament? <a href="/v" className="auth-action-link">Enter a viewer code</a>.
-        </p>
-      </div>
     </main>
   );
 }

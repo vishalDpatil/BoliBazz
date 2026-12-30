@@ -105,7 +105,8 @@ describe('viewer & exports', () => {
           oversLimit: 10,
           target: 80,
           score: { runs: 45, wickets: 2, legalBalls: 18 },
-          lastSixBalls: ['1', '4', 'W', 'WD', '0', '2'],
+          freeHitPending: true,
+          lastSixBalls: ['1', '4', 'W', 'WD', '0', 'NB'],
           strikerName: 'Virat',
           nonStrikerName: 'Rohit',
           bowlerName: 'Bumrah',
@@ -136,6 +137,7 @@ describe('viewer & exports', () => {
     expect((await screen.findAllByText('Diwali Cup')).length).toBeGreaterThan(0);
     expect(await screen.findByText('Hardik')).toBeInTheDocument();
     expect(await screen.findByText('45/2')).toBeInTheDocument();
+    expect(screen.getByText('Free hit')).toBeInTheDocument();
     vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
     const copyBtns = screen.getAllByRole('button', { name: 'Copy live link' });
     for (const btn of copyBtns) await userEvent.click(btn);

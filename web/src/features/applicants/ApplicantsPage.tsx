@@ -20,6 +20,7 @@ export function ApplicantsPage() {
   const { tid } = useParams();
   const qc = useQueryClient();
   const [filter, setFilter] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
   const [copiedCsv, setCopiedCsv] = useState(false);
@@ -276,21 +277,41 @@ export function ApplicantsPage() {
         ))}
       </nav>
 
-      {applicants.data.length === 0 && (
-        <div className="empty-state">No applicants in this view yet.</div>
-      )}
-      <ul className="teamlist applicant-list">
-        {applicants.data.map((a) => (
-          <ApplicantRow
-            key={a.id}
-            tid={tid!}
-            applicant={a}
-            groups={groups.data ?? []}
-            expanded={expanded === a.id}
-            onToggle={() => setExpanded(expanded === a.id ? null : a.id)}
-          />
+      <nav className="tabs applicant-filters" aria-label="Filter by role" style={{ marginTop: '0.45rem' }}>
+        <button className={roleFilter === '' ? 'active' : ''} onClick={() => setRoleFilter('')}>All roles</button>
+        {(['BATSMAN', 'BOWLER', 'ALL_ROUNDER'] as const).map((r) => (
+          <button key={r} className={roleFilter === r ? 'active' : ''} onClick={() => setRoleFilter(r)}>
+            {ROLE_LABEL[r] ?? r}
+          </button>
         ))}
-      </ul>
+      </nav>
+
+      {(() => {
+        const filtered = applicants.data.filter((a) => {
+          if (!roleFilter) return true;
+          const role = a.approvedRole ?? (a.declaredBatting && a.declaredBowling ? 'ALL_ROUNDER' : a.declaredBatting ? 'BATSMAN' : 'BOWLER');
+          return role === roleFilter;
+        });
+        return (
+          <>
+            {filtered.length === 0 && (
+              <div className="empty-state">No applicants in this view yet.</div>
+            )}
+            <ul className="teamlist applicant-list">
+              {filtered.map((a) => (
+                <ApplicantRow
+                  key={a.id}
+                  tid={tid!}
+                  applicant={a}
+                  groups={groups.data ?? []}
+                  expanded={expanded === a.id}
+                  onToggle={() => setExpanded(expanded === a.id ? null : a.id)}
+                />
+              ))}
+            </ul>
+          </>
+        );
+      })()}
 
       <ReplacementList tid={tid!} />
       <RefundsLedger tid={tid!} />

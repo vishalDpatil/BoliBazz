@@ -4,6 +4,8 @@ import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, upload, type Team } from '../../api';
 import { QueryErrorNotice, TeamBadge } from '../../shared/ui/components';
 
+const marathiNames = ['सह्याद्री शिलेदार', 'कोकण वाघ', 'पुणेरी मावळे', 'विदर्भ वीर', 'मराठवाडा योद्धे', 'मुंबई झंझावात'];
+
 export function TeamsPage() {
   const { tid } = useParams();
   const teams = useQuery({ queryKey: ['teams', tid], queryFn: () => api<Team[]>(`/api/v1/tournaments/${tid}/teams`) });
@@ -36,6 +38,10 @@ export function TeamsPage() {
         <div><span className="eyebrow">Team directory</span><h2>Give every team a clear identity</h2></div>
         <span className="muted">Names and short codes are used across fixtures and scorecards.</span>
       </div>
+      <datalist id="marathi-teams" lang="mr">
+        {marathiNames.map(name => <option key={name} value={name} />)}
+      </datalist>
+      <p className="muted">Clear a team name for Marathi suggestions · <span lang="mr">संघांची नावे</span></p>
       <ul className="teamlist team-directory">
         {teams.data.map((t) => <TeamRow key={t.id} tid={tid!} team={t} />)}
       </ul>
@@ -102,7 +108,7 @@ function TeamRow({ tid, team }: { tid: string; team: Team }) {
         <label htmlFor={`n-${team.id}`} className="muted" style={{ fontWeight: 500, fontSize: '0.82rem' }}>
           Team {team.position} name
         </label>
-        <input id={`n-${team.id}`} value={name} maxLength={30} onChange={(e) => { setName(e.target.value); setSaved(false); }} />
+        <input list="marathi-teams" id={`n-${team.id}`} value={name} maxLength={30} onChange={(e) => { setName(e.target.value); setSaved(false); }} />
       </div>
 
       <div style={{ width: 96 }}>

@@ -113,6 +113,39 @@ public class SquadService {
                 .map(e -> new SquadPurseEntryView(e.kind(), e.points(), e.at())).toList();
     }
 
+    // ================================================================== pre-auction captain
+
+    @Transactional
+    public SquadView assignCaptain(SessionUser user, UUID tid, UUID teamId, UUID applicantId) {
+        TournamentRow t = tournamentService.ownedForUpdate(user, tid);
+        TournamentService.requireNotArchived(t);
+        if (t.auctionStartedAt() != null) {
+            throw ApiException.unprocessable("AUCTION_ALREADY_STARTED",
+                    "Captains can only be assigned before the auction starts.");
+        }
+        TeamRow team = teams.find(tid, teamId).orElseThrow(() -> ApiException.notFound("TEAM_NOT_FOUND", "Team not found."));
+        ApplicantRow applicant = applicants.find(tid, applicantId)
+                .orElseThrow(() -> ApiException.notFound("APPLICANT_NOT_FOUND", "Player not found."));
+        if (!"APPROVED".equals(applicant.status()) || applicant.approvedRole() == null) {
+            throw ApiException.unprocessable("APPLICANT_NOT_APPROVED", "Only an approved player can be assigned as captain.");
+        }
+        boolean alreadyInSquad = squadMembers.listByTournament(tid).stream()
+                .anyMatch(m -> "ACTIVE".equals(m.status()) && m.applicantId().equals(applicantId));
+        if (alreadyInSquad) {
+            throw new ApiException(HttpStatus.CONFLICT, "PLAYER_ALREADY_ASSIGNED",
+                    applicant.name() + " is already assigned to a team.");
+        }
+        Rules rules = rulesRepo.find(tid).orElseThrow(TournamentService::notFound).rules();
+        int price = rules.basePrice();
+        UUID memberId = Ids.newId();
+        squadMembers.insert(memberId, tid, team.id(), applicant.id(), applicant.approvedRole(), price, "CAPTAIN",
+                null, null, null);
+        purseEntries.insert(Ids.newId(), tid, team.id(), "SALE", -price, memberId, null);
+        audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "CAPTAIN_ASSIGNED", "squad_member", memberId, null,
+                Map.of("teamId", team.id().toString(), "applicantId", applicant.id().toString(), "price", price));
+        return squadViewFor(tid, team.id());
+    }
+
     // ================================================================== withdrawal
 
     @Transactional

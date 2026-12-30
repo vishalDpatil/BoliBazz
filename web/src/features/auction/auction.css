@@ -76,7 +76,7 @@
 .progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--green, #168657), var(--green-2, #43c889), var(--gold, #f0c467));
+  background: linear-gradient(90deg, var(--green, #b75109), var(--green-2, #ffab43), var(--gold, #f0c467));
   transition: width 300ms ease;
 }
 
@@ -85,9 +85,9 @@
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(100% 120% at 50% -25%, rgba(67, 200, 137, 0.16) 0%, transparent 66%),
-    var(--card, #101c18);
-  border: 1px solid var(--line-strong, rgba(69, 190, 131, 0.34));
+    radial-gradient(100% 120% at 50% -25%, rgba(255, 171, 67, 0.16) 0%, transparent 66%),
+    var(--card, #101f39);
+  border: 1px solid var(--line-strong, rgba(109, 154, 214, 0.34));
   box-shadow: var(--surface-shadow, 0 8px 24px rgba(0, 0, 0, 0.22));
   padding: 2rem 1.5rem;
 }
@@ -506,3 +506,14 @@
     border-radius: 16px;
   }
 }
+
+.auction-shell .lot-stage.broadcast-stage {
+  background: radial-gradient(ellipse at top, #203f70, transparent 75%), #0a152c;
+  border-color: #385687;
+  border-top: 3px solid var(--green-2);
+}
+.auction-shell .bid-ticker .bid-amount { font-variant-numeric: tabular-nums; color: #ffb453; }
+.big-screen-page .broadcast-stage.big-screen .bid-ticker .bid-amount { font-size: clamp(2rem, min(8vw, 11vh), 9rem); }
+.draw-results { display: grid; gap: .5rem; padding: 0; list-style: none; }
+.draw-results li { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; background: var(--card-2); border-left: 3px solid var(--green-2); padding: .8rem; overflow-wrap: anywhere; }
+.draw-results button { margin-left: auto; }
