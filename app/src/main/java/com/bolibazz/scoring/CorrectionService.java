@@ -290,6 +290,9 @@ public class CorrectionService {
                 && RunCounting.isCompletedRunControl(control) && soloAtDelivery(tid, match, delivery, rows)) {
             runs = RunCounting.scoredRuns(runs, true);
         }
+        if ("CAUGHT".equals(dismissal) && (!"CAUGHT".equals(delivery.dismissalType()) || control != Control.WICKET)) {
+            throw ApiException.unprocessable("FIELDER_REQUIRED", "Record the catch with a fielder on the scoring screen.");
+        }
         Derived derived = DeliveryOutcome.derive(control, runs, dismissal, delivery.freeHit());
         return new Ball(delivery.id(), delivery.innings(), delivery.overNumber(), delivery.ballInOver(),
                 delivery.sequence(), delivery.bowlerSquadMemberId(), delivery.strikerSquadMemberId(),

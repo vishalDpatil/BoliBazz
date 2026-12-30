@@ -205,7 +205,7 @@ class ScoringAndCorrectionDeepTest {
         when(deliveries.nextSequence(tid, mid, "1")).thenReturn(1);
         svc.recordBall(tid, mid, ikey, dotReq, actor, actorId, null);
         verify(deliveries).insert(any(), eq(tid), eq(mid), eq("1"), eq(1), eq(1), eq(1), eq(bowler1), eq(bat1), eq(bat2),
-                eq("DOT"), eq(0), eq(0), eq(true), eq(false), eq(null), eq(null), eq(false), any());
+                eq("DOT"), eq(0), eq(0), eq(true), eq(false), eq(null), eq(null), eq(false), any(), eq(null));
 
         // closeInnings1Again
         assertThatThrownBy(() -> svc.closeInnings1Again(tid, mid, 0, actor, actorId)).isInstanceOf(ApiException.class);

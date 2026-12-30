@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router-dom';
 import { api, type PublicSquadView } from '../../api';
 import { QueryErrorNotice } from '../../shared/ui/components';
 import '../scoring/match-center.css';
@@ -30,7 +30,6 @@ export function PublicSquadsPage() {
     queryKey: ['public-squads', code],
     queryFn: () => api<PublicSquadView[]>(`/api/v1/viewer/${enc}/squads`),
     staleTime: 60_000,
-    placeholderData: keepPreviousData,
   });
 
   const [selectedTeam, setSelectedTeam] = useState<string>('ALL');
@@ -215,7 +214,7 @@ export function PublicSquadsPage() {
                     </span>
                   )}
                   <div style={{ minWidth: 0 }}>
-                    <h2 className="sq-team-name">{team.teamName}</h2>
+                    <h2 className="sq-team-name"><Link to={`/v/${enc}/squads/${encodeURIComponent(team.teamName)}`}>{team.teamName}</Link></h2>
                     <div className="sq-team-sub">
                       {activeCount} {activeCount === 1 ? 'player' : 'players'} ·{' '}
                       <strong>{spent.toLocaleString('en-IN')} pts</strong>

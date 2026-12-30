@@ -77,8 +77,19 @@ public class AuctionRepository {
                 WHERE tournament_id = :tid""").param("tid", tid).update();
     }
 
+    public void requireDrawClosed(UUID tid) {
+        boolean open = jdbc.sql("""
+                SELECT active FROM captain_draw WHERE tournament_id = :tid ORDER BY version DESC LIMIT 1
+                """).param("tid", tid).query(Boolean.class).optional().orElse(false);
+        if (open) {
+            throw com.bolibazz.shared.ApiException.unprocessable("DRAW_ACTIVE",
+                    "Finish or close the chitthi draw first.");
+        }
+    }
+
     /** Deletes all mutable auction/squad/purse state in FK order so a fresh auction can start. */
     public void resetAuctionData(UUID tid) {
+        jdbc.sql("DELETE FROM captain_draw WHERE tournament_id = :tid").param("tid", tid).update();
         jdbc.sql("DELETE FROM purse_entry WHERE tournament_id = :tid").param("tid", tid).update();
         jdbc.sql("DELETE FROM topup_activation WHERE tournament_id = :tid").param("tid", tid).update();
         jdbc.sql("DELETE FROM squad_member WHERE tournament_id = :tid").param("tid", tid).update();

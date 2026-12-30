@@ -16,7 +16,7 @@ export const CONTROL_LABEL: Record<string, string> = {
 export const CONTROLS = ['DOT', 'ONE', 'TWO', 'FOUR', 'RUNS', 'WIDE', 'NO_BALL', 'BOX_OUT', 'WICKET', 'RETIRED_HURT'] as const;
 
 export const DISMISSAL_LABEL: Record<string, string> = {
-  BOWLED: 'Bowled', BOX_OUT: 'Box out', RUN_OUT: 'Run out', STUMPED: 'Stumped', RETIRED_HURT: 'Retired hurt (not out)',
+  BOWLED: 'Bowled', CAUGHT: 'Caught', BOX_OUT: 'Box out', RUN_OUT: 'Run out', STUMPED: 'Stumped', RETIRED_HURT: 'Retired hurt (not out)',
 };
 
 export const MATCH_STATUS_LABEL: Record<string, string> = {

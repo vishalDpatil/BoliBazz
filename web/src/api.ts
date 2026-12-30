@@ -138,7 +138,20 @@ export type AdminTournament = Schemas['AdminTournament'];
 
 // ---- module 2: registration and payments ----
 export type RegistrationInfo = Schemas['RegistrationInfo'];
-export type RegisterResult = Schemas['RegisterResult'];
+export type RegisterResult = Schemas['RegisterResult'] & { statusToken?: string };
+export type RegistrationStatus = {
+  playerName: string;
+  status: string;
+  statusLabel: string;
+  message: string;
+  registrationFeeInr: number;
+  declaredBatting: boolean;
+  declaredBowling: boolean;
+  jerseySize: string;
+  submittedAt: string;
+  paymentVerifiedAt?: string | null;
+  approvedAt?: string | null;
+};
 export type Applicant = Schemas['ApplicantView'];
 export type BulkApproveResult = Schemas['BulkApproveResult'];
 export type AlreadyRecorded = Schemas['AlreadyRecorded'];
@@ -176,7 +189,7 @@ export type PublicFixturesView = Schemas['PublicFixturesView'];
 export type MatchScoringView = Schemas['MatchScoringView'];
 export type PublicMatchScoringView = Schemas['PublicMatchScoringView'];
 export type CorrectionRequestView = Schemas['CorrectionRequestView'];
-export type DeliveryView = Schemas['DeliveryView'];
+export type DeliveryView = Omit<Schemas['DeliveryView'], 'fielderSquadMemberId'> & { fielderSquadMemberId?: string | null };
 export type StandingsRow = Schemas['StandingsRow'];
 
 // ---- module 6: viewer portal, standings, outlook, leaderboards ----
@@ -185,6 +198,28 @@ export type StandingsDetailedRowView = Schemas['StandingsDetailedRowView'];
 export type StandingsTiedGroupView = Schemas['StandingsTiedGroupView'];
 export type QualificationOutlookView = Schemas['QualificationOutlookView'];
 export type TeamOutlookView = Schemas['TeamOutlookView'];
-export type LeaderboardsView = Schemas['LeaderboardsView'];
+export type LeaderboardsView = Omit<Schemas['LeaderboardsView'], 'fielding'> & {
+  fielding?: Array<{ playerName: string; teamName: string; catches: number; stumpings: number; caughtAndBowled: number; dismissals: number }>;
+};
 export type PlayerMatchLine = Schemas['PlayerMatchLine'];
 export type TopPerformer = Schemas['TopPerformer'];
+
+export type PublicCaptainDrawPick = {
+  owner: string;
+  teamName: string | null;
+  shortCode: string | null;
+  logoUrl: string | null;
+  captainName: string | null;
+  captainPhotoUrl: string | null;
+};
+
+export type PublicCaptainDraw = {
+  version: number;
+  stage: 'SETUP' | 'OWNER' | 'TEAM' | 'CAPTAIN' | 'REVEAL' | 'COMPLETE';
+  manual: boolean;
+  remainingOwners: number;
+  remainingTeams: number;
+  remainingCaptains: number;
+  current: PublicCaptainDrawPick | null;
+  saved: PublicCaptainDrawPick[];
+};

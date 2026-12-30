@@ -5,13 +5,16 @@ import com.bolibazz.shared.ClientAddress;
 import com.bolibazz.shared.FailureRateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -49,6 +52,37 @@ public class RegistrationController {
             return applicants.registrationInfo(token);
         } catch (ApiException e) {
             if ("REGISTRATION_LINK_INVALID".equals(e.code())) {
+                lookupLimiter.recordAttempt(client);
+            }
+            throw e;
+        }
+    }
+
+    @GetMapping("/{token}/status")
+    public ResponseEntity<ApplicantDtos.RegistrationStatus> status(
+            @PathVariable String token,
+            @RequestHeader(value = "X-Status-Token", required = false) String rawStatusToken,
+            HttpServletRequest request) {
+        String client = ClientAddress.of(request);
+        if (lookupLimiter.isBlocked(client)) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED",
+                    "Too many invalid status lookups from this device. Wait a minute and try again.");
+        }
+        UUID statusToken;
+        try {
+            if (rawStatusToken == null || rawStatusToken.isBlank()) {
+                throw ApplicantService.statusTokenInvalid();
+            }
+            statusToken = UUID.fromString(rawStatusToken.trim());
+        } catch (IllegalArgumentException e) {
+            lookupLimiter.recordAttempt(client);
+            throw ApplicantService.statusTokenInvalid();
+        }
+        try {
+            ApplicantDtos.RegistrationStatus s = applicants.registrationStatus(token, statusToken);
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(s);
+        } catch (ApiException e) {
+            if ("REGISTRATION_LINK_INVALID".equals(e.code()) || "STATUS_TOKEN_INVALID".equals(e.code())) {
                 lookupLimiter.recordAttempt(client);
             }
             throw e;

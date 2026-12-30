@@ -293,6 +293,7 @@ describe('scoring feature', () => {
     renderWithProviders(
       <Routes>
         <Route path="/v/:code/matches/:matchId" element={<PublicScorecardPage />} />
+        <Route path="/v/:code/matches/:matchId/commentary" element={<PublicScorecardPage />} />
       </Routes>,
       { route: '/v/CODE/matches/m1' },
     );
@@ -303,6 +304,9 @@ describe('scoring feature', () => {
     await userEvent.click(screen.getByRole('tab', { name: /Kings/i }));
     await userEvent.click(screen.getByRole('tab', { name: /Titans/i }));
     await userEvent.click(screen.getByRole('tab', { name: /All/i }));
+    await userEvent.click(screen.getByRole('link', { name: 'Open match commentary' }));
+    expect(await screen.findByRole('heading', { name: 'Match commentary' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to scorecard' })).toHaveAttribute('href', '/v/CODE/matches/m1');
   });
 
   it('LiveScoringPage records toss, balls, undo, and suspend', async () => {
@@ -1028,6 +1032,7 @@ describe('scoring feature', () => {
       { squadMemberId: 's2', name: 'Rohit', teamId: 'tm1' },
       { squadMemberId: 's3', name: 'Gill', teamId: 'tm1' },
       { squadMemberId: 'b1', name: 'Bumrah', teamId: 'tm2' },
+      { squadMemberId: 'b2', name: 'Keeper', teamId: 'tm2' },
     ];
     const called: string[] = [];
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
@@ -1076,6 +1081,8 @@ describe('scoring feature', () => {
     // Wide + Stumped
     await userEvent.click(await screen.findByRole('button', { name: 'Wide' }));
     await userEvent.click(screen.getByRole('button', { name: '+ Stumped' }));
+    expect(screen.getByRole('button', { name: /Record Wide \+ Stumped/i })).toBeDisabled();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /Wicketkeeper/ }), 'b2');
     await userEvent.click(screen.getByRole('button', { name: /Record Wide \+ Stumped/i }));
 
     // Suspend & Resume (transitions to SUPER_OVER)
@@ -2033,5 +2040,68 @@ describe('scoring feature', () => {
     act(() => { window.dispatchEvent(new Event('online')); });
     await userEvent.click(await screen.findByRole('button', { name: 'Sync now' }));
     expect(await screen.findByText(/Sync conflict/i)).toBeInTheDocument();
+  });
+
+  it('covers 1-tap runs, custom runs, retired hurt, caught fielder, and tied super over outcome', async () => {
+    const view = {
+      matchId: 'm1',
+      status: 'SUPER_OVER',
+      currentInnings: 'SO1A',
+      battingTeamId: 'tm1',
+      bowlingTeamId: 'tm2',
+      runs: 4,
+      wickets: 0,
+      legalBalls: 1,
+      oversLimit: 1,
+      freeHitPending: false,
+      repeatBowlerConfirmationNeeded: false,
+      striker: 's1',
+      nonStriker: 's2',
+      currentBowler: 'b1',
+      target: null,
+      version: 2,
+    };
+    const roster = [
+      { squadMemberId: 's1', name: 'Virat', teamId: 'tm1' },
+      { squadMemberId: 's2', name: 'Rohit', teamId: 'tm1' },
+      { squadMemberId: 'b1', name: 'Bumrah', teamId: 'tm2' },
+      { squadMemberId: 'f1', name: 'Jadeja', teamId: 'tm2' },
+    ];
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/v1/tournaments/t1/fixtures') {
+        return new Response(JSON.stringify([{ id: 'm1', homeTeam: { teamId: 'tm1', name: 'Kings' }, awayTeam: { teamId: 'tm2', name: 'Titans' } }]), { status: 200 });
+      }
+      if (url === '/api/v1/tournaments/t1/rules') return new Response(JSON.stringify({ rules: { bowlingPatternType: 'FRESH_EVERY_OVER' } }), { status: 200 });
+      if (url.endsWith('/scoring') && (!init?.method || init.method === 'GET')) return new Response(JSON.stringify(view), { status: 200 });
+      if (url.endsWith('/deliveries')) return new Response(JSON.stringify([]), { status: 200 });
+      if (url.endsWith('/roster')) return new Response(JSON.stringify(roster), { status: 200 });
+      if (url.endsWith('/balls')) return new Response(JSON.stringify({ ...view, version: 3 }), { status: 200 });
+      if (url.endsWith('/super-over/outcome')) return new Response(JSON.stringify({ ...view, status: 'LIVE', version: 4 }), { status: 200 });
+      return new Response('{}', { status: 200 });
+    });
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/t/:tid/matches/:matchId/scoring" element={<LiveScoringPage scope="organizer" />} />
+      </Routes>,
+      { route: '/t/t1/matches/m1/scoring' },
+    );
+
+    expect(await screen.findByRole('button', { name: 'Run 1' })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Striker *'), 's1');
+    await userEvent.selectOptions(screen.getByLabelText('Non-striker *'), 's2');
+    await userEvent.selectOptions(screen.getByLabelText('Bowler *'), 'b1');
+    await userEvent.click(screen.getByRole('button', { name: 'Run 1' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Run 2' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Retire Hurt' }));
+    await userEvent.click(screen.getByRole('button', { name: /Rohit \(non-striker\)/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Run (1-4)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Custom runs' }));
+    await userEvent.clear(screen.getByLabelText('Custom runs'));
+    await userEvent.type(screen.getByLabelText('Custom runs'), '3');
+    await userEvent.click(screen.getByRole('button', { name: 'Record ball' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Tied again/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Record outcome' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/super-over/outcome'), expect.anything()));
   });
 });

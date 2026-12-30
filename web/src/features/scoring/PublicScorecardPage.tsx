@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   api,
   type DeliveryView,
@@ -27,6 +27,7 @@ import {
   buildInningsSeries,
   resolveInningsTeamIds,
 } from './ScorecardPanels';
+import { OfficialWinner } from './OfficialWinner';
 import './match-center.css';
 
 /**
@@ -35,6 +36,7 @@ import './match-center.css';
  */
 export function PublicScorecardPage() {
   const { code, matchId } = useParams();
+  const commentaryOnly = useLocation().pathname.endsWith("/commentary");
   const [inningsTab, setInningsTab] = useState<'all' | '1' | '2'>('all');
   const enc = encodeURIComponent(code ?? '');
   const base = `/api/v1/viewer/${enc}/matches/${matchId}/scoring`;
@@ -62,7 +64,7 @@ export function PublicScorecardPage() {
   const crr = match.score && match.score.legalBalls > 0
     ? ((match.score.runs * 6) / match.score.legalBalls).toFixed(2)
     : null;
-  const chase = chaseSummary(match.target, match.score, match.oversLimit, match.currentInnings);
+  const chase = isLive ? chaseSummary(match.target, match.score, match.oversLimit, match.currentInnings) : null;
   const inn1Summary = deliveries.data && match.currentInnings !== '1'
     ? buildInningsSeries(deliveries.data, '1')
     : null;
@@ -120,6 +122,51 @@ export function PublicScorecardPage() {
     status: match.status,
   });
 
+  const scorecardUrl = `/v/${enc}/matches/${matchId}`;
+  const commentary = (
+    <section className="card">
+      <h2>Ball history</h2>
+      <ul className="teamlist">
+        {allDeliveries
+          .filter((d) => inningsTab === 'all' || d.innings === inningsTab)
+          .slice()
+          .reverse()
+          .map((d) => {
+            const tone = deliveryChipTone(d);
+            return (
+              <li key={d.id} style={d.voided ? { opacity: 0.55 } : undefined}>
+                <span className={`ball-chip${tone ? ` ${tone}` : ''}`} style={{ minWidth: 34, height: 34, fontSize: '0.8rem' }}>
+                  {deliveryChipLabel(d)}
+                </span>
+                <span className="flex-1">
+                  <span className="mc-mono" style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
+                    Inn {d.innings} · {d.overNumber}.{d.ballInOver}
+                  </span>{' '}
+                  <strong>{deliveryCommentary(d)}</strong>
+                  {d.voided && <span className="status-pill bad" style={{ marginLeft: '0.4rem' }}>VOIDED</span>}
+                </span>
+              </li>
+            );
+          })}
+        {allDeliveries.filter((d) => inningsTab === 'all' || d.innings === inningsTab).length === 0 && (
+          <li className="muted">No balls recorded in this innings yet.</li>
+        )}
+      </ul>
+    </section>
+  );
+
+  if (commentaryOnly) {
+    return <div className="match-center">
+      <header className="mc-page-header viewer-detail-header">
+        <Link to={scorecardUrl}>Back to scorecard</Link>
+        <h1>Match commentary</h1>
+        <p>{match.homeTeamName} v {match.awayTeamName}</p>
+        {match.score && <strong>{match.score.runs}/{match.score.wickets} · {oversDisplay(match.score.legalBalls)} ov</strong>}
+      </header>
+      {commentary}
+    </div>;
+  }
+
   return (
     <div className="viewer-screen public-scorecard-screen">
       <div className="mc-page-header">
@@ -158,6 +205,7 @@ export function PublicScorecardPage() {
           </div>
         </div>
 
+        {match.status === 'OFFICIAL' && code && matchId && <OfficialWinner code={code} matchId={matchId} />}
         {match.statusMessage && <p className="alert warn">{match.statusMessage}</p>}
         {hasInn1 && inn1Summary && (
           <div className="row" style={{ gap: '0.5rem', marginBottom: '0.45rem', fontSize: '0.9rem', color: 'var(--muted)' }}>
@@ -388,33 +436,8 @@ export function PublicScorecardPage() {
         </>
       )}
 
-      <h2>Commentary &amp; Ball history</h2>
-      <ul className="teamlist">
-        {allDeliveries
-          .filter((d) => inningsTab === 'all' || d.innings === inningsTab)
-          .slice()
-          .reverse()
-          .map((d) => {
-            const tone = deliveryChipTone(d);
-            return (
-              <li key={d.id} style={d.voided ? { opacity: 0.55 } : undefined}>
-                <span className={`ball-chip${tone ? ` ${tone}` : ''}`} style={{ minWidth: 34, height: 34, fontSize: '0.8rem' }}>
-                  {deliveryChipLabel(d)}
-                </span>
-                <span className="flex-1">
-                  <span className="mc-mono" style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
-                    Inn {d.innings} · {d.overNumber}.{d.ballInOver}
-                  </span>{' '}
-                  <strong>{deliveryCommentary(d)}</strong>
-                  {d.voided && <span className="status-pill bad" style={{ marginLeft: '0.4rem' }}>VOIDED</span>}
-                </span>
-              </li>
-            );
-          })}
-        {allDeliveries.filter((d) => inningsTab === 'all' || d.innings === inningsTab).length === 0 && (
-          <li className="muted">No balls recorded in this innings yet.</li>
-        )}
-      </ul>
+      <p><Link className="button secondary" to={scorecardUrl + "/commentary"}>Open match commentary</Link></p>
+      {commentary}
 
       <h2>Standings</h2>
       <div className="card table-scroll">

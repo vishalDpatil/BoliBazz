@@ -50,59 +50,68 @@ export function LoginPage() {
   }
 
   return (
-    <main className="page narrow auth-screen login-screen" style={{ paddingTop: '2.5rem' }}>
-      <div className="hero-banner" style={{ textAlign: 'center' }}>
-        <div style={{ display: 'inline-flex', marginBottom: '0.5rem' }}>
-          <BrandMark subtitle="Tournament Broadcast & Auction" />
-        </div>
-        <h1 style={{ marginBottom: '0.2rem' }}>BoliBazz sign-in</h1>
-        <p className="muted" style={{ margin: 0, fontSize: '0.92rem' }}>
-          {asScorer ? 'Fast live scoring — sign in with the scorer credentials from your organizer' : 'Organizers & platform admins sign in here'}
-        </p>
-      </div>
+    <main className="page auth-screen login-screen">
+      <div className="login-layout">
+        <section className="login-intro" aria-label="BoliBuzz tournament platform">
+          <div>
+            <div className="login-brand-row"><BrandMark subtitle="Tournament Broadcast & Auction" /></div>
+            <div className="login-intro-copy">
+              <span className="login-intro-kicker">One place for match day</span>
+              <h1>{asScorer ? 'Keep every ball in the story.' : 'Bring your tournament to life.'}</h1>
+              <p>{asScorer ? 'Fast live scoring — sign in with the scorer credentials from your organizer.' : 'Set up your tournament, run the auction, and bring the live action to every viewer.'}</p>
+            </div>
+            <div className="login-feature-list" aria-label="BoliBuzz features">
+              <div><span aria-hidden="true">01</span><strong>Organize</strong><small>Teams, players &amp; fixtures</small></div>
+              <div><span aria-hidden="true">02</span><strong>Run the game</strong><small>Auction &amp; live scoring</small></div>
+              <div><span aria-hidden="true">03</span><strong>Share the action</strong><small>Live viewer experience</small></div>
+            </div>
+          </div>
+          <Link className="button viewer-shortcut login-viewer-shortcut" to="/v">
+            <span><strong>Here to follow the match?</strong><small>Open the public viewer portal</small></span>
+            <span className="login-viewer-arrow" aria-hidden="true">↗</span>
+          </Link>
+        </section>
 
-      <Link className="button viewer-shortcut" to="/v">
-        <span>Watch live cricket</span>
-        <span>Enter a viewer code →</span>
-      </Link>
-      <div className="tabs sign-in-mode" aria-label="Choose sign-in type">
-        <button type="button" aria-pressed={!asScorer} className={asScorer ? '' : 'active'}
-                onClick={() => setAsScorer(false)}>Organizer / Admin</button>
-        <button type="button" aria-pressed={asScorer} className={asScorer ? 'active' : ''}
-                onClick={() => setAsScorer(true)}>I'm a scorer</button>
-      </div>
+        <section className="login-panel" aria-label="Sign in">
+          <div className="login-panel-heading"><span className="login-panel-kicker">Secure access</span><h2>Welcome back</h2><p>{asScorer ? 'Sign in with the credentials shared by your organizer.' : 'Sign in to your BoliBuzz workspace.'}</p></div>
+          <div className="tabs sign-in-mode" aria-label="Choose sign-in type">
+            <button type="button" aria-pressed={!asScorer} className={asScorer ? '' : 'active'}
+                    onClick={() => setAsScorer(false)}>Organizer / Admin</button>
+            <button type="button" aria-pressed={asScorer} className={asScorer ? 'active' : ''}
+                    onClick={() => setAsScorer(true)}>I'm a scorer</button>
+          </div>
 
-      {notice && !asScorer && !error && <div className="alert" role="status">{notice}</div>}
-      {error && <div className="alert error" role="alert">{error}</div>}
+          {notice && !asScorer && !error && <div className="alert" role="status">{notice}</div>}
+          {error && <div className="alert error" role="alert">{error}</div>}
 
-      <form onSubmit={submit} className="card card-elevated">
-        <div className="field">
-          <label htmlFor="username">Username</label>
-          <input id="username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username}
-                 onChange={(e) => setUsername(e.target.value)} required />
-        </div>
-        <div className="field">
-          <label htmlFor="password">Password</label>
-          <div className="row">
-            <input id="password" name="password" type={show ? 'text' : 'password'} autoComplete="current-password" value={password}
-                   onChange={(e) => setPassword(e.target.value)} required style={{ flex: 1 }} />
-            <button type="button" className="secondary" onClick={() => setShow(!show)} aria-pressed={show}>
-              {show ? 'Hide' : 'Show'}
+          <form onSubmit={submit} className="card card-elevated login-form">
+            <div className="field">
+              <label htmlFor="username">Username</label>
+              <input id="username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username}
+                     onChange={(e) => setUsername(e.target.value)} required />
+            </div>
+            <div className="field">
+              <label htmlFor="password">Password</label>
+              <div className="row">
+                <input id="password" name="password" type={show ? 'text' : 'password'} autoComplete="current-password" value={password}
+                       onChange={(e) => setPassword(e.target.value)} required style={{ flex: 1 }} />
+                <button type="button" className="secondary" onClick={() => setShow(!show)} aria-pressed={show}>
+                  {show ? 'Hide' : 'Show'}
+                </button>
+              </div>
+            </div>
+            <button type="submit" disabled={busy} style={{ width: '100%' }}>
+              {busy ? 'Signing in…' : 'Sign in'}
             </button>
-          </div>
-        </div>
-        <button type="submit" disabled={busy} style={{ width: '100%' }}>
-          {busy ? 'Signing in…' : 'Sign in'}
-        </button>
-        {!asScorer && (
-          <div style={{ textAlign: 'center', marginTop: '0.5rem' }}>
-            <Link to="/forgot-password" className="muted auth-action-link" style={{ fontSize: '0.9rem' }}>
-              Forgot password?
-            </Link>
-          </div>
-        )}
-      </form>
-
+            {!asScorer && (
+              <div className="login-recovery-link">
+                <Link to="/forgot-password" className="muted auth-action-link">Forgot password?</Link>
+              </div>
+            )}
+          </form>
+          <p className="login-private-note"><span aria-hidden="true">⌑</span> Your organizer and scorer access stays private.</p>
+        </section>
+      </div>
     </main>
   );
 }

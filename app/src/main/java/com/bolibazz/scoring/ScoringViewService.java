@@ -91,7 +91,7 @@ public class ScoringViewService {
         return deliveries.byMatch(tid, matchId).stream()
                 .map(r -> new DeliveryView(r.id(), r.innings(), r.overNumber(), r.ballInOver(), r.sequence(), r.outcome(),
                         r.runsBatter(), r.runsExtra(), r.isLegal(), r.freeHit(), r.bowlerSquadMemberId(),
-                        r.dismissedSquadMemberId(), r.dismissalType(), r.voided(), r.enteredBy()))
+                        r.dismissedSquadMemberId(), r.dismissalType(), r.voided(), r.enteredBy(), r.fielderSquadMemberId()))
                 .toList();
     }
 

@@ -595,6 +595,8 @@ function StartAuction({ tid, error, busy, onError, onStarted, setBusy }: {
   });
 
   const teams = Array.isArray(squadsQ.data) ? squadsQ.data : [];
+  const openTeams = teams.filter(t => !t.members.some(m => m.status === 'ACTIVE' && m.acquiredVia === 'CAPTAIN'));
+  const captainTeam = openTeams.find(t => t.teamId === selectedTeamId) ?? openTeams[0];
   const assignedIds = new Set(
     teams.flatMap((s) => s.members.filter((m) => m.status === 'ACTIVE').map((m) => m.applicantId)),
   );
@@ -612,7 +614,7 @@ function StartAuction({ tid, error, busy, onError, onStarted, setBusy }: {
     .filter((p) => !search.trim() || p.name.toLowerCase().includes(search.trim().toLowerCase()));
 
   async function assignCaptain(applicantId: string, playerName: string) {
-    const teamId = selectedTeamId || teams[0]?.teamId;
+    const teamId = captainTeam?.teamId;
     if (!teamId) {
       setCaptainErr('Select a team first.');
       return;
@@ -623,6 +625,7 @@ function StartAuction({ tid, error, busy, onError, onStarted, setBusy }: {
     try {
       await api(`/api/v1/tournaments/${tid}/squads/assign-captain`, {
         method: 'POST',
+        headers: { 'Idempotency-Key': newKey() },
         body: { teamId, applicantId },
       });
       const teamName = teams.find((t) => t.teamId === teamId)?.teamName ?? 'team';
@@ -655,16 +658,8 @@ function StartAuction({ tid, error, busy, onError, onStarted, setBusy }: {
         <button onClick={start} disabled={busy}>Start auction</button>
       </div>
 
-      <ChitthiDraw
-        key={tid}
-        teams={teams.filter(t => !t.members.some(m => m.status === 'ACTIVE' && m.acquiredVia === 'CAPTAIN'))}
-        players={eligiblePlayers}
-        review={(team, player) => {
-          setSelectedTeamId(team.teamId);
-          setSearch(player.name);
-          document.getElementById('captain-search')?.focus();
-        }}
-      />
+      <ChitthiDraw key={tid} tid={tid} teams={teams}
+        players={Array.isArray(approvedQ.data) ? approvedQ.data : []} />
       <section className="card" style={{ textAlign: 'left' }}>
         <h3 style={{ marginTop: 0, marginBottom: '0.25rem' }}>Assign team captains (optional)</h3>
         <p className="muted" style={{ marginTop: 0, fontSize: '0.88rem' }}>
@@ -678,10 +673,10 @@ function StartAuction({ tid, error, busy, onError, onStarted, setBusy }: {
             <label htmlFor="captain-team">Team</label>
             <select
               id="captain-team"
-              value={selectedTeamId || teams[0]?.teamId || ''}
+              value={captainTeam?.teamId || ''}
               onChange={(e) => setSelectedTeamId(e.target.value)}
             >
-              {teams.map((t) => (
+              {openTeams.map((t) => (
                 <option key={t.teamId} value={t.teamId}>{t.teamName}</option>
               ))}
             </select>
@@ -714,7 +709,7 @@ function StartAuction({ tid, error, busy, onError, onStarted, setBusy }: {
                 <button
                   type="button"
                   className="secondary sm"
-                  disabled={captainBusy || teams.length === 0}
+                  disabled={captainBusy || openTeams.length === 0}
                   onClick={() => assignCaptain(p.id, p.name)}
                 >
                   Assign as captain

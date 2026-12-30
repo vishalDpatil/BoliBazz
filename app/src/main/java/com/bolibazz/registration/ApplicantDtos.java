@@ -13,7 +13,14 @@ public final class ApplicantDtos {
     public record RegistrationInfo(String tournamentName, int registrationFeeInr, boolean photoRequired) {
     }
 
-    public record RegisterResult(UUID applicantId, String message) {
+    public record RegisterResult(UUID applicantId, String message, UUID statusToken) {
+    }
+
+    /** Private returning payment-status receipt for one player (never exposes phone or other players). */
+    public record RegistrationStatus(String playerName, String status, String statusLabel, String message,
+                                     int registrationFeeInr, boolean declaredBatting, boolean declaredBowling,
+                                     String jerseySize, Instant submittedAt, Instant paymentVerifiedAt,
+                                     Instant approvedAt) {
     }
 
     /** Organizer list/detail view. Phone is private: never served by any viewer-reachable endpoint (BR-ACC-02 pattern). */

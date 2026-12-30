@@ -8,7 +8,7 @@ import com.bolibazz.scoring.DeliveryRepository;
 import com.bolibazz.scoring.DeliveryRepository.DeliveryRow;
 import com.bolibazz.scoring.ScoringMatchRepository;
 import com.bolibazz.scoring.ScoringMatchRepository.ScoringMatchRow;
-import com.bolibazz.standings.StandingsService;
+import com.bolibazz.standings.StandingsDtos.FieldingLeaderView;
 import com.bolibazz.scoring.rules.Ball;
 import com.bolibazz.scoring.rules.Control;
 import com.bolibazz.standings.StandingsDtos.BattingLeaderView;
@@ -72,7 +72,7 @@ public class LeaderboardService {
                     String label = matchLabel(m, teamById);
                     String resultType = effectiveResultType(m);
                     List<Ball> balls;
-                    if ("UNDER_CORRECTION".equals(m.status()) && m.officialSnapshotJson() != null) {
+                    if (m.officialSnapshotJson() != null) {
                         balls = standings.readSnapshot(m).toBalls();
                     } else {
                         balls = toBalls(deliveries.byMatch(tid, m.id()));
@@ -91,7 +91,10 @@ public class LeaderboardService {
                         r.wides(), r.noBalls(), r.economy(), r.matchLines())).toList(),
                 lb.mvp().stream().map(r -> new MvpLeaderView(r.rank(), r.squadMemberId(), r.playerName(),
                         r.teamName(), r.matches(), r.mvpPoints(), r.runs(), r.wickets(), r.dots(),
-                        r.matchLines())).toList());
+                        r.matchLines())).toList(),
+                LeaderboardCalculator.fielding(inputs, players).stream()
+                        .map(r -> new FieldingLeaderView(r.player().name(), r.player().teamName(), r.catches(),
+                                r.stumpings(), r.caughtAndBowled(), r.dismissals())).toList());
     }
 
     @Transactional(readOnly = true)
@@ -146,6 +149,6 @@ public class LeaderboardService {
         return rows.stream().map(r -> new Ball(r.id(), r.innings(), r.overNumber(), r.ballInOver(), r.sequence(),
                 r.bowlerSquadMemberId(), r.strikerSquadMemberId(), r.nonStrikerSquadMemberId(),
                 Control.valueOf(r.outcome()), r.runsBatter(), r.runsExtra(), r.isLegal(), r.freeHit(),
-                r.dismissedSquadMemberId(), r.dismissalType(), r.repeatBowlerConfirmed(), r.voided())).toList();
+                r.dismissedSquadMemberId(), r.dismissalType(), r.repeatBowlerConfirmed(), r.voided(), r.fielderSquadMemberId())).toList();
     }
 }

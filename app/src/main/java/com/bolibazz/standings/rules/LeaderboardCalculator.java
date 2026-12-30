@@ -337,12 +337,40 @@ public final class LeaderboardCalculator {
         return map;
     }
 
+    public record FieldingLine(PlayerIdentity player, int catches, int stumpings, int caughtAndBowled) {
+        public int dismissals() {
+            return catches + stumpings;
+        }
+    }
+
+    /** Rebuild credits from the same official deliveries as the three cap boards. */
+    public static List<FieldingLine> fielding(List<MatchBallInput> matches, Map<UUID, PlayerIdentity> players) {
+        Map<UUID, FieldingLine> totals = new HashMap<>();
+        for (var match : matches) {
+            if ("WALKOVER".equals(match.resultType())) continue;
+            for (Ball ball : match.mainInningsDeliveries()) {
+                UUID id = ball.fielderSquadMemberId();
+                if (id == null || !players.containsKey(id) || ball.voided() || !ball.isWicket()
+                        || !("1".equals(ball.innings()) || "2".equals(ball.innings()))) continue;
+                boolean caught = "CAUGHT".equals(ball.dismissalType());
+                if (!caught && !"STUMPED".equals(ball.dismissalType()) && !"STUMPED_WIDE".equals(ball.dismissalType())) continue;
+                FieldingLine row = totals.getOrDefault(id, new FieldingLine(players.get(id), 0, 0, 0));
+                totals.put(id, new FieldingLine(row.player(), row.catches() + (caught ? 1 : 0),
+                        row.stumpings() + (caught ? 0 : 1),
+                        row.caughtAndBowled() + (caught && id.equals(ball.bowlerId()) ? 1 : 0)));
+            }
+        }
+        return totals.values().stream().sorted(Comparator.comparingInt(FieldingLine::dismissals).reversed()
+                .thenComparing(r -> r.player().name()).thenComparing(r -> r.player().squadMemberId())).toList();
+    }
+
     private static String formatDismissal(String type) {
         if (type == null) {
             return "Out";
         }
         return switch (type) {
             case "BOWLED" -> "Bowled";
+            case "CAUGHT" -> "Caught";
             case "BOX_OUT" -> "Box out";
             case "RUN_OUT" -> "Run out";
             case "STUMPED", "STUMPED_WIDE" -> "Stumped";

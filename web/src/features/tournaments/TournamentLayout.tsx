@@ -72,7 +72,7 @@ export function TournamentLayout() {
     <div className={isAdmin ? 'organizer-shell admin-readonly' : 'organizer-shell'}>
       <header className="organizer-topbar">
         <div className="organizer-topbar-inner">
-            <Link to={homePath} aria-label={isAdmin ? 'BoliBazz Admin home' : 'BoliBazz Organizer home'}>
+            <Link to={homePath} aria-label={isAdmin ? 'BoliBuzz Admin home' : 'BoliBuzz Organizer home'}>
               <BrandMark subtitle={isAdmin ? 'Admin (read-only)' : 'Organizer'} />
             </Link>
           <div className="organizer-topbar-actions">

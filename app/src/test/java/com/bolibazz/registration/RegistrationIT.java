@@ -116,6 +116,45 @@ public class RegistrationIT extends IntegrationTestNg {
     }
 
     @Test
+    public void AC_REG_08_privatePaymentStatusTracksSubmissionWithoutLeakingOtherPlayers() {
+        Organizer vikas = newOrganizer("vikas");
+        UUID tid = createTournament(vikas.api(), "Diwali Cup");
+        String token = registrationToken(vikas.api(), tid);
+        UUID otherTid = createTournament(vikas.api(), "Other Cup");
+        String otherToken = registrationToken(vikas.api(), otherTid);
+
+        ApiClient.Response submitted = anonymous().multipart("POST", "/api/v1/register/" + token,
+                Map.of("name", "Meera Patil", "phone", "9876543211", "declaredBatting", "true",
+                        "declaredBowling", "false", "submittedBy", "SELF", "jerseySize", "40"), "photo", null, null);
+        submitted.expect(201);
+        UUID applicantId = UUID.fromString(submitted.json().get("applicantId").asString());
+        String statusToken = submitted.json().get("statusToken").asString();
+        String statusPath = "/api/v1/register/" + token + "/status";
+
+        // Missing, malformed, wrong, and cross-tournament lookups all return 404.
+        anonymous().get(statusPath).expect(404);
+        anonymous().send("GET", statusPath, null, "X-Status-Token", "not-a-uuid").expect(404);
+        anonymous().send("GET", statusPath, null, "X-Status-Token", UUID.randomUUID().toString()).expect(404);
+        anonymous().send("GET", "/api/v1/register/" + otherToken + "/status", null, "X-Status-Token", statusToken).expect(404);
+
+        JsonNode pending = anonymous().send("GET", statusPath, null, "X-Status-Token", statusToken).expect(200).json();
+        assertThat(pending.get("playerName").asString()).isEqualTo("Meera Patil");
+        assertThat(pending.get("status").asString()).isEqualTo("SUBMITTED");
+        assertThat(pending.get("statusLabel").asString()).isEqualTo("Approval pending");
+        assertThat(pending.toString()).doesNotContain("9876543211");
+
+        vikas.api().post("/api/v1/tournaments/" + tid + "/applicants/" + applicantId + "/verify-payment", null).expect(200);
+        JsonNode verified = anonymous().send("GET", statusPath, null, "X-Status-Token", statusToken).expect(200).json();
+        assertThat(verified.get("status").asString()).isEqualTo("PAYMENT_VERIFIED");
+        assertThat(verified.get("statusLabel").asString()).isEqualTo("Payment confirmed");
+
+        vikas.api().post("/api/v1/tournaments/" + tid + "/applicants/" + applicantId + "/approve", "{\"role\":\"BATSMAN\"}").expect(200);
+        JsonNode approved = anonymous().send("GET", statusPath, null, "X-Status-Token", statusToken).expect(200).json();
+        assertThat(approved.get("status").asString()).isEqualTo("APPROVED");
+        assertThat(approved.get("statusLabel").asString()).isEqualTo("Approved for auction");
+    }
+
+    @Test
     public void AC_REG_07_photoRequiredSettingIsEnforcedOnSubmission() {
         Organizer vikas = newOrganizer("vikas");
         UUID tid = createTournament(vikas.api(), "Diwali Cup");

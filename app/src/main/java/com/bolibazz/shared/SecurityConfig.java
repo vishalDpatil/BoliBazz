@@ -32,7 +32,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/v1/auth/login", "/api/v1/auth/scorer/login", "/api/v1/auth/me",
                                 "/api/v1/auth/forgot-password", "/api/v1/auth/password-action/**",
-                                "/api/v1/viewer/**", "/api/v1/register/**").permitAll()
+                                "/api/v1/viewer/**", "/api/v1/register/**", "/api/v1/owner-draw/**").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/tournaments").hasRole("ORGANIZER")
                         .requestMatchers(HttpMethod.GET, "/api/v1/tournaments/**").hasAnyRole("ORGANIZER", "ADMIN")

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, type PublicAuctionView, type PublicSquadView } from '../../api';
 import { ROLE_LABEL } from '../../shared/labels';
@@ -23,14 +23,12 @@ export function ViewerAuctionPage() {
     },
     refetchInterval: 15000,
     staleTime: 10_000,
-    placeholderData: keepPreviousData,
   });
   const squadsQ = useQuery({
     queryKey: ['public-squads', code],
     queryFn: () => api<PublicSquadView[]>(`/api/v1/viewer/${encodeURIComponent(code ?? '')}/squads`),
     refetchInterval: 15000,
     staleTime: 30_000,
-    placeholderData: keepPreviousData,
   });
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
   const data = query.data;

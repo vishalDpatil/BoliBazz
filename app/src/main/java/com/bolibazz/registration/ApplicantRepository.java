@@ -43,6 +43,21 @@ public class ApplicantRepository {
                 .param("jersey", jerseySize).update();
     }
 
+    /** BR-WDR-01. Preserve both the original allocation and the compensating purse entry. */
+    public void releasePreAuctionCaptain(UUID tid, UUID applicantId, UUID entryId) {
+        jdbc.sql("""
+                WITH withdrawn AS (
+                    UPDATE squad_member SET status = 'WITHDRAWN', withdrawn_at = now(),
+                        withdrawn_reason = 'Withdrew before auction'
+                    WHERE tournament_id = :tid AND applicant_id = :applicant AND acquired_via = 'CAPTAIN'
+                        AND status = 'ACTIVE'
+                    RETURNING id, team_id, price
+                )
+                INSERT INTO purse_entry (id, tournament_id, team_id, kind, points, squad_member_id)
+                SELECT :entry, :tid, team_id, 'REPLACEMENT_REFUND', price, id FROM withdrawn
+                """).param("tid", tid).param("applicant", applicantId).param("entry", entryId).update();
+    }
+
     public boolean existsActiveByNameAndPhone(UUID tid, String name, String phone) {
         return Boolean.TRUE.equals(jdbc.sql("""
                 SELECT count(*) > 0 FROM applicant
@@ -50,6 +65,16 @@ public class ApplicantRepository {
                   AND status IN ('SUBMITTED', 'PAYMENT_VERIFIED', 'APPROVED')""")
                 .param("tid", tid).param("name", name).param("phone", phone)
                 .query(Boolean.class).single());
+    }
+
+    public void setStatusToken(UUID tid, UUID id, UUID statusToken) {
+        jdbc.sql("UPDATE applicant SET status_token = :st WHERE tournament_id = :tid AND id = :id")
+                .param("st", statusToken).param("tid", tid).param("id", id).update();
+    }
+
+    public Optional<ApplicantRow> findByStatusToken(UUID tid, UUID statusToken) {
+        return jdbc.sql("SELECT " + COLS + " FROM applicant WHERE tournament_id = :tid AND status_token = :st")
+                .param("tid", tid).param("st", statusToken).query(ApplicantRepository::map).optional();
     }
 
     public Optional<ApplicantRow> find(UUID tid, UUID id) {

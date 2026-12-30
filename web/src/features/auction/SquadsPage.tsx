@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import {
   ApiError, api,
@@ -17,12 +17,10 @@ export function SquadsPage() {
   const auction = useQuery({
     queryKey: ['auction', tid],
     queryFn: () => api<AuctionStateView>(`/api/v1/tournaments/${tid}/auction`),
-    placeholderData: keepPreviousData,
   });
   const squads = useQuery({
     queryKey: ['squads', tid],
     queryFn: () => api<SquadView[]>(`/api/v1/tournaments/${tid}/squads`),
-    placeholderData: keepPreviousData,
   });
   const [selectedTeam, setSelectedTeam] = useState<string>('ALL');
   const [purseTeam, setPurseTeam] = useState<{ id: string; name: string } | null>(null);

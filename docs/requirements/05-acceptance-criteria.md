@@ -165,6 +165,7 @@ Unless stated otherwise, the example tournament is: 6 teams (Strikers, Kings, Wa
 | AC-SCO-13 | Given a no-ball, when the ball is hit directly out of the box, then the striker stays in, 1 penalty run is added and 0 balls are counted. | BR-SCO-04 |
 | AC-SCO-14 | Given the 6th legal ball of an over is recorded, then the batters change ends, and the scorer must pick a different bowler for the next over. | BR-SCO-12, BR-MAT-04 |
 | AC-SCO-15 | Given a legal ball that doesn't reach a zone, when the batters complete 1 run, then the striker gets 1 run, the ball counts, and the batters change ends. On a no-ball with 1 completed run, the team gets 2 (penalty + run) and the batter 1. | BR-SCO-02a |
+| AC-SCO-19 | Given an ordinary catch, require a fielding-side catcher, count one wicket and one catch, and count caught and bowled as a subset. Exclude voided credits. On an ordinary wide stumping, credit the keeper and retain the wide penalty. | BR-SCO-18 |
 | AC-SCO-16 | Given a legal ball with no runs and no wicket, when Dot is recorded, then 1 ball is counted, 0 runs, and the strike doesn't change. | BR-SCO-02 |
 
 ## Super Overs
@@ -250,6 +251,7 @@ Unless stated otherwise, the example tournament is: 6 teams (Strikers, Kings, Wa
 | AC-LDR-03 | Given a league match is decided by a Super Over in which Dev scores 9, then Dev's tournament runs don't include the 9. Given a walkover, no player's figures change. | BR-LDR-03 |
 | AC-LDR-04 | Given an Official result is reopened and a 2D credited to Ravi is corrected to Sameer, then the leaderboards keep the previous values while "Under correction" and update when the organizer re-approves. | BR-LDR-02 |
 | AC-LDR-05 | *(Proposed – P-18)* Given Ravi and Dev both have 67 runs, Ravi at strike rate 160 and Dev at 140, then Ravi ranks above Dev. | BR-LDR-04 |
+| AC-LDR-07 | Preserve fielding credits in the official snapshot. Exclude voided balls, walkovers and Super Overs. Display catches, caught and bowled, stumpings and total dismissals separately from MVP. | BR-LDR-06 |
 | AC-LDR-06 | *(Proposed – P-19)* Given default MVP points, Aman scores 12 runs, takes 2 wickets and bowls 3 dot balls in a match, then he earns 12 + 24 + 3 = 39 MVP points; if that's the highest in the match, the scorecard shows him as "Top performer". | BR-LDR-05 |
 
 ## Qualification outlook
@@ -266,3 +268,10 @@ Example: 6 teams, single round-robin, Top-4 semi-finals. After 12 of 15 matches:
 | AC-QUA-06 | Given the final round leaves Panthers and Royals level on every criterion for 4th, then neither shows Qualified or Eliminated; both show "May need a draw" until the organizer records it. | BR-QUA-05 |
 | AC-QUA-07 | *(Proposed – P-20)* Given Royals need NRR to pass Warriors, then Royals' outlook shows the margin needed in their next match for a reference first-innings score, both batting first and chasing. | BR-QUA-07 |
 
+
+## Captain allocation
+
+- AC-DRAW-01. Reject duplicate owners and invalid slips. Draw six owner, team and captain combinations without repeats. Preserve each revealed step across reloads and wait for confirmation before saving.
+- AC-DRAW-02. Reject stale commands, accept safe retries and isolate tournaments. Allow the same owner and captain. A saved captain fills one slot, counts toward role limits, costs one base price and never returns to auction.
+
+- AC-DRAW-03. The organizer can approve one digital team or captain slip by issuing a five-minute QR invitation to the selected owner. It applies only to the current tournament and step. Visiting the link reveals only the owner name and step. Drawing consumes the invitation and advances one step. The organizer still confirms allocation.

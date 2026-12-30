@@ -25,8 +25,18 @@ public record Ball(
         UUID dismissedSquadMemberId,
         String dismissalType,
         boolean repeatBowlerConfirmed,
-        boolean voided
+        boolean voided,
+        UUID fielderSquadMemberId
 ) {
+    public Ball(UUID id, String innings, int overNumber, int ballInOver, int sequence,
+                UUID bowlerId, UUID strikerId, UUID nonStrikerId, Control control,
+                int runsBatter, int runsExtra, boolean legal, boolean freeHit, UUID dismissedSquadMemberId,
+                String dismissalType, boolean repeatBowlerConfirmed, boolean voided) {
+        this(id, innings, overNumber, ballInOver, sequence, bowlerId, strikerId, nonStrikerId,
+                control, runsBatter, runsExtra, legal, freeHit, dismissedSquadMemberId,
+                dismissalType, repeatBowlerConfirmed, voided, null);
+    }
+
     public int totalRuns() {
         return runsBatter + runsExtra;
     }

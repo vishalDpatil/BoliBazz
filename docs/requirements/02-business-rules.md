@@ -180,6 +180,7 @@ Example used throughout: **6 teams × 8 players = 48 places**, 5 overs per side.
 | BR-SCO-15 | Each ball is submitted against the match's current ball number. A submission from an out-of-date screen (for example a second device) is rejected and the screen refreshes. | Brief §11, C-36 |
 | BR-SCO-16 | After a wicket, the scorer selects the incoming batter and who is on strike for the next ball. | C-14 |
 | BR-SCO-17 | **(Proposed – A-16)** Player figures follow standard practice: all wide runs and no-ball penalties are charged to the bowler; a wide isn't a ball faced; a no-ball is a ball faced; run-outs aren't credited to the bowler. | C-14, A-16 |
+| BR-SCO-18 | A legal catch dismisses the striker for zero delivery runs and credits the bowler. Record one catch for the selected fielding player, including when the bowler catches it. A stumping credits the selected keeper, who cannot be the bowler. Only the fielding lineup is eligible. Voided deliveries give no fielding credit. Historical dismissals without a recorded fielder remain unattributed. | BoliBuzz 2.0 §21 |
 
 ## 13. Super Overs (SO)
 
@@ -259,6 +260,7 @@ Example used throughout: **6 teams × 8 players = 48 places**, 5 overs per side.
 | BR-LDR-02 | They update every time a match result becomes Official, and are recalculated when a reopened result is re-approved. Results awaiting confirmation, returned or under correction don't change them. | C-48, C-09, C-20 |
 | BR-LDR-03 | They include league, playoff and knockout matches. Super Over deliveries and walkovers are excluded; deliveries actually bowled in an abandoned match count. | C-48, A-16 |
 | BR-LDR-04 | **(Proposed – P-18)** Most runs ties: higher strike rate, then fewer balls faced. Most wickets ties: lower economy, then fewer runs conceded. Equal MVP points share a rank. Top 5 shown, full list on tap; each row opens match-by-match figures. | P-18 |
+| BR-LDR-06 | The additional fielding table orders players by catches plus stumpings from the same official results. Caught and bowled contributes once. It does not affect MVP. | BoliBuzz 2.0 §21 |
 | BR-LDR-05 | **(Proposed – P-19)** MVP points *(config, locked at the first Official result)*: 1 per run scored, 12 per wicket credited to the bowler, 1 per dot ball bowled; fielding not counted. Each Official scorecard shows that match's top MVP scorer as "Top performer". | P-19 |
 
 ## 20. Qualification outlook (QUA)
@@ -281,3 +283,11 @@ Example used throughout: **6 teams × 8 players = 48 places**, 5 overs per side.
 | BR-GEN-01 | Where a cricket rule isn't defined here, follow ICC playing conditions, the MCC Laws of Cricket or common IPL practice, except where a confirmed box-cricket rule or owner decision says otherwise. | C-14 |
 | BR-GEN-02 | Every blocked action explains why and shows the next valid step. | Brief §11 |
 | BR-GEN-03 | Every financial, auction, scoring and result action records the actor, time, and before and after values. | Brief §10, §11 |
+
+## Captain allocation
+
+BR-DRAW-01. Before auction, each team can have one captain. The organizer can record physical slips or run a digital draw. Choose one unique owner name and one distinct approved, unassigned captain per available team. Owners can also be captains. Each selection removes one slip from its bowl. The final remaining trio goes directly to review. Closing an unfinished draw preserves saved assignments.
+
+BR-DRAW-02. Captains count in the approved player pool, squad size and approved role limits. Charge each team the default base price once per captain. Exclude captains from auction lots.
+
+BR-DRAW-03. Issuing a digital draw invitation authorizes its recipient to draw one slip for the currently selected owner. The invitation expires after five minutes or when the draw advances. It cannot approve the allocation or expose the remaining bowls.

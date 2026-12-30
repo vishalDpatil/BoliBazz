@@ -24,6 +24,17 @@ describe('public auction & big screen', () => {
     vi.restoreAllMocks();
   });
 
+  it('AC_DSP_03 shows the official winner instead of a chase after the last ball', async () => {
+    fetchMock.mockImplementation(async (url: string) => Response.json(url.includes('/fixtures')
+      ? { matches: [{ id: 'm1', status: 'OFFICIAL', winnerTeam: { name: 'Kings' } }] }
+      : { status: 'OFFICIAL', score: { runs: 8, wickets: 0, legalBalls: 12 }, target: 20,
+          oversLimit: 2, currentInnings: '2', lastSixBalls: [], battingCard: [], bowlingCard: [] }));
+    renderWithProviders(<Routes><Route path="/v/:code/big-screen" element={<BigScreenPage />} /></Routes>,
+      { route: '/v/CODE1234/big-screen?matchId=m1' });
+    expect(await screen.findByText('Kings won')).toBeInTheDocument();
+    expect(screen.queryByText(/Need 12 runs/)).toBeNull();
+  });
+
   const liveAuction = {
     status: 'IN_PROGRESS',
     round: 1,

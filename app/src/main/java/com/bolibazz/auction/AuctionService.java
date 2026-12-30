@@ -152,6 +152,11 @@ public class AuctionService {
             throw ApiException.unprocessable("POOL_NOT_FULL",
                     "The pool must be exactly " + limits.requiredPool() + " approved players to start (currently " + counts.total() + ").");
         }
+        auctions.requireDrawClosed(tid);
+        // Include pre-auction captain debits in feasibility. A failed check rolls back the credits.
+        for (TeamRow team : teams.list(tid)) {
+            purseEntries.insert(Ids.newId(), tid, team.id(), "START", rules.purse(), null, null);
+        }
         AuctionState initial = stateBuilder.build(tid, rules);
         Feasibility feasibility = AllocationSolver.check(initial);
         if (!feasibility.ok()) {
@@ -160,9 +165,6 @@ public class AuctionService {
         }
         tournaments.markAuctionStarted(tid); // C-38: locks the auction-settings fields (LockPolicy.AUCTION_FIELDS)
         auctions.insert(tid);
-        for (TeamRow team : teams.list(tid)) {
-            purseEntries.insert(Ids.newId(), tid, team.id(), "START", rules.purse(), null, null);
-        }
         writeEvent(tid, "AUCTION_STARTED", 1, null, null, null, null, null, null, true, Audit.Actor.ORGANIZER, user.id(), null);
         audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "AUCTION_STARTED", "auction", tid, null, null);
         return view(auctions.find(tid).orElseThrow());

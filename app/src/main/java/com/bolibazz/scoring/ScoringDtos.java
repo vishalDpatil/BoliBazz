@@ -27,7 +27,7 @@ public final class ScoringDtos {
     public record DeliveryView(UUID id, String innings, int overNumber, int ballInOver, int sequence, String control,
                                int runsBatter, int runsExtra, boolean isLegal, boolean freeHit,
                                UUID bowlerSquadMemberId, UUID dismissedSquadMemberId, String dismissalType,
-                               boolean voided, String enteredBy) {
+                               boolean voided, String enteredBy, UUID fielderSquadMemberId) {
     }
 
     public record StandingsRow(UUID teamId, String teamName, int played, int won, int lost, int tied, int noResult,
@@ -40,7 +40,15 @@ public final class ScoringDtos {
     public record BallRequest(int ballNumber, String control, Integer runs, String dismissal,
                               UUID dismissedSquadMemberId, UUID strikerAfter, UUID nonStrikerAfter,
                               UUID bowlerSquadMemberId, UUID strikerSquadMemberId, UUID nonStrikerSquadMemberId,
-                              Boolean specialBowlerPermission) {
+                              Boolean specialBowlerPermission, UUID fielderSquadMemberId) {
+        public BallRequest(int ballNumber, String control, Integer runs, String dismissal,
+                           UUID dismissedSquadMemberId, UUID strikerAfter, UUID nonStrikerAfter,
+                           UUID bowlerSquadMemberId, UUID strikerSquadMemberId, UUID nonStrikerSquadMemberId,
+                           Boolean specialBowlerPermission) {
+            this(ballNumber, control, runs, dismissal, dismissedSquadMemberId, strikerAfter, nonStrikerAfter,
+                    bowlerSquadMemberId, strikerSquadMemberId, nonStrikerSquadMemberId, specialBowlerPermission, null);
+        }
+
         public BallRequest(int ballNumber, String control, Integer runs, String dismissal,
                            UUID dismissedSquadMemberId, UUID strikerAfter, UUID nonStrikerAfter,
                            UUID bowlerSquadMemberId, UUID strikerSquadMemberId, UUID nonStrikerSquadMemberId) {

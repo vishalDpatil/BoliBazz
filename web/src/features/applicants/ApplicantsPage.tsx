@@ -23,6 +23,7 @@ export function ApplicantsPage() {
   const [roleFilter, setRoleFilter] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [copiedCsv, setCopiedCsv] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [newName, setNewName] = useState('');
@@ -78,9 +79,10 @@ export function ApplicantsPage() {
     });
     const ok = await copyText([header, ...rows].join('\n'));
     if (!ok) {
-      setBulkNotice('Could not copy jersey sizes to clipboard.');
+      setCopyError('Could not copy jersey sizes to clipboard.');
       return;
     }
+    setCopyError(null);
     setCopiedCsv(true);
     setTimeout(() => setCopiedCsv(false), 2000);
   };
@@ -171,7 +173,7 @@ export function ApplicantsPage() {
         </div>
       </div>
 
-      {(bulkError || importError) && <div className="alert error" role="alert">{bulkError || importError}</div>}
+      {(bulkError || importError || copyError) && <div className="alert error" role="alert">{bulkError || importError || copyError}</div>}
       {bulkNotice && <p className="tick">✓ {bulkNotice}</p>}
 
       {importResult && importResult.errors.length > 0 && (

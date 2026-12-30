@@ -15,7 +15,7 @@ export function BrandMark({ subtitle }: { subtitle?: string }) {
         </svg>
       </span>
       <span>
-        <span className="brand-wordmark">Boli<span>Bazz</span></span>
+        <span className="brand-wordmark">Boli<span>Buzz</span></span>
         {subtitle && <span className="muted" style={{ display: 'block', fontSize: '0.72rem', lineHeight: 1.1 }}>{subtitle}</span>}
       </span>
     </span>
@@ -48,7 +48,7 @@ export function SignOutButton() {
 /** A one-time password shown once, with Copy and WhatsApp share (LLD S3, S9). */
 export function TempPassword({ creds, onDone }: { creds: Credentials; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
-  const share = `BoliBazz sign-in\nUsername: ${creds.username}\nTemporary password: ${creds.temporaryPassword}\n${location.origin}/login`;
+  const share = `BoliBuzz sign-in\nUsername: ${creds.username}\nTemporary password: ${creds.temporaryPassword}\n${location.origin}/login`;
   return (
     <div className="card card-elevated" role="dialog" aria-label="Temporary password" style={{ borderColor: 'rgba(251, 191, 36, 0.45)' }}>
       <div className="card-header">
@@ -98,8 +98,8 @@ export function ActionLinkDialog({ link, onDone }: { link: ActionLink; onDone: (
   const fullUrl = `${window.location.origin}${safePath}`;
   const isSetup = link.purpose === 'SETUP';
   const share = isSetup
-    ? `BoliBazz organizer account ready\nUsername: ${link.username}\nSet your password here (valid 24h, one-time use):\n${fullUrl}`
-    : `BoliBazz password reset\nUsername: ${link.username}\nReset your password here (valid 24h, one-time use):\n${fullUrl}`;
+    ? `BoliBuzz organizer account ready\nUsername: ${link.username}\nSet your password here (valid 24h, one-time use):\n${fullUrl}`
+    : `BoliBuzz password reset\nUsername: ${link.username}\nReset your password here (valid 24h, one-time use):\n${fullUrl}`;
 
   useEffect(() => {
     const el = dialogRef.current;

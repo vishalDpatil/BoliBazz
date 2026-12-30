@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api, type PublicMatchScoringView } from '../../api';
 import { inningsLabel, MATCH_STATUS_LABEL, oversDisplay } from '../scoring/shared';
+import { OfficialWinner } from '../scoring/OfficialWinner';
 import './auction.css';
 
 /** P-15 / BR-DSP-05: 1080p-readable match scoreboard Big Screen mode with zero controls. */
@@ -9,7 +10,7 @@ export function BigScreenMatchView({ code, matchId, reconnecting }: { code: stri
   const q = useQuery({
     queryKey: ['public-scoring', base],
     queryFn: () => api<PublicMatchScoringView>(base),
-    refetchInterval: reconnecting ? 3_000 : false,
+    refetchInterval: reconnecting ? 3_000 : 30_000,
   });
 
   if (!q.data) {
@@ -17,7 +18,7 @@ export function BigScreenMatchView({ code, matchId, reconnecting }: { code: stri
       <main className="page auction-shell">
         {reconnecting && <div className="alert warn">Reconnecting…</div>}
         <div className="card lot-stage broadcast-stage big-screen">
-          <p className="muted" style={{ fontSize: '1.2rem', margin: 0 }}>Loading match scoreboard…</p>
+          <p className="muted" style={{ fontSize: '1.2rem', margin: 0 }}>{q.isError ? 'Could not load the scoreboard. Retrying…' : 'Loading match scoreboard…'}</p>
         </div>
       </main>
     );
@@ -25,7 +26,8 @@ export function BigScreenMatchView({ code, matchId, reconnecting }: { code: stri
 
   const m = q.data;
   const score = m.score;
-  const maxBalls = m.oversLimit > 0 ? m.oversLimit * 6 : 0;
+  const live = m.status === 'LIVE' || m.status === 'SUPER_OVER';
+  const maxBalls = m.currentInnings?.startsWith('SO') ? 6 : Math.max(0, m.oversLimit * 6);
   const runsNeeded = m.target != null && score ? Math.max(0, m.target - score.runs) : null;
   const ballsLeft = maxBalls > 0 && score ? Math.max(0, maxBalls - score.legalBalls) : null;
   const batterStats = (id: string | undefined) =>
@@ -37,12 +39,13 @@ export function BigScreenMatchView({ code, matchId, reconnecting }: { code: stri
   return (
     <main className="page auction-shell">
       {reconnecting && <div className="alert warn" style={{ fontSize: '1.2rem', textAlign: 'center' }}>Reconnecting…</div>}
+      {q.isError && <div className="alert warn" role="status">Score updates interrupted. Retrying…</div>}
       {m.statusMessage && <div className="auction-banner broadcast-banner amber">{m.statusMessage}</div>}
-      {m.freeHitPending && <div className="auction-banner broadcast-banner">FREE HIT</div>}
+      {live && m.freeHitPending && <div className="auction-banner broadcast-banner">FREE HIT</div>}
 
       <div className="broadcast-kicker">
         <span className="broadcast-pill">
-          <span className="live-pulse" aria-hidden />
+          {live && <span className="live-pulse" aria-hidden />}
           {MATCH_STATUS_LABEL[m.status] ?? m.status}
         </span>
         <p className="muted" style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0 }}>
@@ -63,7 +66,8 @@ export function BigScreenMatchView({ code, matchId, reconnecting }: { code: stri
             {score ? ` (${oversDisplay(score.legalBalls)} / ${m.oversLimit} ov)` : ''}
           </span>
         </p>
-        {runsNeeded != null && (
+        {m.status === 'OFFICIAL' && <OfficialWinner code={code} matchId={matchId} />}
+        {live && runsNeeded != null && (runsNeeded === 0 || ballsLeft !== 0) && (
           <div className="match-chase-bar">
             <span>Target {m.target}</span>
             <span>·</span>

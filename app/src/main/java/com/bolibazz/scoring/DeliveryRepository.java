@@ -17,13 +17,22 @@ public class DeliveryRepository {
                               int ballInOver, int sequence, UUID bowlerSquadMemberId, UUID strikerSquadMemberId,
                               UUID nonStrikerSquadMemberId, String outcome, int runsBatter, int runsExtra,
                               boolean isLegal, boolean freeHit, UUID dismissedSquadMemberId, String dismissalType,
+                              boolean repeatBowlerConfirmed, boolean voided, Instant createdAt, String enteredBy, UUID fielderSquadMemberId) {
+        public DeliveryRow(UUID id, UUID tournamentId, UUID matchId, String innings, int overNumber,
+                              int ballInOver, int sequence, UUID bowlerSquadMemberId, UUID strikerSquadMemberId,
+                              UUID nonStrikerSquadMemberId, String outcome, int runsBatter, int runsExtra,
+                              boolean isLegal, boolean freeHit, UUID dismissedSquadMemberId, String dismissalType,
                               boolean repeatBowlerConfirmed, boolean voided, Instant createdAt, String enteredBy) {
+            this(id, tournamentId, matchId, innings, overNumber, ballInOver, sequence, bowlerSquadMemberId,
+                    strikerSquadMemberId, nonStrikerSquadMemberId, outcome, runsBatter, runsExtra, isLegal, freeHit,
+                    dismissedSquadMemberId, dismissalType, repeatBowlerConfirmed, voided, createdAt, enteredBy, null);
+        }
     }
 
     private static final String COLS = """
             id, tournament_id, match_id, innings, over_number, ball_in_over, sequence, bowler_squad_member_id,
             striker_squad_member_id, non_striker_squad_member_id, outcome, runs_batter, runs_extra, is_legal,
-            free_hit, dismissed_squad_member_id, dismissal_type, repeat_bowler_confirmed, voided, created_at, entered_by""";
+            free_hit, dismissed_squad_member_id, dismissal_type, repeat_bowler_confirmed, voided, created_at, entered_by, fielder_squad_member_id""";
 
     private final JdbcClient jdbc;
 
@@ -40,20 +49,21 @@ public class DeliveryRepository {
     public void insert(UUID id, UUID tid, UUID matchId, String innings, int overNumber, int ballInOver, int sequence,
                        UUID bowlerSquadMemberId, UUID strikerSquadMemberId, UUID nonStrikerSquadMemberId,
                        String outcome, int runsBatter, int runsExtra, boolean isLegal, boolean freeHit,
-                       UUID dismissedSquadMemberId, String dismissalType, boolean repeatBowlerConfirmed, String enteredBy) {
+                       UUID dismissedSquadMemberId, String dismissalType, boolean repeatBowlerConfirmed, String enteredBy, UUID fielderSquadMemberId) {
         jdbc.sql("""
                 INSERT INTO delivery (id, tournament_id, match_id, innings, over_number, ball_in_over, sequence,
                                       bowler_squad_member_id, striker_squad_member_id, non_striker_squad_member_id,
                                       outcome, runs_batter, runs_extra, is_legal, free_hit, dismissed_squad_member_id,
-                                      dismissal_type, repeat_bowler_confirmed, entered_by)
+                                      dismissal_type, repeat_bowler_confirmed, entered_by, fielder_squad_member_id)
                 VALUES (:id, :tid, :match, :innings, :over, :ball, :seq, :bowler, :striker, :nonStriker, :outcome,
-                        :runsBatter, :runsExtra, :legal, :freeHit, :dismissed, :dismissalType, :confirmed, :enteredBy)""")
+                        :runsBatter, :runsExtra, :legal, :freeHit, :dismissed, :dismissalType, :confirmed, :enteredBy, :fielder)""")
                 .param("id", id).param("tid", tid).param("match", matchId).param("innings", innings)
                 .param("over", overNumber).param("ball", ballInOver).param("seq", sequence)
                 .param("bowler", bowlerSquadMemberId).param("striker", strikerSquadMemberId)
                 .param("nonStriker", nonStrikerSquadMemberId).param("outcome", outcome)
                 .param("runsBatter", runsBatter).param("runsExtra", runsExtra).param("legal", isLegal)
                 .param("freeHit", freeHit).param("dismissed", dismissedSquadMemberId)
+                .param("fielder", fielderSquadMemberId)
                 .param("dismissalType", dismissalType).param("confirmed", repeatBowlerConfirmed).param("enteredBy", enteredBy).update();
     }
 
@@ -86,6 +96,8 @@ public class DeliveryRepository {
                                 boolean isLegal, UUID dismissedSquadMemberId, String dismissalType) {
         jdbc.sql("""
                 UPDATE delivery SET outcome = :outcome, runs_batter = :runsBatter, runs_extra = :runsExtra,
+                                    fielder_squad_member_id = CASE WHEN dismissal_type = :dismissalType
+                                        THEN fielder_squad_member_id ELSE NULL END,
                                     is_legal = :legal, dismissed_squad_member_id = :dismissed, dismissal_type = :dismissalType
                 WHERE tournament_id = :tid AND id = :id""")
                 .param("outcome", outcome).param("runsBatter", runsBatter).param("runsExtra", runsExtra)
@@ -100,6 +112,7 @@ public class DeliveryRepository {
                 (UUID) rs.getObject("striker_squad_member_id"), (UUID) rs.getObject("non_striker_squad_member_id"),
                 rs.getString("outcome"), rs.getInt("runs_batter"), rs.getInt("runs_extra"), rs.getBoolean("is_legal"),
                 rs.getBoolean("free_hit"), (UUID) rs.getObject("dismissed_squad_member_id"), rs.getString("dismissal_type"),
-                rs.getBoolean("repeat_bowler_confirmed"), rs.getBoolean("voided"), rs.getTimestamp("created_at").toInstant(), rs.getString("entered_by"));
+                rs.getBoolean("repeat_bowler_confirmed"), rs.getBoolean("voided"), rs.getTimestamp("created_at").toInstant(), rs.getString("entered_by"),
+                (UUID) rs.getObject("fielder_squad_member_id"));
     }
 }

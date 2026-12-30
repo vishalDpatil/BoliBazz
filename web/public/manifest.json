@@ -1,6 +1,6 @@
 {
-  "name": "BoliBazz – box-cricket tournaments",
-  "short_name": "BoliBazz",
+  "name": "BoliBuzz – box-cricket tournaments",
+  "short_name": "BoliBuzz",
   "description": "Run local box-cricket tournaments: registrations, auction, fixtures, live scores.",
   "start_url": "/",
   "scope": "/",

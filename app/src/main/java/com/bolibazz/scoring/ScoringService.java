@@ -182,7 +182,8 @@ public class ScoringService {
         String innings = m.currentInnings();
         boolean restoringInnings1 = "INNINGS2_SUSPENDED".equals(m.status());
         String legacyHash = idempotencyKey + "|" + body.ballNumber() + "|" + body.control() + "|" + body.runs()
-                + "|" + body.dismissal() + "|" + body.dismissedSquadMemberId();
+                + "|" + body.dismissal() + "|" + body.dismissedSquadMemberId()
+                + (body.fielderSquadMemberId() == null ? "" : "|" + body.fielderSquadMemberId());
         String requestHash = "ball|" + legacyHash + "|" + body.bowlerSquadMemberId()
                 + "|" + body.strikerSquadMemberId() + "|" + body.nonStrikerSquadMemberId()
                 + "|" + body.strikerAfter() + "|" + body.nonStrikerAfter() + "|" + body.specialBowlerPermission();
@@ -324,8 +325,8 @@ public class ScoringService {
                 throw ApiException.unprocessable("DISMISSED_BATTER_REQUIRED", "Choose which batter was dismissed.");
             }
             boolean isStrikerOnly = control == Control.BOX_OUT
-                    || "BOWLED".equals(dismissal) || "STUMPED".equals(dismissal) || "BOX_OUT".equals(dismissal);
-            if (isStrikerOnly && nonStriker != null && dismissedId.equals(nonStriker)) {
+                    || "CAUGHT".equals(dismissal) || "BOWLED".equals(dismissal) || "STUMPED".equals(dismissal) || "BOX_OUT".equals(dismissal);
+            if (isStrikerOnly && !dismissedId.equals(striker)) {
                 throw ApiException.unprocessable("NON_STRIKER_NOT_ELIGIBLE",
                         "A non-striker can't be " + dismissal.toLowerCase().replace('_', ' ') + ". Only the striker can.");
             }
@@ -335,15 +336,31 @@ public class ScoringService {
             dismissedId = null;
             dismissal = null;
         }
+        UUID fielder = body.fielderSquadMemberId();
+        if ("CAUGHT".equals(dismissal) || "STUMPED".equals(dismissal)) {
+            if (fielder == null || ("STUMPED".equals(dismissal) && fielder.equals(body.bowlerSquadMemberId()))) {
+                throw ApiException.unprocessable("FIELDER_REQUIRED", "CAUGHT".equals(dismissal)
+                        ? "Choose the catcher." : "Choose a wicketkeeper other than the bowler.");
+            }
+            UUID fieldingTeam = ScoringViewService.bowlingTeamId(m, innings);
+            var lineup = lineups.byMatchAndTeam(tid, matchId, fieldingTeam);
+            if (lineup.stream().noneMatch(row -> fielder.equals(row.squadMemberId()))
+                    || lineup.stream().noneMatch(row -> row.squadMemberId().equals(body.bowlerSquadMemberId()))) {
+                throw ApiException.notFound("FIELDER_NOT_FOUND", "Choose players from the fielding lineup.");
+            }
+        } else if (fielder != null) {
+            throw ApiException.unprocessable("FIELDER_INVALID", "Only catches and stumpings need a fielder.");
+        }
         int ballInOver = currentBallInOver(rows, derived.legalBall());
         int sequence = deliveries.nextSequence(tid, matchId, innings);
         boolean confirmedThisOver = m.repeatBowlerConfirmedOver() != null && m.repeatBowlerConfirmedOver() == overNumber;
+        boolean freeHitNext = derived.freeHitNext() && !Boolean.FALSE.equals(rules.freeHit());
         deliveries.insert(Ids.newId(), tid, matchId, innings, overNumber, ballInOver, sequence,
                 body.bowlerSquadMemberId(), striker, nonStriker,
-                control.name(), derived.batterRuns(), derived.extraRuns(), derived.legalBall(), derived.freeHitNext(),
-                dismissedId, dismissal, confirmedThisOver, actor.name());
+                control.name(), derived.batterRuns(), derived.extraRuns(), derived.legalBall(), freeHitNext,
+                dismissedId, dismissal, confirmedThisOver, actor.name(), fielder);
         claim(tid, matchId, device);
-        matches.setFreeHitPending(tid, matchId, derived.freeHitNext());
+        matches.setFreeHitPending(tid, matchId, freeHitNext);
         advanceInningsIfComplete(tid, m, innings, rules, actor, actorId);
         idempotency.complete(actorId, idempotencyKey, matchId, 200);
         events.publish(tid, "MATCH", matchId, "BALL_RECORDED", Map.of("innings", innings));
@@ -725,7 +742,7 @@ public class ScoringService {
         return new Ball(r.id(), r.innings(), r.overNumber(), r.ballInOver(), r.sequence(), r.bowlerSquadMemberId(),
                 r.strikerSquadMemberId(), r.nonStrikerSquadMemberId(), Control.valueOf(r.outcome()), r.runsBatter(),
                 r.runsExtra(), r.isLegal(), r.freeHit(), r.dismissedSquadMemberId(), r.dismissalType(),
-                r.repeatBowlerConfirmed(), r.voided());
+                r.repeatBowlerConfirmed(), r.voided(), r.fielderSquadMemberId());
     }
 
     private static DeliveryRow lastActive(List<DeliveryRow> rows) {

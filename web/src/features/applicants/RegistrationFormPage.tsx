@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { ApiError, api, submitMultipart, type RegisterResult, type RegistrationInfo } from '../../api';
 
 const JERSEY_SIZES = Array.from({ length: 18 }, (_, i) => String(24 + i * 2));
@@ -24,6 +24,7 @@ export function RegistrationFormPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<RegisterResult | null>(null);
+  const [copied, setCopied] = useState(false);
 
   if (info.error instanceof ApiError && info.error.status === 404) {
     return (
@@ -36,6 +37,12 @@ export function RegistrationFormPage() {
   if (!info.data) return <p className="page muted">Loading…</p>;
 
   if (result) {
+    const statusUrl = result.statusToken
+      ? `/r/${encodeURIComponent(token ?? '')}/status#${result.statusToken}`
+      : null;
+    const fullStatusUrl = statusUrl && typeof window !== 'undefined'
+      ? `${window.location.origin}${statusUrl}`
+      : statusUrl;
     return (
       <main className="page narrow public-form-screen registration-screen">
         <div className="hero-banner" style={{ marginBottom: '1rem' }}>
@@ -43,10 +50,35 @@ export function RegistrationFormPage() {
           <h1 style={{ margin: '0.15rem 0 0' }}>{info.data.tournamentName}</h1>
         </div>
         <div className="card card-elevated">
+          <h2>Registration status</h2>
           <p className="tick" style={{ fontSize: '1.1rem', marginTop: 0 }}>✓ {result.message}</p>
-          <p className="muted" style={{ marginBottom: 0 }}>
+          {info.data.registrationFeeInr > 0 && (
+            <p><strong>Payment verification pending.</strong> Pay the organizer ₹{info.data.registrationFeeInr.toLocaleString('en-IN')} in cash.</p>
+          )}
+          <p className="muted" style={{ marginBottom: statusUrl ? '0.85rem' : 0 }}>
             The organizer will confirm your payment and let you know once you're approved.
           </p>
+          {statusUrl && (
+            <div style={{ borderTop: '1px solid var(--line)', paddingTop: '0.85rem' }}>
+              <p style={{ margin: '0 0 0.5rem', fontSize: '0.9rem' }}>
+                <strong>Save your private status link</strong> to check payment confirmation and approval anytime:
+              </p>
+              <div className="btn-row">
+                <Link className="button" to={statusUrl}>Check payment status</Link>
+                {fullStatusUrl && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(fullStatusUrl).then(() => setCopied(true)).catch(() => {});
+                    }}
+                  >
+                    {copied ? 'Link copied' : 'Copy private link'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </main>
     );
@@ -163,6 +195,9 @@ export function RegistrationFormPage() {
         <button type="submit" disabled={submitting} style={{ width: '100%' }}>
           {submitting ? 'Submitting…' : 'Submit application'}
         </button>
+        <p className="muted" style={{ fontSize: '0.85rem', margin: '0.75rem 0 0', textAlign: 'center' }}>
+          Already registered? <Link to={`/r/${encodeURIComponent(token ?? '')}/status`}>Check payment status</Link>
+        </p>
       </form>
     </main>
   );

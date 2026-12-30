@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { LeaderboardsView, PlayerMatchLine } from '../../api';
 import '../scoring/match-center.css';
 
-type BoardTab = 'runs' | 'wickets' | 'mvp';
+type BoardTab = 'runs' | 'wickets' | 'mvp' | 'fielding';
 
 function oversText(balls: number): string {
   return `${Math.floor(balls / 6)}.${balls % 6}`;
@@ -32,8 +32,32 @@ export function LeaderboardsPanel({ data }: { data: LeaderboardsView }) {
         <button type="button" aria-pressed={tab === 'mvp'} className={tab === 'mvp' ? 'active' : ''} onClick={() => { setTab('mvp'); setShowAll(false); }}>
           MVP
         </button>
+        <button type="button" aria-pressed={tab === 'fielding'} className={tab === 'fielding' ? 'active' : ''}
+          onClick={() => { setTab('fielding'); setSelected(null); }}>
+          Fielding
+        </button>
       </div>
 
+      {tab === 'fielding' ? (
+        <section className="card">
+          <h2>Fielding leaders</h2>
+          {!data.fielding?.length ? <p className="muted">No fielding dismissals credited in official matches yet.</p> : (
+            <div className="table-scroll">
+              <table className="data-table leaderboard-table">
+                <caption>Ranked by dismissals. Catches include caught and bowled.</caption>
+                <thead><tr><th>Player</th><th>Catches</th><th>C &amp; B</th><th>Stumpings</th><th>Total</th></tr></thead>
+                <tbody>{data.fielding.map((row, index) => (
+                  <tr key={index}>
+                    <th scope="row">{row.playerName} <span className="muted">· {row.teamName}</span></th>
+                    <td>{row.catches}</td><td>{row.caughtAndBowled}</td><td>{row.stumpings}</td>
+                    <td><strong>{row.dismissals}</strong></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : <>
       {leader && (
         <section className={`mc-cap-card ${capTone}`}>
           <div>
@@ -128,6 +152,8 @@ export function LeaderboardsPanel({ data }: { data: LeaderboardsView }) {
           </>
         )}
       </section>
+
+      </>}
 
       {selected && (
         <section className="card">

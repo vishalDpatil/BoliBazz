@@ -435,6 +435,81 @@
         "tags" : [ "auth-controller" ]
       }
     },
+    "/api/v1/owner-draw/{tid}" : {
+      "get" : {
+        "operationId" : "step",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Draw-Invitation",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OwnerStep"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "captain-draw-invite-controller" ]
+      },
+      "post" : {
+        "operationId" : "pick",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Draw-Invitation",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "captain-draw-invite-controller" ]
+      }
+    },
     "/api/v1/register/{token}" : {
       "get" : {
         "operationId" : "info",
@@ -537,6 +612,39 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RegisterResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "registration-controller" ]
+      }
+    },
+    "/api/v1/register/{token}/status" : {
+      "get" : {
+        "operationId" : "status",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Status-Token",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RegistrationStatus"
                 }
               }
             },
@@ -2966,6 +3074,123 @@
         "tags" : [ "auction-controller" ]
       }
     },
+    "/api/v1/tournaments/{tid}/captain-draw" : {
+      "get" : {
+        "operationId" : "read",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CaptainDraw"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "captain-draw-controller" ]
+      },
+      "post" : {
+        "operationId" : "change",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Command"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CaptainDraw"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "captain-draw-controller" ]
+      }
+    },
+    "/api/v1/tournaments/{tid}/captain-draw/invitations" : {
+      "post" : {
+        "operationId" : "invite",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Invitation"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "captain-draw-invite-controller" ]
+      }
+    },
     "/api/v1/tournaments/{tid}/exports/cards/players/{squadMemberId}.png" : {
       "get" : {
         "operationId" : "playerCard_1",
@@ -4906,6 +5131,13 @@
             "type" : "string",
             "format" : "uuid"
           }
+        }, {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "requestBody" : {
           "content" : {
@@ -5574,6 +5806,32 @@
           }
         },
         "tags" : [ "auction-viewer-controller" ]
+      }
+    },
+    "/api/v1/viewer/{code}/captain-draw" : {
+      "get" : {
+        "operationId" : "publicView",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicCaptainDraw"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "captain-draw-invite-controller" ]
       }
     },
     "/api/v1/viewer/{code}/exports/cards/players/{squadMemberId}.png" : {
@@ -6552,6 +6810,10 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "fielderSquadMemberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "nonStrikerAfter" : {
             "type" : "string",
             "format" : "uuid"
@@ -6700,6 +6962,51 @@
           }
         }
       },
+      "CaptainDraw" : {
+        "type" : "object",
+        "properties" : {
+          "captains" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "current" : {
+            "$ref" : "#/components/schemas/Pick"
+          },
+          "manual" : {
+            "type" : "boolean"
+          },
+          "owners" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "saved" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Pick"
+            }
+          },
+          "stage" : {
+            "type" : "string",
+            "enum" : [ "SETUP", "OWNER", "TEAM", "CAPTAIN", "REVEAL", "COMPLETE" ]
+          },
+          "teams" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "ChangePasswordRequest" : {
         "type" : "object",
         "properties" : {
@@ -6716,6 +7023,33 @@
         "properties" : {
           "reason" : {
             "type" : "string"
+          }
+        }
+      },
+      "Command" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "captains" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "choice" : {
+            "type" : "string"
+          },
+          "manual" : {
+            "type" : "boolean"
+          },
+          "owners" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       },
@@ -6876,6 +7210,10 @@
           "enteredBy" : {
             "type" : "string"
           },
+          "fielderSquadMemberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "freeHit" : {
             "type" : "boolean"
           },
@@ -6925,6 +7263,33 @@
           "squadMemberId" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }
+      },
+      "FieldingLeaderView" : {
+        "type" : "object",
+        "properties" : {
+          "catches" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "caughtAndBowled" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "dismissals" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "playerName" : {
+            "type" : "string"
+          },
+          "stumpings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "teamName" : {
+            "type" : "string"
           }
         }
       },
@@ -7022,9 +7387,24 @@
           }
         }
       },
+      "Invitation" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "LeaderboardsView" : {
         "type" : "object",
         "properties" : {
+          "fielding" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FieldingLeaderView"
+            }
+          },
           "mostRuns" : {
             "type" : "array",
             "items" : {
@@ -7523,6 +7903,38 @@
           }
         }
       },
+      "OwnerStep" : {
+        "type" : "object",
+        "properties" : {
+          "owner" : {
+            "type" : "string"
+          },
+          "stage" : {
+            "type" : "string",
+            "enum" : [ "SETUP", "OWNER", "TEAM", "CAPTAIN", "REVEAL", "COMPLETE" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "Pick" : {
+        "type" : "object",
+        "properties" : {
+          "captain" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "owner" : {
+            "type" : "string"
+          },
+          "team" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "PlayerMatchLine" : {
         "type" : "object",
         "properties" : {
@@ -7874,6 +8286,42 @@
           }
         }
       },
+      "PublicCaptainDraw" : {
+        "type" : "object",
+        "properties" : {
+          "current" : {
+            "$ref" : "#/components/schemas/PublicPick"
+          },
+          "manual" : {
+            "type" : "boolean"
+          },
+          "remainingCaptains" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "remainingOwners" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "remainingTeams" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "saved" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicPick"
+            }
+          },
+          "stage" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "PublicDeliveryView" : {
         "type" : "object",
         "properties" : {
@@ -8098,6 +8546,29 @@
           },
           "winnerTeam" : {
             "$ref" : "#/components/schemas/PublicMatchTeamRef"
+          }
+        }
+      },
+      "PublicPick" : {
+        "type" : "object",
+        "properties" : {
+          "captainName" : {
+            "type" : "string"
+          },
+          "captainPhotoUrl" : {
+            "type" : "string"
+          },
+          "logoUrl" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : "string"
+          },
+          "shortCode" : {
+            "type" : "string"
+          },
+          "teamName" : {
+            "type" : "string"
           }
         }
       },
@@ -8373,6 +8844,10 @@
           },
           "message" : {
             "type" : "string"
+          },
+          "statusToken" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },
@@ -8388,6 +8863,48 @@
           },
           "tournamentName" : {
             "type" : "string"
+          }
+        }
+      },
+      "RegistrationStatus" : {
+        "type" : "object",
+        "properties" : {
+          "approvedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "declaredBatting" : {
+            "type" : "boolean"
+          },
+          "declaredBowling" : {
+            "type" : "boolean"
+          },
+          "jerseySize" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "paymentVerifiedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "playerName" : {
+            "type" : "string"
+          },
+          "registrationFeeInr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "statusLabel" : {
+            "type" : "string"
+          },
+          "submittedAt" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       },

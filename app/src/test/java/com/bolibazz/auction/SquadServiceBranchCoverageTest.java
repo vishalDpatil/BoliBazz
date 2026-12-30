@@ -42,7 +42,8 @@ class SquadServiceBranchCoverageTest {
         TournamentEventService streamEvents = mock(TournamentEventService.class);
 
         SquadService svc = new SquadService(tournamentService, rulesRepo, teams, applicants, refunds,
-                auctions, events, squadMembers, purseEntries, audit, streamEvents);
+                auctions, events, squadMembers, purseEntries, audit, streamEvents,
+                mock(com.bolibazz.tournament.IdempotencyRepository.class));
 
         SessionUser user = new SessionUser(UUID.randomUUID(), "org", false, 0);
         UUID tid = UUID.randomUUID();

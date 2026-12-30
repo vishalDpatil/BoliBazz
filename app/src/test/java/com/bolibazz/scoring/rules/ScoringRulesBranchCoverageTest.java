@@ -11,6 +11,19 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class ScoringRulesBranchCoverageTest {
+    @Test
+    void AC_SCO_19_catchCreditsBowlerOnOrdinaryLegalBallOnly() {
+        var caught = DeliveryOutcome.derive(Control.WICKET, 0, "CAUGHT", false);
+        assertThat(caught.legalBall()).isTrue();
+        assertThat(caught.teamRuns()).isZero();
+        assertThat(caught.wicketToBowler()).isTrue();
+        assertThat(caught.wicketFalls()).isTrue();
+        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WICKET, 0, "CAUGHT", true))
+                .hasMessage("On a free hit, only a run-out is allowed.");
+        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.NO_BALL, 0, "CAUGHT", false))
+                .hasMessage("A no-ball can only be dismissed by a run-out.");
+    }
+
 
     private static final UUID B1 = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID B2 = UUID.fromString("00000000-0000-0000-0000-000000000002");
@@ -86,7 +99,7 @@ class ScoringRulesBranchCoverageTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WICKET, 0, "   ", false))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WICKET, 0, "CAUGHT", false))
+        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WICKET, 0, "UNKNOWN", false))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WICKET, 0, "BOWLED", true))
                 .isInstanceOf(IllegalArgumentException.class);

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { api, type PublicAuctionView, type PublicFixturesView } from '../../api';
+import { api, type PublicAuctionView, type PublicCaptainDraw, type PublicFixturesView } from '../../api';
 import { ROLE_LABEL } from '../../shared/labels';
 import { TeamBadge } from '../../shared/ui/components';
 import { useTournamentStream } from '../viewer/useTournamentStream';
 import { BigScreenMatchView } from './BigScreenMatchView';
 import { FinishedSquadCycle } from './FinishedSquadCycle';
+import { downloadDrawPoster } from './drawPoster';
 import { BANNER_TYPES, bannerText, preAuctionView, setProgressText, usePolling } from './shared';
 import './auction.css';
 
@@ -84,7 +85,13 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
     queryKey: ['public-fixtures', code],
     queryFn: () => api<PublicFixturesView>(`/api/v1/viewer/${encodeURIComponent(code)}/fixtures`),
     enabled: data?.status === 'FINISHED',
-    refetchInterval: reconnecting ? 10_000 : false,
+    refetchInterval: reconnecting ? 10_000 : 30_000,
+  });
+  const drawQuery = useQuery({
+    queryKey: ['public-captain-draw', code],
+    queryFn: () => api<PublicCaptainDraw>(`/api/v1/viewer/${encodeURIComponent(code)}/captain-draw`),
+    enabled: data?.status === 'NOT_STARTED',
+    refetchInterval: 2000,
   });
 
   const [queue, setQueue] = useState<string[]>([]);
@@ -124,7 +131,7 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
 
   if (data.status === 'FINISHED') {
     const liveMatch = fixtures.data?.matches.find(
-      (m) => m.id && (m.status === 'LIVE' || m.status === 'SUPER_OVER' || m.status === 'AWAITING_CONFIRMATION' || m.status === 'SUSPENDED'),
+      (m) => m.id && (m.status === 'LIVE' || m.status === 'SUPER_OVER' || m.status === 'AWAITING_CONFIRMATION' || m.status === 'SUSPENDED' || m.status === 'INNINGS2_SUSPENDED'),
     );
     return (
       <>
@@ -137,6 +144,63 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
   }
 
   if (data.status === 'NOT_STARTED') {
+    const draw = drawQuery.data;
+    const showDraw = draw && (draw.stage !== 'SETUP' || draw.saved.length > 0);
+    if (showDraw) {
+      const current = draw.current;
+      const allocations = draw.saved
+        .filter((p) => p.teamName && p.captainName)
+        .map((p) => ({ owner: p.owner, teamName: p.teamName ?? '', captainName: p.captainName ?? '' }));
+      const headline = draw.stage === 'COMPLETE'
+        ? 'Team & Captain Allocation'
+        : draw.stage === 'REVEAL'
+          ? 'Team Reveal'
+          : `Selecting ${draw.stage.toLowerCase()}`;
+      return (
+        <main className="page auction-shell big-screen-page">
+          {connectionLost && <div className="alert warn" role="status">Reconnecting…</div>}
+          <div className="card lot-stage broadcast-stage big-screen">
+            <span className="broadcast-pill gold" style={{ marginBottom: '0.6rem' }}>
+              {draw.stage === 'COMPLETE' ? 'Draw Complete' : 'Live Reveal'}
+            </span>
+            <h1 className="lot-name">{headline}</h1>
+            {current && (
+              <div className="draw-reveal" aria-live="polite" style={{ margin: '0.75rem 0' }}>
+                <div className="row" style={{ justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  {current.logoUrl && <TeamBadge shortCode={current.shortCode ?? current.teamName?.slice(0, 3).toUpperCase() ?? 'TM'} logoUrl={current.logoUrl} size="md" />}
+                  {current.captainPhotoUrl && <img src={current.captainPhotoUrl} alt="" className="lot-photo" style={{ width: 72, height: 72 }} />}
+                </div>
+                <strong>{current.captainName ?? current.teamName ?? current.owner}</strong>
+                <small>
+                  {[current.owner, current.teamName, current.captainName].filter(Boolean).join(' · ')}
+                </small>
+              </div>
+            )}
+            {allocations.length > 0 && (
+              <div style={{ width: '100%', maxWidth: 680, margin: '0.75rem auto 0' }}>
+                <ul className="teamlist">
+                  {allocations.map((a, i) => (
+                    <li key={i}>
+                      <strong className="flex-1">{a.teamName}</strong>
+                      <span>{a.owner} · Capt: {a.captainName}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="btn-row" style={{ justifyContent: 'center', marginTop: '0.85rem' }}>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => downloadDrawPoster(`Tournament ${code}`, allocations)}
+                  >
+                    Download poster
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </main>
+      );
+    }
     return (
       <main className="page auction-shell big-screen-page">
         {connectionLost && <div className="alert warn" role="status">Reconnecting…</div>}

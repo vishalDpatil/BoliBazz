@@ -37,6 +37,6 @@ ENV JAVA_OPTS="-XX:MaxRAMPercentage=75.0" \
     BOLIBAZZ_BACKUP_DIR="/app/backups"
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
-    CMD curl -fsS http://localhost:8080/ >/dev/null || exit 1
+    CMD curl -fsS http://localhost:8080/actuator/health >/dev/null || exit 1
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/bolibazz.jar"]

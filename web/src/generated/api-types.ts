@@ -276,6 +276,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/owner-draw/{tid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["step"];
+        put?: never;
+        post: operations["pick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/register/{token}": {
         parameters: {
             query?: never;
@@ -286,6 +302,22 @@ export interface paths {
         get: operations["info"];
         put?: never;
         post: operations["submit_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/register/{token}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["status"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1214,6 +1246,38 @@ export interface paths {
         get: operations["topups"];
         put?: never;
         post: operations["topUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournaments/{tid}/captain-draw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["read"];
+        put?: never;
+        post: operations["change"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournaments/{tid}/captain-draw/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["invite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2180,6 +2244,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/viewer/{code}/captain-draw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["publicView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/viewer/{code}/exports/cards/players/{squadMemberId}.png": {
         parameters: {
             query?: never;
@@ -2628,6 +2708,8 @@ export interface components {
             /** Format: uuid */
             dismissedSquadMemberId: string;
             /** Format: uuid */
+            fielderSquadMemberId: string;
+            /** Format: uuid */
             nonStrikerAfter: string;
             /** Format: uuid */
             nonStrikerSquadMemberId: string;
@@ -2693,12 +2775,31 @@ export interface components {
             /** Format: int32 */
             verifiedCount: number;
         };
+        CaptainDraw: {
+            captains: string[];
+            current: components["schemas"]["Pick"];
+            manual: boolean;
+            owners: string[];
+            saved: components["schemas"]["Pick"][];
+            /** @enum {string} */
+            stage: "SETUP" | "OWNER" | "TEAM" | "CAPTAIN" | "REVEAL" | "COMPLETE";
+            teams: string[];
+            /** Format: int32 */
+            version: number;
+        };
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
         };
         CloseRequest: {
             reason: string;
+        };
+        Command: {
+            action: string;
+            captains: string[];
+            choice: string;
+            manual: boolean;
+            owners: string[];
         };
         CompletePasswordActionRequest: {
             newPassword: string;
@@ -2764,6 +2865,8 @@ export interface components {
             /** Format: uuid */
             dismissedSquadMemberId: string;
             enteredBy: string;
+            /** Format: uuid */
+            fielderSquadMemberId: string;
             freeHit: boolean;
             /** Format: uuid */
             id: string;
@@ -2785,6 +2888,18 @@ export interface components {
             role: string;
             /** Format: uuid */
             squadMemberId: string;
+        };
+        FieldingLeaderView: {
+            /** Format: int32 */
+            catches: number;
+            /** Format: int32 */
+            caughtAndBowled: number;
+            /** Format: int32 */
+            dismissals: number;
+            playerName: string;
+            /** Format: int32 */
+            stumpings: number;
+            teamName: string;
         };
         ForgotPasswordRequest: {
             username: string;
@@ -2827,7 +2942,12 @@ export interface components {
             /** Format: int32 */
             row: number;
         };
+        Invitation: {
+            /** Format: uuid */
+            token: string;
+        };
         LeaderboardsView: {
+            fielding: components["schemas"]["FieldingLeaderView"][];
             mostRuns: components["schemas"]["BattingLeaderView"][];
             mostWickets: components["schemas"]["BowlingLeaderView"][];
             mvp: components["schemas"]["MvpLeaderView"][];
@@ -3031,6 +3151,20 @@ export interface components {
             /** Format: int32 */
             overs: number;
         };
+        OwnerStep: {
+            owner: string;
+            /** @enum {string} */
+            stage: "SETUP" | "OWNER" | "TEAM" | "CAPTAIN" | "REVEAL" | "COMPLETE";
+            /** Format: int32 */
+            version: number;
+        };
+        Pick: {
+            /** Format: uuid */
+            captain: string;
+            owner: string;
+            /** Format: uuid */
+            team: string;
+        };
         PlayerMatchLine: {
             /** Format: int32 */
             ballsFaced: number;
@@ -3172,6 +3306,20 @@ export interface components {
             status: string;
             teams: components["schemas"]["PublicAuctionTeamView"][];
         };
+        PublicCaptainDraw: {
+            current: components["schemas"]["PublicPick"];
+            manual: boolean;
+            /** Format: int32 */
+            remainingCaptains: number;
+            /** Format: int32 */
+            remainingOwners: number;
+            /** Format: int32 */
+            remainingTeams: number;
+            saved: components["schemas"]["PublicPick"][];
+            stage: string;
+            /** Format: int32 */
+            version: number;
+        };
         PublicDeliveryView: {
             /** Format: int32 */
             ballInOver: number;
@@ -3257,6 +3405,14 @@ export interface components {
             time: string;
             walkoverReason: string;
             winnerTeam: components["schemas"]["PublicMatchTeamRef"];
+        };
+        PublicPick: {
+            captainName: string;
+            captainPhotoUrl: string;
+            logoUrl: string;
+            owner: string;
+            shortCode: string;
+            teamName: string;
         };
         PublicSquadMemberView: {
             acquiredVia: string;
@@ -3364,12 +3520,31 @@ export interface components {
             /** Format: uuid */
             applicantId: string;
             message: string;
+            /** Format: uuid */
+            statusToken: string;
         };
         RegistrationInfo: {
             photoRequired: boolean;
             /** Format: int32 */
             registrationFeeInr: number;
             tournamentName: string;
+        };
+        RegistrationStatus: {
+            /** Format: date-time */
+            approvedAt: string;
+            declaredBatting: boolean;
+            declaredBowling: boolean;
+            jerseySize: string;
+            message: string;
+            /** Format: date-time */
+            paymentVerifiedAt: string;
+            playerName: string;
+            /** Format: int32 */
+            registrationFeeInr: number;
+            status: string;
+            statusLabel: string;
+            /** Format: date-time */
+            submittedAt: string;
         };
         RenameRequest: {
             name: string;
@@ -4250,6 +4425,54 @@ export interface operations {
             };
         };
     };
+    step: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Draw-Invitation": string;
+            };
+            path: {
+                tid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OwnerStep"];
+                };
+            };
+        };
+    };
+    pick: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Draw-Invitation": string;
+                "If-Match": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                tid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     info: {
         parameters: {
             query?: never;
@@ -4304,6 +4527,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RegisterResult"];
+                };
+            };
+        };
+    };
+    status: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Status-Token"?: string;
+            };
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RegistrationStatus"];
                 };
             };
         };
@@ -5977,6 +6224,82 @@ export interface operations {
             };
         };
     };
+    read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CaptainDraw"];
+                };
+            };
+        };
+    };
+    change: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "If-Match": string;
+            };
+            path: {
+                tid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CaptainDraw"];
+                };
+            };
+        };
+    };
+    invite: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                tid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Invitation"];
+                };
+            };
+        };
+    };
     playerCard_1: {
         parameters: {
             query?: never;
@@ -7166,7 +7489,9 @@ export interface operations {
     assignCaptain: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
             path: {
                 tid: string;
             };
@@ -7621,6 +7946,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    publicView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicCaptainDraw"];
                 };
             };
         };

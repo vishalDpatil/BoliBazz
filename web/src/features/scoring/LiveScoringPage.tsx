@@ -4,15 +4,21 @@ import { Link, useParams } from 'react-router-dom';
 import { ApiError, api, newKey, type CorrectionRequestView, type DeliveryView, type MatchScoringView, type MatchView, type RulesView } from '../../api';
 import { useAction } from '../../shared/useAction';
 import { QueryErrorNotice } from '../../shared/ui/components';
+import { FieldingCard } from './FieldingCard';
 import { BallHistoryList, type ProposedDeliveryCorrection } from './BallHistoryList';
 import {
   enqueueOfflineBall,
-  flushOfflineQueue,
   isNetworkFailure,
-  readOfflineQueue,
   writeOfflineQueue,
-  type QueuedBall,
 } from './offlineBallQueue';
+import { useOfflineBallSync } from './useOfflineBallSync';
+import {
+  bowlerMiniStatForInnings,
+  buildOversByBowler,
+  canBowlUnderPattern,
+  countBowlerOvers,
+  scoringKeyTone,
+} from './scoringEligibility';
 import { CONTROL_LABEL, DISMISSAL_LABEL, MATCH_STATUS_LABEL, chaseSummary, inningsLabel, nextOverNumber, oversDisplay } from './shared';
 import { computeExtras, computeOverSummaries, computePartnership } from './cricbuzzStats';
 import { SuperOverDialog } from './SuperOverDialog';
@@ -70,7 +76,10 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   });
   useTournamentStream(scorerMe.data?.viewerCode ?? undefined, scorerMe.data?.tournamentId);
 
-  const { busy, error, errorCode, setError, run } = useAction();
+  const { busy: actionBusy, error, errorCode, setError, run } = useAction();
+  const [sendingBall, setSendingBall] = useState(false);
+  const [fielder, setFielder] = useState('');
+  const busy = actionBusy || sendingBall;
   const [pendingControl, setPendingControl] = useState<string | null>(null);
   const [runs, setRuns] = useState('0');
   const [newOvers, setNewOvers] = useState('');
@@ -86,13 +95,22 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   const [showSuperOver, setShowSuperOver] = useState(false);
   const [superOverWinner, setSuperOverWinner] = useState('');
   const [superOverTied, setSuperOverTied] = useState(false);
-  const [isOnline, setIsOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
-  const [queuedBalls, setQueuedBalls] = useState<QueuedBall[]>(() => readOfflineQueue(base));
-  const [syncBusy, setSyncBusy] = useState(false);
-  const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
   const setView = useCallback((v: MatchScoringView) => qc.setQueryData(['scoring', base], v), [qc, base]);
   const refreshDeliveries = useCallback(() => qc.invalidateQueries({ queryKey: ['deliveries', base] }), [qc, base]);
+  const onOfflineSynced = useCallback((latestView: MatchScoringView) => {
+    setView(latestView);
+    refreshDeliveries();
+  }, [refreshDeliveries, setView]);
+  const {
+    isOnline,
+    queuedBalls,
+    setQueuedBalls,
+    syncBusy,
+    syncNotice,
+    setSyncNotice,
+    syncQueuedBalls,
+  } = useOfflineBallSync(base, scoring.data?.version, onOfflineSynced);
 
   const currentMatch = scoring.data;
   const { currentInnings, striker, nonStriker, bowler } = currentMatch ?? {};
@@ -117,41 +135,13 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   const currentOverLegalCount = currentOverDeliveries.filter((d) => d.isLegal).length;
 
   // Per-bowler over counts in the current innings (for rule-based bowler filtering, C-76).
-  const oversByBowler = new Map<string, Set<number>>();
-  for (const d of activeInningsDeliveries) {
-    if (!d.bowlerSquadMemberId) continue;
-    let set = oversByBowler.get(d.bowlerSquadMemberId);
-    if (!set) {
-      set = new Set<number>();
-      oversByBowler.set(d.bowlerSquadMemberId, set);
-    }
-    set.add(d.overNumber);
-  }
+  const oversByBowler = buildOversByBowler(activeInningsDeliveries);
   const patternType = rulesQuery.data?.rules.bowlingPatternType ?? 'FRESH_EVERY_OVER';
   const customPattern = rulesQuery.data?.rules.bowlingPattern ?? null;
-  const bowlerOversCount = (id: string) => {
-    const s = oversByBowler.get(id);
-    if (!s) return 0;
-    return [...s].filter((ov) => overJustCompleted || ov < currentOverNumber).length;
-  };
-  const canBowlUnderRule = (id: string) => {
-    const nextCount = bowlerOversCount(id) + 1;
-    if (patternType !== 'CUSTOM' || !customPattern || customPattern.length === 0) {
-      return nextCount <= 1;
-    }
-    const maxCap = Math.max(...customPattern);
-    if (nextCount > maxCap) return false;
-    if (nextCount >= 2) {
-      for (let k = 2; k <= nextCount; k++) {
-        const allowedSlots = customPattern.filter((cap) => cap >= k).length;
-        const usedByOthers = [...oversByBowler.entries()]
-          .filter(([otherId]) => otherId !== id && bowlerOversCount(otherId) >= k)
-          .length;
-        if (usedByOthers + 1 > allowedSlots) return false;
-      }
-    }
-    return true;
-  };
+  const bowlerOversCount = (id: string) =>
+    countBowlerOvers(oversByBowler, id, currentOverNumber, overJustCompleted);
+  const canBowlUnderRule = (id: string) =>
+    canBowlUnderPattern(oversByBowler, id, currentOverNumber, overJustCompleted, patternType, customPattern);
   const isNormalInnings = currentMatch?.currentInnings === '1' || currentMatch?.currentInnings === '2';
   const hasUsedUpBowlers = isNormalInnings && bowlingRoster.some((p) => !canBowlUnderRule(p.squadMemberId));
   const visibleBowlers = bowlingRoster.filter((p) => {
@@ -193,50 +183,6 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
       return bowler ?? (bowlingRoster.some((player) => player.squadMemberId === prev) ? prev : '');
     });
   }, [battingRoster, bowler, bowlingRoster, currentInnings, hasCurrentMatch, lastActiveDelivery, nonStriker, outBatterIds, overJustCompleted, striker]);
-
-  const syncQueuedBalls = useCallback(async () => {
-    if (syncBusy || readOfflineQueue(base).length === 0) return;
-    setSyncBusy(true);
-    setSyncNotice(null);
-    const result = await flushOfflineQueue(base, scoring.data?.version, (item, version) =>
-      api<MatchScoringView>(`${base}/balls`, {
-        method: 'POST',
-        body: item.body,
-        headers: {
-          ...(version != null ? { 'If-Match': String(version) } : {}),
-          'Idempotency-Key': item.idempotencyKey,
-        },
-      }));
-    setQueuedBalls(result.remaining);
-    if (result.latestView) {
-      setView(result.latestView);
-      refreshDeliveries();
-    }
-    if (result.error) {
-      setSyncNotice(result.error);
-    } else if (result.flushedCount > 0) {
-      setSyncNotice(`Synced ${result.flushedCount} offline ball${result.flushedCount === 1 ? '' : 's'}.`);
-    }
-    setSyncBusy(false);
-  }, [base, refreshDeliveries, scoring.data?.version, setView, syncBusy]);
-
-  useEffect(() => {
-    setQueuedBalls(readOfflineQueue(base));
-  }, [base]);
-
-  useEffect(() => {
-    const onOnline = () => {
-      setIsOnline(true);
-      void syncQueuedBalls();
-    };
-    const onOffline = () => setIsOnline(false);
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
-    return () => {
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
-    };
-  }, [syncQueuedBalls]);
 
   function post<T>(path: string, body?: unknown, extraHeaders?: Record<string, string>) {
     const version = scoring.data?.version;
@@ -325,6 +271,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
       void submitBall(control, 0, control === 'BOX_OUT' ? 'BOX_OUT' : undefined, control === 'BOX_OUT' ? 'striker' : undefined);
       return;
     }
+    setFielder('');
     setPendingControl(control);
     setRuns(control === 'RUNS' ? '1' : '0');
     setExtraWicket('NONE');
@@ -343,8 +290,24 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   const isRetiredHurt = pendingControl === 'RETIRED_HURT';
   const isQuickRunControl = pendingControl === 'RUNS' || pendingControl === 'WIDE' || pendingControl === 'NO_BALL';
 
+  function fielderSelect(catchBall: boolean) {
+    return (
+      <label className="field">
+        {catchBall ? 'Catcher' : 'Wicketkeeper'}
+        <select required value={fielder} onChange={(event) => setFielder(event.target.value)} disabled={busy}>
+          <option value="">Choose a player</option>
+          {bowlingRoster.filter(p => catchBall || p.squadMemberId !== effectiveBowler).map(p => (
+            <option key={p.squadMemberId} value={p.squadMemberId}>
+              {p.name}{p.squadMemberId === effectiveBowler ? ' · caught and bowled' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+
   async function submitBall(control: string, runValue: number, dismissal?: string, who?: 'striker' | 'nonStriker') {
-    if (!match) return;
+    if (!match || busy || syncBusy) return;
     const strikerId = effectiveStriker;
     const nonStrikerId = effectiveNonStriker;
     const bowlerId = effectiveBowler;
@@ -363,6 +326,10 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
     if (needsDismissed) {
       body.dismissal = control === 'RETIRED_HURT' ? 'RETIRED_HURT' : (dismissal ?? dismissalType);
       body.dismissedSquadMemberId = dismissedSquadMemberId;
+      if (body.dismissal === 'CAUGHT' || body.dismissal === 'STUMPED') {
+        if (!fielder) return;
+        body.fielderSquadMemberId = fielder;
+      }
     }
     const idempotencyKey = newKey();
     if (!isOnline) {
@@ -373,6 +340,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
       return;
     }
     setError(null);
+    setSendingBall(true);
     try {
       const v = await api<MatchScoringView>(`${base}/balls`, {
         method: 'POST',
@@ -386,7 +354,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
       setPendingControl(null);
       setEditingCrease(false);
       setSyncNotice(null);
-      refreshDeliveries();
+      await refreshDeliveries();
     } catch (err) {
       if (isNetworkFailure(err)) {
         const next = enqueueOfflineBall(base, { idempotencyKey, body, queuedAt: new Date().toISOString() });
@@ -397,6 +365,8 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
       } else {
         setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
       }
+    } finally {
+      setSendingBall(false);
     }
   }
 
@@ -450,32 +420,15 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
     ? ((match.score.runs * 6) / match.score.legalBalls).toFixed(2)
     : null;
 
-  function bowlerMiniStat(id: string | null | undefined): string | null {
-    if (!id) return null;
-    let legal = 0;
-    let r = 0;
-    let w = 0;
-    for (const d of activeInningsDeliveries) {
-      if (d.bowlerSquadMemberId !== id) continue;
-      if (d.isLegal) legal += 1;
-      r += d.runsBatter + d.runsExtra;
-      if (d.dismissalType && d.control !== 'RETIRED_HURT' && d.dismissalType !== 'RUN_OUT') w += 1;
-    }
-    return `${oversDisplay(legal)}-${r}-${w}`;
-  }
+  const bowlerMiniStat = (id: string | null | undefined): string | null =>
+    bowlerMiniStatForInnings(id, activeInningsDeliveries);
 
   const prevOverNumber = currentOverNumber - 1;
   const prevOverDeliveries = activeInningsDeliveries.filter((d) => d.overNumber === prevOverNumber);
   const prevOverRuns = prevOverDeliveries.reduce((acc, d) => acc + d.runsBatter + d.runsExtra, 0);
   const prevOverWickets = prevOverDeliveries.filter((d) => d.dismissalType && d.control !== 'RETIRED_HURT').length;
 
-  function keyTone(c: string): string {
-    if (c === 'FOUR') return 'run boundary';
-    if (c === 'ONE' || c === 'TWO' || c === 'RUNS') return 'run';
-    if (c === 'NO_BALL' || c === 'WIDE' || c === 'RETIRED_HURT') return 'extra';
-    if (c === 'WICKET' || c === 'BOX_OUT') return 'wicket';
-    return '';
-  }
+  const keyTone = scoringKeyTone;
 
   return (
     <div>
@@ -973,7 +926,16 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
           )}
 
           <div className="mc-keypad-section">
-            <div className="mc-keypad-label">Runs (1-tap)</div>
+            <div className="mc-keypad-label" role="status">{sendingBall ? 'Saving delivery…' : 'Runs (1-tap)'}</div>
+            <div className="mc-keypad" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginBottom: '.5rem' }}>
+              {[1, 2, 3].map(n => (
+                <button key={n} className="mc-key" aria-label={'Run ' + n}
+                  onClick={() => void submitBall('RUNS', n)}
+                  disabled={busy || blocked || match.repeatBowlerConfirmationNeeded || scoringLocked}>
+                  {n}
+                </button>
+              ))}
+            </div>
             <div className="mc-keypad mc-keypad-runs">
               {(['DOT', 'ONE', 'TWO', 'FOUR', 'RUNS'] as const).map((c) => (
                 <button
@@ -1059,9 +1021,10 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                       </div>
                       {extraWicket === 'STUMPED' && pendingControl === 'WIDE' && (
                         <div className="row" style={{ marginTop: '0.55rem' }}>
+                          {fielderSelect(false)}
                           <button
                             type="button"
-                            disabled={busy}
+                            disabled={busy || !fielder}
                             onClick={() => void submitBall('WIDE', 0, 'STUMPED', 'striker')}
                           >
                             Record Wide + Stumped ({playerName(effectiveStriker)} out · 1 run)
@@ -1190,6 +1153,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                               title={illegalOnFreeHit ? 'On a free hit, only Run out is allowed.' : undefined}
                               onClick={() => {
                                 setDismissalType(k);
+                                setFielder('');
                                 if (k === 'RUN_OUT') {
                                   setDismissedWho(effectiveNonStriker ? '' : 'striker');
                                 } else {
@@ -1206,6 +1170,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                     </div>
                   </div>
 
+                  {(dismissalType === 'CAUGHT' || dismissalType === 'STUMPED') && fielderSelect(dismissalType === 'CAUGHT')}
                   <div className="field" style={{ marginTop: '0.65rem' }}>
                     <label>
                       Who’s out?{' '}
@@ -1254,7 +1219,8 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                   <div className="row" style={{ marginTop: '0.75rem' }}>
                     <button
                       onClick={confirmBall}
-                      disabled={busy || (dismissalType === 'RUN_OUT' && !dismissedWho)}
+                      disabled={busy || (dismissalType === 'RUN_OUT' && !dismissedWho)
+                        || (['CAUGHT', 'STUMPED'].includes(dismissalType) && !fielder)}
                     >
                       Record wicket
                     </button>
@@ -1321,7 +1287,9 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
         </div>
       )}
 
+      <FieldingCard deliveries={deliveries.data ?? []} name={playerName} />
       <BallHistoryList
+        playerName={playerName}
         deliveries={deliveries.data ?? []}
         currentInnings={match.currentInnings}
         blocked={blocked}

@@ -43,13 +43,25 @@ function validDismissalsFor(control: string): { value: string; label: string }[]
   }
 }
 
+export function dismissalCredit(d: DeliveryView, name?: (id: string) => string) {
+  if (!name || !d.bowlerSquadMemberId) return '';
+  const bowler = name(d.bowlerSquadMemberId);
+  if (d.dismissalType === 'BOWLED') return ' · b ' + bowler;
+  if (!d.fielderSquadMemberId) return '';
+  if (d.dismissalType === 'CAUGHT' && d.fielderSquadMemberId === d.bowlerSquadMemberId) return ' · c & b ' + bowler;
+  const prefix = d.dismissalType === 'CAUGHT' ? 'c ' : 'st ';
+  return ' · ' + prefix + name(d.fielderSquadMemberId) + ' b ' + bowler;
+}
+
 export function BallHistoryList({
+  playerName,
   deliveries,
   currentInnings,
   blocked,
   busy,
   onProposeCorrection,
 }: {
+  playerName?: (id: string) => string;
   deliveries: DeliveryView[];
   currentInnings?: string | null;
   blocked: boolean;
@@ -171,6 +183,7 @@ export function BallHistoryList({
               <strong>{CONTROL_LABEL[d.control] ?? d.control}</strong>
               {' '}· {deliverySummary(d)}
               {d.dismissalType && d.control !== 'RETIRED_HURT' && ` · ${DISMISSAL_LABEL[d.dismissalType] ?? d.dismissalType}`}
+              {dismissalCredit(d, playerName)}
               {d.enteredBy === 'ORGANIZER' && <span className="status-pill warn" style={{ marginLeft: '0.4rem' }}>Organizer-entered</span>}
               {d.voided && <span className="status-pill bad" style={{ marginLeft: '0.4rem' }}>VOIDED</span>}
             </span>

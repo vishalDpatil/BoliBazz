@@ -85,7 +85,9 @@ public class ApplicantService {
             throw ApiException.unprocessable("PHOTO_REQUIRED", "Add a photo to submit your application.");
         }
         UUID id = Ids.newId();
+        UUID statusToken = Ids.newId();
         applicants.insert(id, t.id(), name, phone, declaredBatting, declaredBowling, submittedBy, jerseySize);
+        applicants.setStatusToken(t.id(), id, statusToken);
         if (photo != null && photo.length > 0) {
             ImageRepository.Image img = LogoImages.process(photo); // same crop-square + strip-metadata pipeline (BR-REG-06)
             UUID imageId = Ids.newId();
@@ -94,7 +96,44 @@ public class ApplicantService {
         }
         audit.record(t.id(), Audit.Actor.SYSTEM, null, "APPLICANT_SUBMITTED", "applicant", id, null,
                 Map.of("name", name, "submittedBy", submittedBy));
-        return new RegisterResult(id, "Submitted \u2013 pay the organizer \u20B9" + fmt(r.registrationFeeInr()) + " in cash");
+        return new RegisterResult(id, "Submitted \u2013 pay the organizer \u20B9" + fmt(r.registrationFeeInr()) + " in cash",
+                statusToken);
+    }
+
+    @Transactional(readOnly = true)
+    public RegistrationStatus registrationStatus(String token, UUID statusToken) {
+        TournamentRow t = byToken(token);
+        ApplicantRow a = applicants.findByStatusToken(t.id(), statusToken)
+                .orElseThrow(ApplicantService::statusTokenInvalid);
+        Rules r = currentRules(t.id());
+        String statusLabel = switch (a.status()) {
+            case "SUBMITTED" -> r.registrationFeeInr() > 0 ? "Payment verification pending" : "Approval pending";
+            case "PAYMENT_VERIFIED" -> "Payment confirmed";
+            case "APPROVED" -> "Approved for auction";
+            case "REJECTED" -> "Not approved";
+            case "RELEASED" -> "Released";
+            case "WITHDRAWN" -> "Withdrawn";
+            default -> a.status();
+        };
+        String message = switch (a.status()) {
+            case "SUBMITTED" -> r.registrationFeeInr() > 0
+                    ? "Pay the organizer \u20B9" + fmt(r.registrationFeeInr()) + " in cash. The organizer will confirm your payment and review your application."
+                    : "Your application has been submitted and is waiting for the organizer to review it.";
+            case "PAYMENT_VERIFIED" -> "Your cash payment has been confirmed. The organizer will approve your player role shortly.";
+            case "APPROVED" -> "You are approved for the tournament auction.";
+            case "REJECTED" -> "Your application was not approved. Contact the organizer if you have questions.";
+            case "RELEASED" -> "Your application was released before approval. Contact the organizer about any fee refund.";
+            case "WITHDRAWN" -> "You have been withdrawn from this tournament. Contact the organizer if needed.";
+            default -> "Contact the organizer for more information.";
+        };
+        return new RegistrationStatus(a.name(), a.status(), statusLabel, message, r.registrationFeeInr(),
+                a.declaredBatting(), a.declaredBowling(), a.jerseySize(), a.createdAt(),
+                a.paymentVerifiedAt(), a.approvedAt());
+    }
+
+    static ApiException statusTokenInvalid() {
+        return ApiException.notFound("STATUS_TOKEN_INVALID",
+                "This payment status link isn't active. Check your receipt link with the organizer.");
     }
 
     /** Gated on APPROVED (E-45): a pending, rejected, released or withdrawn applicant's photo is never public. */
@@ -450,6 +489,7 @@ public class ApplicantService {
         Rules r = currentRules(tid);
         int proposed = r.refundBeforeAuction() == Rules.Refund.FULL ? r.registrationFeeInr() : 0;
         closeWithRefund(user, tid, id, a, "WITHDRAWN", "WITHDRAWAL_BEFORE_AUCTION", proposed, body);
+        applicants.releasePreAuctionCaptain(tid, id, Ids.newId());
         return new AlreadyRecorded(false, view(applicants.find(tid, id).orElseThrow()));
     }
 

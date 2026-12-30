@@ -30,18 +30,19 @@ public record OfficialMatchSnapshot(
             boolean legal,
             boolean freeHit,
             UUID dismissedSquadMemberId,
-            String dismissalType
+            String dismissalType,
+            UUID fielderSquadMemberId
     ) {
         public static SnapshotBall fromBall(Ball b) {
             return new SnapshotBall(b.id(), b.innings(), b.overNumber(), b.ballInOver(), b.sequence(),
                     b.bowlerId(), b.strikerId(), b.nonStrikerId(), b.control().name(), b.runsBatter(),
-                    b.runsExtra(), b.legal(), b.freeHit(), b.dismissedSquadMemberId(), b.dismissalType());
+                    b.runsExtra(), b.legal(), b.freeHit(), b.dismissedSquadMemberId(), b.dismissalType(), b.fielderSquadMemberId());
         }
 
         public Ball toBall() {
             return new Ball(id, innings, overNumber, ballInOver, sequence, bowlerId, strikerId, nonStrikerId,
                     Control.valueOf(control), runsBatter, runsExtra, legal, freeHit, dismissedSquadMemberId,
-                    dismissalType, false, false);
+                    dismissalType, false, false, fielderSquadMemberId);
         }
     }
 

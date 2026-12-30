@@ -349,5 +349,95 @@ describe('organizer auction & squads', () => {
     await userEvent.type(screen.getByLabelText(/Type RESET AUCTION/i), 'RESET AUCTION');
     await userEvent.click(screen.getByRole('button', { name: 'Confirm Stop & Reset' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Matches already started');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByLabelText(/Reason/i)).not.toBeInTheDocument();
+  });
+
+  it('StartAuction assigns captains, filters players, and shows assigned captains and errors', async () => {
+    const squads = [
+      {
+        teamId: 'tm1', teamName: 'Kings',
+        members: [{ applicantId: 'cap0', name: 'Existing Cap', role: 'BATSMAN', price: 500, acquiredVia: 'CAPTAIN', status: 'ACTIVE' }],
+      },
+      { teamId: 'tm2', teamName: 'Titans', members: [] },
+      { teamId: 'tm3', teamName: 'Royals', members: [] },
+    ];
+    const approved = [
+      { id: 'cap0', name: 'Existing Cap', approvedRole: 'BATSMAN' },
+      { id: 'p1', name: 'Hardik', approvedRole: 'ALL_ROUNDER' },
+      { id: 'p2', name: 'Bumrah', approvedRole: 'CUSTOM_ROLE' },
+    ];
+    let assignCalls = 0;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/v1/tournaments/t1/auction' && (!init?.method || init.method === 'GET')) {
+        return new Response(JSON.stringify({ code: 'AUCTION_NOT_FOUND', detail: 'Not started' }), { status: 404 });
+      }
+      if (url === '/api/v1/tournaments/t1/squads') return new Response(JSON.stringify(squads), { status: 200 });
+      if (url === '/api/v1/tournaments/t1/applicants?status=APPROVED') return new Response(JSON.stringify(approved), { status: 200 });
+      if (url.endsWith('/squads/assign-captain') && init?.method === 'POST') {
+        assignCalls++;
+        if (assignCalls === 1) return new Response(JSON.stringify({ detail: 'Role cap exceeded' }), { status: 422 });
+        return new Response('{}', { status: 200 });
+      }
+      return new Response('{}', { status: 200 });
+    });
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/t/:tid/auction" element={<AuctionControlPage />} />
+      </Routes>,
+      { route: '/t/t1/auction' },
+    );
+
+    expect(await screen.findByText(/Assigned captains \(1\)/)).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Team'), 'tm3');
+    await userEvent.type(screen.getByLabelText('Search approved player'), 'nomatch');
+    expect(screen.getByText('No unassigned approved players match your search.')).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText('Search approved player'));
+    await userEvent.type(screen.getByLabelText('Search approved player'), 'Hardik');
+    await userEvent.click(screen.getByRole('button', { name: 'Assign as captain' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Role cap exceeded');
+    await userEvent.click(screen.getByRole('button', { name: 'Assign as captain' }));
+    expect(await screen.findByText(/Assigned Hardik as captain of Royals/)).toBeInTheDocument();
+  });
+
+  it('AuctionControlPage handles stale 409 state sync and non-ApiError on start', async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/v1/tournaments/t1/auction' && (!init?.method || init.method === 'GET')) {
+        return new Response(JSON.stringify(baseState), { status: 200 });
+      }
+      if (url === '/api/v1/tournaments/t1/squads') return new Response(JSON.stringify([]), { status: 200 });
+      if (url.endsWith('/bids')) {
+        return new Response(JSON.stringify({
+          detail: 'Auction moved on',
+          state: { ...baseState, version: 9 },
+        }), { status: 409 });
+      }
+      return new Response('{}', { status: 200 });
+    });
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/t/:tid/auction" element={<AuctionControlPage />} />
+      </Routes>,
+      { route: '/t/t1/auction' },
+    );
+
+    await userEvent.click((await screen.findAllByRole('button', { name: /Royals/i }))[0]);
+    expect(await screen.findByText('Updated by another session.')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Auction moved on');
+    cleanup();
+
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/tournaments/t1/auction') return new Response(JSON.stringify({ detail: 'Server down' }), { status: 500 });
+      return new Response('[]', { status: 200 });
+    });
+    renderWithProviders(
+      <Routes>
+        <Route path="/t/:tid/auction" element={<AuctionControlPage />} />
+      </Routes>,
+      { route: '/t/t1/auction' },
+    );
+    expect(await screen.findByText('Server down')).toBeInTheDocument();
   });
 });

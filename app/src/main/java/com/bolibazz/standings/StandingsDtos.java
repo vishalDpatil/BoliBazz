@@ -136,10 +136,15 @@ public final class StandingsDtos {
     ) {
     }
 
+    public record FieldingLeaderView(String playerName, String teamName, int catches, int stumpings,
+                                     int caughtAndBowled, int dismissals) {
+    }
+
     public record LeaderboardsView(
             List<BattingLeaderView> mostRuns,
             List<BowlingLeaderView> mostWickets,
-            List<MvpLeaderView> mvp
+            List<MvpLeaderView> mvp,
+            List<FieldingLeaderView> fielding
     ) {
     }
 }

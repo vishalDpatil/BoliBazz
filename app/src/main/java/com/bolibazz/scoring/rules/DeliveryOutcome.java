@@ -67,8 +67,8 @@ public final class DeliveryOutcome {
                     throw new IllegalArgumentException("Choose a valid dismissal type.");
                 }
                 if (!"BOWLED".equals(dismissalType) && !"STUMPED".equals(dismissalType)
-                        && !"RUN_OUT".equals(dismissalType) && !"BOX_OUT".equals(dismissalType)) {
-                    throw new IllegalArgumentException("Choose a valid dismissal type (Bowled, Stumped, Run out, or Box out).");
+                        && !"CAUGHT".equals(dismissalType) && !"RUN_OUT".equals(dismissalType) && !"BOX_OUT".equals(dismissalType)) {
+                    throw new IllegalArgumentException("Choose a valid dismissal type (Bowled, Caught, Stumped, Run out, or Box out).");
                 }
                 if (freeHitActive && !"RUN_OUT".equals(dismissalType)) {
                     throw new IllegalArgumentException("On a free hit, only a run-out is allowed.");

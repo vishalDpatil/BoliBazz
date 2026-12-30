@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   api,
@@ -34,7 +34,6 @@ function LiveMatchSpotlight({ code, match }: { code: string; match: PublicFixtur
     queryFn: () => api<PublicMatchScoringView>(`/api/v1/viewer/${enc}/matches/${match.id}/scoring`),
     enabled: Boolean(code),
     refetchInterval: 5_000,
-    placeholderData: keepPreviousData,
   });
 
   const s = scoring.data;
@@ -141,7 +140,7 @@ function LiveMatchSpotlight({ code, match }: { code: string; match: PublicFixtur
 
       <div className="row" style={{ flexWrap: 'wrap', gap: '0.5rem' }} onClick={(e) => e.stopPropagation()}>
         <Link className="button" to={directPath}>Watch live scorecard →</Link>
-        <Link className="button secondary" to={`/v/${enc}/big-screen`}>Open big screen</Link>
+        <Link className="button secondary" to={`/v/${enc}/big-screen?matchId=${match.id}`}>Open big screen</Link>
         <button
           type="button"
           className="secondary sm"
@@ -169,7 +168,6 @@ export function ViewerOverviewPage() {
     queryKey: ['viewer', code],
     queryFn: () => api<PublicSummary>(`/api/v1/viewer/${enc}`),
     staleTime: 30_000,
-    placeholderData: keepPreviousData,
   });
   const fixtures = useQuery({
     queryKey: ['public-fixtures', code],
@@ -177,7 +175,6 @@ export function ViewerOverviewPage() {
     enabled: Boolean(q.data),
     staleTime: 5_000,
     refetchInterval: 10_000,
-    placeholderData: keepPreviousData,
   });
   const auction = useQuery({
     queryKey: ['public-auction', code],
@@ -191,28 +188,24 @@ export function ViewerOverviewPage() {
     },
     enabled: Boolean(q.data),
     refetchInterval: 5_000,
-    placeholderData: keepPreviousData,
   });
   const standings = useQuery({
     queryKey: ['public-standings-detail', code],
     queryFn: () => api<StandingsDetailView>(`/api/v1/viewer/${enc}/standings/detail`),
     enabled: Boolean(q.data),
     staleTime: 15_000,
-    placeholderData: keepPreviousData,
   });
   const outlook = useQuery({
     queryKey: ['public-outlook', code],
     queryFn: () => api<QualificationOutlookView>(`/api/v1/viewer/${enc}/outlook`),
     enabled: Boolean(q.data),
     staleTime: 15_000,
-    placeholderData: keepPreviousData,
   });
   const leaderboards = useQuery({
     queryKey: ['public-leaderboards', code],
     queryFn: () => api<LeaderboardsView>(`/api/v1/viewer/${enc}/leaderboards`),
     enabled: Boolean(q.data),
     staleTime: 15_000,
-    placeholderData: keepPreviousData,
   });
 
   if (q.error) {
@@ -234,7 +227,8 @@ export function ViewerOverviewPage() {
   const auctionLive = Boolean(
     auction.data && (auction.data.status === 'RUNNING' || auction.data.status === 'LIVE' || auction.data.status === 'PAUSED'),
   );
-  const hasLiveActivity = liveMatches.length > 0 || auctionLive;
+  const hasChampion = allMatches.some(m => m.slotLabel === 'Final' && m.status === 'OFFICIAL' && m.winnerTeam?.name);
+  const hasLiveActivity = hasChampion || liveMatches.length > 0 || auctionLive;
   const auctionPath = `/v/${enc}/auction`;
   const auctionLink = `${location.origin}${auctionPath}`;
   const teamLogos = new Map(s.teams.map((t) => [t.name, t.logoUrl ?? null]));
@@ -250,7 +244,29 @@ export function ViewerOverviewPage() {
 
   return (
     <div className="viewer-screen viewer-overview-screen">
-      {/* LIVE ACTIVITY FIRST — always visible immediately when a viewer opens the page */}
+      <section className="viewer-hero">
+        <div>
+          <p className="mc-eyebrow">{FORMAT_LABEL[s.format] ?? s.format} · {s.teamCount} Teams × {s.squadSize} Players</p>
+          <h1 className="mc-display viewer-hero-title">{s.tournamentName}</h1>
+          <div className="mc-meta-row" style={{ marginBottom: '0.85rem' }}>
+            <span className="mc-meta-chip">{s.oversPerSide} overs · {s.playingSide}-a-side</span>
+            <span className="mc-meta-chip">{i.totalMatches} matches</span>
+            <span className="mc-meta-chip">{s.purse.toLocaleString('en-IN')} pts purse</span>
+          </div>
+        </div>
+      </section>
+
+      {fixtures.data && (
+        <ChampionsWall
+          matches={fixtures.data.matches}
+          teams={s.teams}
+          finalLink={(matchId) => ({ to: `/v/${enc}/matches/${matchId}`, label: 'Final Scorecard' })}
+        />
+      )}
+
+
+      {hasChampion && <Link className="button secondary" to={`/v/${enc}/awards`}>Champion and awards</Link>}
+
       {liveMatches.map((m) => (
         <LiveMatchSpotlight key={m.id} code={code ?? ''} match={m} />
       ))}
@@ -313,7 +329,8 @@ export function ViewerOverviewPage() {
         </section>
       )}
 
-      {!hasLiveActivity && (
+      {fixtures.isError && <p role="status" className="alert warn">Match updates unavailable. Retrying…</p>}
+      {!hasLiveActivity && !fixtures.isError && !fixtures.isPending && !auction.isPending && (
         <section
           className="card"
           role="link"
@@ -348,34 +365,6 @@ export function ViewerOverviewPage() {
             <Link className="button secondary sm" to={`/v/${enc}/big-screen`}>Big screen</Link>
           </div>
         </section>
-      )}
-
-      <section className="viewer-hero">
-        <div>
-          <p className="mc-eyebrow">{FORMAT_LABEL[s.format] ?? s.format} · {s.teamCount} Teams × {s.squadSize} Players</p>
-          <h1 className="mc-display viewer-hero-title">{s.tournamentName}</h1>
-          <div className="mc-meta-row" style={{ marginBottom: '0.85rem' }}>
-            <span className="mc-meta-chip">{s.oversPerSide} overs · {s.playingSide}-a-side</span>
-            <span className="mc-meta-chip">{i.totalMatches} matches</span>
-            <span className="mc-meta-chip">{s.purse.toLocaleString('en-IN')} pts purse</span>
-          </div>
-          <div className="viewer-hero-actions">
-            <Link className="button" to={`/v/${enc}/fixtures`}>Fixtures</Link>
-            <Link className="button secondary" to={`/v/${enc}/squads`}>Squads</Link>
-            <Link className="button secondary" to={`/v/${enc}/standings`}>
-              {s.format === 'KNOCKOUT' ? 'Bracket' : 'Standings'}
-            </Link>
-            <Link className="button secondary" to={`/v/${enc}/auction`}>Auction</Link>
-          </div>
-        </div>
-      </section>
-
-      {fixtures.data && (
-        <ChampionsWall
-          matches={fixtures.data.matches}
-          teams={s.teams}
-          finalLink={(matchId) => ({ to: `/v/${enc}/matches/${matchId}`, label: 'Final Scorecard' })}
-        />
       )}
 
       {s.format === 'KNOCKOUT' && fixtures.data && fixtures.data.matches.length > 0 && (

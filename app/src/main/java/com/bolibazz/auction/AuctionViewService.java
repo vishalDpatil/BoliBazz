@@ -76,18 +76,19 @@ public class AuctionViewService {
                 .orElseThrow(() -> ApiException.notFound("AUCTION_NOT_FOUND", "The auction hasn't started yet."));
         Rules rules = rulesRepo.find(tid).orElseThrow().rules();
         Limits limits = PoolFeasibilityChecker.limitsOf(rules);
-        Map<UUID, TeamRow> teamById = teams.list(tid).stream().collect(Collectors.toMap(TeamRow::id, t -> t));
+        List<TeamRow> orderedTeams = teams.list(tid);
+        Map<UUID, TeamRow> teamById = orderedTeams.stream().collect(Collectors.toMap(TeamRow::id, t -> t));
         Map<UUID, Integer> pointsLeft = purseEntries.pointsLeftByTeam(tid);
-        List<MemberRow> activeMembers = squadMembers.listByTournament(tid).stream()
-                .filter(m -> "ACTIVE".equals(m.status())).toList();
-
-        List<PublicAuctionTeamView> teamViews = teams.list(tid).stream().map(t -> {
-            RoleCounts counts = RoleCounts.ZERO;
-            for (MemberRow m : activeMembers) {
-                if (m.teamId().equals(t.id())) {
-                    counts = counts.plus(Role.valueOf(m.role()));
-                }
+        Map<UUID, RoleCounts> countsByTeam = new LinkedHashMap<>();
+        for (MemberRow member : squadMembers.listByTournament(tid)) {
+            if ("ACTIVE".equals(member.status())) {
+                countsByTeam.compute(member.teamId(), (id, counts) ->
+                        (counts == null ? RoleCounts.ZERO : counts).plus(Role.valueOf(member.role())));
             }
+        }
+
+        List<PublicAuctionTeamView> teamViews = orderedTeams.stream().map(t -> {
+            RoleCounts counts = countsByTeam.getOrDefault(t.id(), RoleCounts.ZERO);
             Map<String, Integer> roleCounts = new LinkedHashMap<>();
             Map<String, AuctionRoleLimit> roleLimits = new LinkedHashMap<>();
             for (Role r : Role.values()) {

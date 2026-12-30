@@ -1,7 +1,5 @@
 package com.bolibazz.auction;
 
-import com.bolibazz.auction.AuctionLotRepository.LotRow;
-import com.bolibazz.auction.AuctionRepository.AuctionRow;
 import com.bolibazz.auction.SquadMemberRepository.MemberRow;
 import com.bolibazz.auction.rules.AuctionState;
 import com.bolibazz.auction.rules.AuctionState.Remaining;
@@ -16,7 +14,6 @@ import com.bolibazz.tournament.PriceGroupRepository.PriceGroup;
 import com.bolibazz.tournament.TeamRepository;
 import com.bolibazz.tournament.TeamRepository.TeamRow;
 import com.bolibazz.tournament.rules.Rules;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -92,22 +89,16 @@ class AuctionStateBuilder {
      * per round).
      */
     List<Remaining> poolForRound(UUID tid, int round, Rules rules) {
+        if (round == 2) {
+            return lots.roundTwoPool(tid);
+        }
         Map<UUID, PriceGroup> groupsById = priceGroups.list(tid).stream()
                 .collect(Collectors.toMap(PriceGroup::id, g -> g));
-        if (round == 1) {
-            Set<UUID> drawn = lots.applicantIdsDrawnInRound(tid, 1);
-            return applicants.list(tid, List.of("APPROVED")).stream().filter(a -> !drawn.contains(a.id()))
-                    .map(a -> toRemaining(a, groupsById, rules)).toList();
-        }
-        Set<UUID> drawnRound2 = lots.applicantIdsDrawnInRound(tid, 2);
-        List<Remaining> out = new ArrayList<>();
-        for (LotRow lot : lots.listByStatus(tid, "UNSOLD")) {
-            if (drawnRound2.contains(lot.applicantId())) {
-                continue;
-            }
-            ApplicantRow a = applicants.find(tid, lot.applicantId()).orElseThrow();
-            out.add(new Remaining(a.id(), a.name(), Role.valueOf(lot.role()), lot.openingPrice(), lot.priceGroupName()));
-        }
-        return out;
+        Set<UUID> drawn = lots.applicantIdsDrawnInRound(tid, 1);
+        Set<UUID> assigned = squadMembers.listByTournament(tid).stream()
+                .filter(m -> "ACTIVE".equals(m.status())).map(MemberRow::applicantId).collect(Collectors.toSet());
+        return applicants.list(tid, List.of("APPROVED")).stream()
+                .filter(a -> !drawn.contains(a.id()) && !assigned.contains(a.id()))
+                .map(a -> toRemaining(a, groupsById, rules)).toList();
     }
 }

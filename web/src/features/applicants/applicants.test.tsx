@@ -21,6 +21,41 @@ describe('applicants & registration', () => {
     vi.restoreAllMocks();
   });
 
+  it('AC_REG_01 submits an assisted registration with skills and photo and reports partial imports', async () => {
+    const root = '/api/v1/tournaments/t1/applicants';
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === root + '/pool') return Response.json({ approvedCount: 0, requiredPool: 48, byRole: {} });
+      if (url === root && init?.method === 'POST') return Response.json({ id: 'p1', name: 'Dev' });
+      if (url === root + '/import') return Response.json({
+        importedCount: 1, skippedCount: 1, errors: [{ row: 3, name: 'Jay', message: 'Missing phone' }],
+      });
+      return Response.json([]);
+    });
+    renderWithProviders(
+      <Routes><Route path="/t/:tid/applicants" element={<ApplicantsPage />} /></Routes>,
+      { route: '/t/t1/applicants' },
+    );
+    const open = await screen.findByText('+ Register Player');
+    fireEvent.click(open);
+    fireEvent.click(screen.getByText('Cancel'));
+    fireEvent.click(open);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Dev' } });
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '9876500000' } });
+    fireEvent.change(screen.getByLabelText('Jersey size'), { target: { value: '40' } });
+    fireEvent.click(screen.getByLabelText('Batting'));
+    fireEvent.click(screen.getByLabelText('Bowling'));
+    fireEvent.change(screen.getByLabelText('Photo (optional)'), {
+      target: { files: [new File(['photo'], 'dev.png', { type: 'image/png' })] },
+    });
+    fireEvent.click(screen.getByText('Register Player'));
+    expect(await screen.findByText(/Registered Dev\./)).toBeVisible();
+    const call = fetchMock.mock.calls.find(([url, init]) => url === root && init?.method === 'POST');
+    expect(JSON.parse(call![1].body)).toMatchObject({ declaredBatting: false, declaredBowling: true, jerseySize: '40' });
+    expect(fetchMock).toHaveBeenCalledWith(root + '/p1/photo', expect.objectContaining({ body: expect.any(FormData) }));
+    fireEvent.change(screen.getByLabelText('Upload Excel'), { target: { files: [new File(['sheet'], 'team.xlsx')] } });
+    expect(await screen.findByText(/Row 3 .*Jay.*Missing phone/)).toBeVisible();
+  });
+
   it('computes eligibleRoles accurately', () => {
     expect(eligibleRoles({ declaredBatting: true, declaredBowling: true })).toEqual(['BATSMAN', 'BOWLER', 'ALL_ROUNDER']);
     expect(eligibleRoles({ declaredBatting: true, declaredBowling: false })).toEqual(['BATSMAN']);
@@ -277,5 +312,50 @@ describe('applicants & registration', () => {
     await userEvent.click(screen.getByLabelText('Bowling'));
     fireEvent.submit(document.querySelector('form')!);
     expect(await screen.findByRole('alert')).toHaveTextContent('Registration closed');
+  });
+
+  it('ApplicantsPage filters by role and status, shows empty view, and handles CSV copy failure', async () => {
+    const applicants = [
+      {
+        id: 'a1', name: 'Virat', phone: '9999999999', status: 'SUBMITTED',
+        declaredBatting: true, declaredBowling: true, approvedRole: null, jerseySize: 'XXL', priceGroupId: null, version: 1, closedReason: null, photoUrl: null,
+      },
+      {
+        id: 'a2', name: 'Bumrah', phone: '8888888888', status: 'APPROVED', approvedRole: null,
+        declaredBatting: false, declaredBowling: true, jerseySize: null, priceGroupId: null, version: 1, closedReason: null, photoUrl: null,
+      },
+    ];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+    });
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/tournaments/t1/applicants') return new Response(JSON.stringify(applicants), { status: 200 });
+      if (url === '/api/v1/tournaments/t1/applicants/pool') {
+        return new Response(JSON.stringify({
+          approvedCount: 1, requiredPool: 0,
+          byRole: { CUSTOM: { approved: 1, min: 0, max: 5 } },
+        }), { status: 200 });
+      }
+      if (url === '/api/v1/tournaments/t1/ledgers') return new Response(JSON.stringify({ fees: [], refunds: [], totalFeesInr: 0, totalRefundsInr: 0, netInr: 0 }), { status: 200 });
+      return new Response('[]', { status: 200 });
+    });
+
+    const { ApplicantsPage } = await import('./ApplicantsPage');
+    renderWithProviders(
+      <Routes>
+        <Route path="/t/:tid/applicants" element={<ApplicantsPage />} />
+      </Routes>,
+      { route: '/t/t1/applicants' },
+    );
+
+    expect(await screen.findByText('XXL: 1')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Batsman' }));
+    expect(screen.getByText('No applicants in this view yet.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'All roles' }));
+    expect(screen.getByText('Virat')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'All' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Copy Jersey CSV' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not copy jersey sizes to clipboard.');
   });
 });
