@@ -36,6 +36,9 @@ public final class SquadDtos {
     public record SquadReplaceRequest(UUID applicantId, String role) {
     }
 
+    public record AssignCaptainRequest(UUID teamId, UUID applicantId) {
+    }
+
     public record SquadAlreadyRecorded(boolean alreadyRecorded, SquadMemberView member) {
     }
 

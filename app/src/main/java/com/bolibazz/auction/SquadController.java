@@ -25,6 +25,15 @@ public class SquadController {
         return service.squads(user, tid);
     }
 
+    @PostMapping("/assign-captain")
+    public SquadView assignCaptain(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid,
+                                   @RequestBody AssignCaptainRequest body) {
+        if (body == null || body.teamId() == null || body.applicantId() == null) {
+            throw ApiException.unprocessable("CAPTAIN_INVALID", "Choose both a team and a player.");
+        }
+        return service.assignCaptain(user, tid, body.teamId(), body.applicantId());
+    }
+
     @GetMapping("/teams/{teamId}/purse-history")
     public List<SquadPurseEntryView> purseHistory(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid,
                                                   @PathVariable UUID teamId) {

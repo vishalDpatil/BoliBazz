@@ -27,6 +27,19 @@ export function ViewerEntryPage() {
   return (
     <main className="page narrow">
       <div className="mc-viewer-hero">
+        <svg className="match-ball" viewBox="0 0 160 88" aria-hidden="true">
+          <defs>
+            <radialGradient id="leather" cx=".3" cy=".2" r=".84">
+              <stop stopColor="#ffdc84" /><stop offset=".5" stopColor="#ff932e" /><stop offset="1" stopColor="#ba4209" />
+            </radialGradient>
+          </defs>
+          <path stroke="#ffac47" strokeWidth="3" d="M8 40h39M22 49h28M36 58h17" />
+          <g transform="rotate(32 85 44)">
+            <circle cx="85" cy="44" r="37" fill="url(#leather)" />
+            <path d="M85 7q-22 37 0 74" fill="none" stroke="#803109" strokeWidth="3"/>
+            <path d="M80 8q-22 36 0 72M90 8q-22 36 0 72" strokeDasharray="3 2" fill="none" stroke="white" strokeWidth="2"/>
+          </g>
+        </svg>
         <p className="mc-eyebrow">BoliBazz · Viewer Portal</p>
         <h1 className="mc-display" style={{ marginTop: 0 }}>Watch a tournament</h1>
         <p className="muted" style={{ marginTop: 0 }}>

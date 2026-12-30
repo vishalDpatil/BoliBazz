@@ -34,6 +34,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/forgot-password", "/api/v1/auth/password-action/**",
                                 "/api/v1/viewer/**", "/api/v1/register/**").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/tournaments").hasRole("ORGANIZER")
                         .requestMatchers(HttpMethod.GET, "/api/v1/tournaments/**").hasAnyRole("ORGANIZER", "ADMIN")
                         .requestMatchers("/api/v1/tournaments/**", "/api/v1/templates/**").hasRole("ORGANIZER")
                         .requestMatchers("/api/v1/scorer/**").hasRole("SCORER")

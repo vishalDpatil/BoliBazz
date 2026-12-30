@@ -7,7 +7,7 @@
   "paths" : {
     "/api/v1/admin/organizers" : {
       "get" : {
-        "operationId" : "list_1",
+        "operationId" : "list_2",
         "responses" : {
           "200" : {
             "content" : {
@@ -26,7 +26,7 @@
         "tags" : [ "admin-controller" ]
       },
       "post" : {
-        "operationId" : "create_1",
+        "operationId" : "create_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1806,7 +1806,7 @@
     },
     "/api/v1/tournaments/{tid}/applicants" : {
       "get" : {
-        "operationId" : "list_3",
+        "operationId" : "list_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "tid",
@@ -1842,6 +1842,41 @@
           }
         },
         "tags" : [ "applicant-controller" ]
+      },
+      "post" : {
+        "operationId" : "create_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateApplicantRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApplicantView"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "applicant-controller" ]
       }
     },
     "/api/v1/tournaments/{tid}/applicants/bulk-approve" : {
@@ -1862,6 +1897,77 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/BulkApproveResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "applicant-controller" ]
+      }
+    },
+    "/api/v1/tournaments/{tid}/applicants/import" : {
+      "post" : {
+        "operationId" : "importExcel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportApplicantsResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "applicant-controller" ]
+      }
+    },
+    "/api/v1/tournaments/{tid}/applicants/import-template" : {
+      "get" : {
+        "operationId" : "importTemplate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
                 }
               }
             },
@@ -3018,7 +3124,7 @@
     },
     "/api/v1/tournaments/{tid}/fixtures" : {
       "get" : {
-        "operationId" : "list_2",
+        "operationId" : "list_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "tid",
@@ -4789,6 +4895,43 @@
         "tags" : [ "squad-controller" ]
       }
     },
+    "/api/v1/tournaments/{tid}/squads/assign-captain" : {
+      "post" : {
+        "operationId" : "assignCaptain",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssignCaptainRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SquadView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "squad-controller" ]
+      }
+    },
     "/api/v1/tournaments/{tid}/squads/members/{memberId}/replace" : {
       "post" : {
         "operationId" : "replace",
@@ -6018,6 +6161,19 @@
           }
         }
       },
+      "AssignCaptainRequest" : {
+        "type" : "object",
+        "properties" : {
+          "applicantId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "teamId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "AuctionAutomaticSale" : {
         "type" : "object",
         "properties" : {
@@ -6637,6 +6793,26 @@
           }
         }
       },
+      "CreateApplicantRequest" : {
+        "type" : "object",
+        "properties" : {
+          "declaredBatting" : {
+            "type" : "boolean"
+          },
+          "declaredBowling" : {
+            "type" : "boolean"
+          },
+          "jerseySize" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          }
+        }
+      },
       "CreateOrganizerRequest" : {
         "type" : "object",
         "properties" : {
@@ -6807,6 +6983,40 @@
             "$ref" : "#/components/schemas/RolePool"
           },
           "totalMatches" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ImportApplicantsResult" : {
+        "type" : "object",
+        "properties" : {
+          "errors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportRowError"
+            }
+          },
+          "importedCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "skippedCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ImportRowError" : {
+        "type" : "object",
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "row" : {
             "type" : "integer",
             "format" : "int32"
           }

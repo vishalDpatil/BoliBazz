@@ -11,9 +11,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["list_2"];
         put?: never;
-        post: operations["create_1"];
+        post: operations["create_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -827,9 +827,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["list_1"];
         put?: never;
-        post?: never;
+        post: operations["create_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -846,6 +846,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["bulkApprove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournaments/{tid}/applicants/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importExcel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tournaments/{tid}/applicants/import-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["importTemplate"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1275,7 +1307,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_2"];
+        get: operations["list_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1876,6 +1908,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tournaments/{tid}/squads/assign-captain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["assignCaptain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tournaments/{tid}/squads/members/{memberId}/replace": {
         parameters: {
             query?: never;
@@ -2413,6 +2461,12 @@ export interface components {
             priceGroupId: string;
             role: string;
         };
+        AssignCaptainRequest: {
+            /** Format: uuid */
+            applicantId: string;
+            /** Format: uuid */
+            teamId: string;
+        };
         AuctionAutomaticSale: {
             /** Format: uuid */
             applicantId: string;
@@ -2679,6 +2733,13 @@ export interface components {
             requiresVoidApproval: boolean;
             status: string;
         };
+        CreateApplicantRequest: {
+            declaredBatting: boolean;
+            declaredBowling: boolean;
+            jerseySize: string;
+            name: string;
+            phone: string;
+        };
         CreateOrganizerRequest: {
             displayName: string;
             phone: string;
@@ -2752,6 +2813,19 @@ export interface components {
             rolePool: components["schemas"]["RolePool"];
             /** Format: int32 */
             totalMatches: number;
+        };
+        ImportApplicantsResult: {
+            errors: components["schemas"]["ImportRowError"][];
+            /** Format: int32 */
+            importedCount: number;
+            /** Format: int32 */
+            skippedCount: number;
+        };
+        ImportRowError: {
+            message: string;
+            name: string;
+            /** Format: int32 */
+            row: number;
         };
         LeaderboardsView: {
             mostRuns: components["schemas"]["BattingLeaderView"][];
@@ -3784,7 +3858,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    list_1: {
+    list_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -3804,7 +3878,7 @@ export interface operations {
             };
         };
     };
-    create_1: {
+    create_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -5152,7 +5226,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_1: {
         parameters: {
             query?: {
                 status?: string[];
@@ -5176,6 +5250,32 @@ export interface operations {
             };
         };
     };
+    create_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateApplicantRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApplicantView"];
+                };
+            };
+        };
+    };
     bulkApprove: {
         parameters: {
             query?: never;
@@ -5194,6 +5294,57 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["BulkApproveResult"];
+                };
+            };
+        };
+    };
+    importExcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ImportApplicantsResult"];
+                };
+            };
+        };
+    };
+    importTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };
@@ -5938,7 +6089,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -7008,6 +7159,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SquadView"][];
+                };
+            };
+        };
+    };
+    assignCaptain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignCaptainRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SquadView"];
                 };
             };
         };

@@ -1,3 +1,4 @@
+import { ChitthiDraw } from './ChitthiDraw';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -577,6 +578,63 @@ function StartAuction({ tid, error, busy, onError, onStarted, setBusy }: {
   tid: string; error: string | null; busy: boolean; onError: (e: string | null) => void;
   onStarted: (s: AuctionStateView) => void; setBusy: (b: boolean) => void;
 }) {
+  const qc = useQueryClient();
+  const [search, setSearch] = useState('');
+  const [selectedTeamId, setSelectedTeamId] = useState('');
+  const [captainBusy, setCaptainBusy] = useState(false);
+  const [captainNotice, setCaptainNotice] = useState<string | null>(null);
+  const [captainErr, setCaptainErr] = useState<string | null>(null);
+
+  const squadsQ = useQuery({
+    queryKey: ['squads', tid],
+    queryFn: () => api<SquadView[]>(`/api/v1/tournaments/${tid}/squads`),
+  });
+  const approvedQ = useQuery({
+    queryKey: ['applicants', tid, 'APPROVED'],
+    queryFn: () => api<{ id: string; name: string; approvedRole: string | null }[]>(`/api/v1/tournaments/${tid}/applicants?status=APPROVED`),
+  });
+
+  const teams = Array.isArray(squadsQ.data) ? squadsQ.data : [];
+  const assignedIds = new Set(
+    teams.flatMap((s) => s.members.filter((m) => m.status === 'ACTIVE').map((m) => m.applicantId)),
+  );
+  const captains = teams.flatMap((s) =>
+    s.members.filter((m) => m.status === 'ACTIVE' && m.acquiredVia === 'CAPTAIN').map((m) => ({
+      teamName: s.teamName,
+      playerName: m.name,
+      role: m.role,
+      price: m.price,
+    })),
+  );
+  const eligiblePlayers = (Array.isArray(approvedQ.data) ? approvedQ.data : [])
+    .filter((p) => !assignedIds.has(p.id));
+  const availablePlayers = eligiblePlayers
+    .filter((p) => !search.trim() || p.name.toLowerCase().includes(search.trim().toLowerCase()));
+
+  async function assignCaptain(applicantId: string, playerName: string) {
+    const teamId = selectedTeamId || teams[0]?.teamId;
+    if (!teamId) {
+      setCaptainErr('Select a team first.');
+      return;
+    }
+    setCaptainErr(null);
+    setCaptainNotice(null);
+    setCaptainBusy(true);
+    try {
+      await api(`/api/v1/tournaments/${tid}/squads/assign-captain`, {
+        method: 'POST',
+        body: { teamId, applicantId },
+      });
+      const teamName = teams.find((t) => t.teamId === teamId)?.teamName ?? 'team';
+      setCaptainNotice(`Assigned ${playerName} as captain of ${teamName} at default base price.`);
+      qc.invalidateQueries({ queryKey: ['squads', tid] });
+    } catch (e) {
+      setCaptainErr(e instanceof ApiError ? e.message : 'Could not assign captain.');
+    } finally {
+      setCaptainBusy(false);
+    }
+  }
+
   async function start() {
     onError(null); setBusy(true);
     try {
@@ -588,12 +646,97 @@ function StartAuction({ tid, error, busy, onError, onStarted, setBusy }: {
     }
   }
   return (
-    <div className="card lot-stage broadcast-stage" style={{ textAlign: 'left' }}>
-      <span className="broadcast-pill gold" style={{ marginBottom: '0.7rem' }}>Pre-Auction</span>
-      <h2 style={{ margin: '0 0 0.4rem' }}>Start the auction</h2>
-      {error && <div className="alert error" role="alert">{error}</div>}
-      <p className="muted" style={{ marginBottom: '1rem' }}>This locks the settings and the approved pool.</p>
-      <button onClick={start} disabled={busy}>Start auction</button>
+    <div style={{ display: 'grid', gap: '1rem' }}>
+      <div className="card lot-stage broadcast-stage" style={{ textAlign: 'left' }}>
+        <span className="broadcast-pill gold" style={{ marginBottom: '0.7rem' }}>Pre-Auction</span>
+        <h2 style={{ margin: '0 0 0.4rem' }}>Start the auction</h2>
+        {error && <div className="alert error" role="alert">{error}</div>}
+        <p className="muted" style={{ marginBottom: '1rem' }}>This locks the settings and the approved pool.</p>
+        <button onClick={start} disabled={busy}>Start auction</button>
+      </div>
+
+      <ChitthiDraw
+        key={tid}
+        teams={teams.filter(t => !t.members.some(m => m.status === 'ACTIVE' && m.acquiredVia === 'CAPTAIN'))}
+        players={eligiblePlayers}
+        review={(team, player) => {
+          setSelectedTeamId(team.teamId);
+          setSearch(player.name);
+          document.getElementById('captain-search')?.focus();
+        }}
+      />
+      <section className="card" style={{ textAlign: 'left' }}>
+        <h3 style={{ marginTop: 0, marginBottom: '0.25rem' }}>Assign team captains (optional)</h3>
+        <p className="muted" style={{ marginTop: 0, fontSize: '0.88rem' }}>
+          Search an approved player and assign them to a team as captain (chosen by offline auction at the default base price). They will be skipped in the live auction and deducted from the team purse.
+        </p>
+        {captainErr && <div className="alert error" role="alert">{captainErr}</div>}
+        {captainNotice && <p className="tick" style={{ marginTop: 0 }}>✓ {captainNotice}</p>}
+
+        <div className="grid2" style={{ marginBottom: '0.75rem' }}>
+          <div className="field" style={{ marginBottom: 0 }}>
+            <label htmlFor="captain-team">Team</label>
+            <select
+              id="captain-team"
+              value={selectedTeamId || teams[0]?.teamId || ''}
+              onChange={(e) => setSelectedTeamId(e.target.value)}
+            >
+              {teams.map((t) => (
+                <option key={t.teamId} value={t.teamId}>{t.teamName}</option>
+              ))}
+            </select>
+          </div>
+          <div className="field" style={{ marginBottom: 0 }}>
+            <label htmlFor="captain-search">Search approved player</label>
+            <input
+              id="captain-search"
+              placeholder="Type player name…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </div>
+
+        {availablePlayers.length === 0 ? (
+          <p className="muted" style={{ fontSize: '0.88rem' }}>No unassigned approved players match your search.</p>
+        ) : (
+          <ul className="teamlist" style={{ maxHeight: 240, overflowY: 'auto', margin: 0 }}>
+            {availablePlayers.slice(0, 20).map((p) => (
+              <li key={p.id} className="row spread" style={{ padding: '0.45rem 0', borderBottom: '1px solid var(--line)' }}>
+                <div>
+                  <strong>{p.name}</strong>
+                  {p.approvedRole && (
+                    <span className="muted" style={{ marginLeft: '0.5rem', fontSize: '0.82rem' }}>
+                      {ROLE_LABEL[p.approvedRole] ?? p.approvedRole}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="secondary sm"
+                  disabled={captainBusy || teams.length === 0}
+                  onClick={() => assignCaptain(p.id, p.name)}
+                >
+                  Assign as captain
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {captains.length > 0 && (
+          <div style={{ marginTop: '0.9rem' }}>
+            <strong style={{ fontSize: '0.88rem' }}>Assigned captains ({captains.length})</strong>
+            <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.2rem', fontSize: '0.88rem' }}>
+              {captains.map((c, idx) => (
+                <li key={idx}>
+                  {c.playerName} → <strong>{c.teamName}</strong> ({ROLE_LABEL[c.role] ?? c.role}, base price {c.price})
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

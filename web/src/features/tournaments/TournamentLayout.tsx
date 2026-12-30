@@ -13,7 +13,7 @@ export function TournamentLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const me = useMe();
-  const isAdmin = Boolean(me.data?.roles.includes('PLATFORM_ADMIN'));
+  const isAdmin = Boolean(me.data?.roles?.includes('PLATFORM_ADMIN'));
   const homePath = isAdmin ? '/admin' : '/';
   const list = useQuery({
     queryKey: ['tournaments'],

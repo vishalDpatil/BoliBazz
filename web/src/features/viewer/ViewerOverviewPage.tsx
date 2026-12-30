@@ -73,6 +73,7 @@ function LiveMatchSpotlight({ code, match }: { code: string; match: PublicFixtur
             <span className="live-dot" aria-hidden />
             {match.status === 'SUPER_OVER' ? 'Super Over Live' : isSuspended ? 'Paused' : 'Live Match'}
           </span>
+          {s?.freeHitPending && !isSuspended && <strong className="free-hit">Free hit</strong>}
           {s?.currentInnings && <span className="mc-meta-chip">{inningsLabel(s.currentInnings)}</span>}
           {s?.battingTeamName && <span className="mc-meta-chip">{s.battingTeamName} batting</span>}
         </div>
@@ -84,6 +85,7 @@ function LiveMatchSpotlight({ code, match }: { code: string; match: PublicFixtur
         </div>
       </div>
 
+      {scoring.isError && <p role="status">Score updates interrupted. Retrying…</p>}
       <div className="mc-scorebug-main" style={{ marginBottom: '0.65rem' }}>
         <div>
           <p className="mc-eyebrow" style={{ marginBottom: '0.2rem' }}>{home} vs {away}</p>
