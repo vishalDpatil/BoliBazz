@@ -45,21 +45,34 @@ export function AdminTournamentReadOnly({ tid, section, viewerCode }: {
   if (!query.data) return <p role="status">Loading tournament details…</p>;
   if (section === 'setup') {
     const rules = (query.data as { rules: Row }).rules;
-    return <section className="card"><h2>{config.title}</h2><p>Read-only. Settings are managed by the organizer.</p>
-      <dl className="stat-grid">{Object.entries(rules).map(([key, value]) => <div key={key}>
-        <dt>{label(key)}</dt><dd>{display(value)}</dd>
+    return <section className="card">
+      <div className="row spread" style={{ marginBottom: '0.5rem' }}>
+        <h2 style={{ margin: 0 }}>{config.title}</h2>
+        <span className="status-pill warn">Read-only admin view</span>
+      </div>
+      <p className="muted" style={{ marginTop: 0 }}>Settings are managed by the organizer.</p>
+      <dl className="stat-grid">{Object.entries(rules).map(([key, value]) => <div key={key} className="stat-card">
+        <dt className="muted" style={{ fontSize: '0.78rem' }}>{label(key)}</dt>
+        <dd style={{ fontWeight: 700 }}>{display(value)}</dd>
       </div>)}</dl></section>;
   }
   const rows = (Array.isArray(query.data) ? query.data : [query.data]) as Row[];
   const filtered = rows.filter(row => config.fields.some(key => display(row[key]).toLowerCase().includes(search.toLowerCase())));
-  return <section className="card"><h2>{config.title}</h2>
-    <p>Read-only. Tournament changes are reserved for the organizer.</p>
-    <label>Filter {config.title.toLowerCase()}<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
+  return <section className="card">
+    <div className="row spread" style={{ marginBottom: '0.5rem' }}>
+      <h2 style={{ margin: 0 }}>{config.title}</h2>
+      <span className="status-pill warn">Read-only admin view</span>
+    </div>
+    <p className="muted" style={{ marginTop: 0 }}>Tournament changes are reserved for the organizer.</p>
+    <div className="field">
+      <label htmlFor={`admin-filter-${section}`}>Filter {config.title.toLowerCase()}</label>
+      <input id={`admin-filter-${section}`} type="search" placeholder={`Search ${config.title.toLowerCase()}…`} value={search} onChange={event => setSearch(event.target.value)} />
+    </div>
     <div className="table-scroll"><table className="data-table">
       <thead><tr>{config.fields.map(key => <th key={key}>{label(key)}</th>)}</tr></thead>
       <tbody>{filtered.map((row, index) => <tr key={String(row.id ?? index)}>{config.fields.map(key => <td key={key}>{display(row[key])}</td>)}</tr>)}</tbody>
     </table></div>
-    {filtered.length === 0 && <p>No matching records.</p>}
-    {viewer && <a className="button secondary" href={viewer}>View live tournament</a>}
+    {filtered.length === 0 && <p className="muted" style={{ marginBottom: 0 }}>No matching records.</p>}
+    {viewer && <div className="btn-row" style={{ marginTop: '0.9rem' }}><a className="button secondary sm" href={viewer}>View live tournament</a></div>}
   </section>;
 }

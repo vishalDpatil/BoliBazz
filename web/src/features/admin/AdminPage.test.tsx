@@ -76,16 +76,26 @@ describe('AdminPage', () => {
     expect(screen.queryByText('Diwali Cup')).not.toBeInTheDocument();
     await userEvent.clear(screen.getByLabelText('Search tournaments'));
 
+    // Filter organizers by status pills
+    const organizersSection = document.getElementById('organizers')!;
+    await userEvent.click(within(organizersSection).getByRole('button', { name: 'Disabled' }));
+    expect(within(organizersSection).queryByText('Org One')).not.toBeInTheDocument();
+    expect(within(organizersSection).getByText('Org Two')).toBeInTheDocument();
+    await userEvent.click(within(organizersSection).getByRole('button', { name: 'All' }));
+
     // Generate reset link from request
     await userEvent.click(screen.getByRole('button', { name: 'Generate reset link' }));
     expect(await screen.findByRole('dialog', { name: 'Reset link' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByText('Reset link generated for @org1.')).toBeInTheDocument();
 
     // Disable (custom confirm modal) & enable
     await userEvent.click(screen.getByRole('button', { name: 'Disable' }));
     const disableDialog = await screen.findByRole('dialog', { name: 'Disable organizer?' });
     await userEvent.click(within(disableDialog).getByRole('button', { name: 'Disable' }));
+    expect(await screen.findByText('Disabled @org1.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Enable' }));
+    expect(await screen.findByText('Enabled @org2.')).toBeInTheDocument();
 
     // Reset password (custom confirm modal)
     await userEvent.click(screen.getAllByRole('button', { name: 'Reset password' })[0]);
@@ -99,12 +109,15 @@ describe('AdminPage', () => {
     const dismissDialog = await screen.findByRole('dialog', { name: 'Dismiss reset request?' });
     await userEvent.click(within(dismissDialog).getByRole('button', { name: 'Dismiss' }));
 
-    // Create organizer
-    await userEvent.type(screen.getByLabelText('Username'), 'org3');
-    await userEvent.type(screen.getByLabelText('Name'), 'Org Three');
-    await userEvent.type(screen.getByLabelText('Phone (private, optional)'), '9999999999');
-    await userEvent.click(screen.getByRole('button', { name: 'Create organizer & get setup link' }));
+    // Create organizer via modal
+    await userEvent.click(screen.getByRole('button', { name: 'Add organizer' }));
+    const addDialog = await screen.findByRole('dialog', { name: 'Add an organizer' });
+    await userEvent.type(within(addDialog).getByLabelText('Username'), 'org3');
+    await userEvent.type(within(addDialog).getByLabelText('Name'), 'Org Three');
+    await userEvent.type(within(addDialog).getByLabelText('Phone (private, optional)'), '9999999999');
+    await userEvent.click(within(addDialog).getByRole('button', { name: 'Create organizer & get setup link' }));
     expect(await screen.findByRole('dialog', { name: 'Setup link' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     // Permanent delete tournament (custom modal + result modal)
     await userEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0]);

@@ -128,8 +128,8 @@ export function StandingsAndOutlookPanel({
                           ) : (
                             <ul className="teamlist" style={{ marginTop: '0.3rem' }}>
                               {r.nrrDetails.map((d) => (
-                                <li key={d.matchId} style={{ padding: '0.35rem 0', fontSize: '0.84rem' }}>
-                                  <span style={{ flex: 1 }}>
+                                <li key={d.matchId} style={{ padding: '0.35rem 0', fontSize: '0.84rem', flexWrap: 'wrap', gap: '0.2rem 0.6rem' }}>
+                                  <span style={{ flex: '1 1 140px' }}>
                                     <strong>v {d.opponentName}</strong> · {d.outcomeCode}
                                   </span>
                                   <span className="muted">

@@ -109,6 +109,14 @@ describe('api client', () => {
   it('generates UUID keys with newKey()', () => {
     const k = newKey();
     expect(k).toMatch(/^[0-9a-f-]{36}$/i);
+
+    const origCrypto = globalThis.crypto;
+    // Insecure HTTP LAN contexts (e.g. phone on same Wi-Fi) lack crypto.randomUUID.
+    vi.stubGlobal('crypto', { getRandomValues: origCrypto.getRandomValues.bind(origCrypto) });
+    expect(newKey()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+
+    vi.stubGlobal('crypto', undefined);
+    expect(newKey()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
   });
 
   it('uploads files via PUT multipart with CSRF token and handles 204, 401, and errors', async () => {

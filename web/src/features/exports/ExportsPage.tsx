@@ -80,7 +80,7 @@ export function ExportsPage() {
               <ul className="teamlist" style={{ marginTop: '0.4rem' }}>
                 {team.members.filter((m) => m.status === 'ACTIVE').map((m) => (
                   <li key={m.memberId}>
-                    <span style={{ flex: 1 }}>
+                    <span style={{ flex: '1 1 180px', minWidth: 0, overflowWrap: 'anywhere' }}>
                       {m.name} <span className="muted">· {m.price} pts ({m.acquiredVia.toLowerCase()})</span>
                     </span>
                     <a className="button secondary" style={{ minHeight: 36, fontSize: '0.85rem' }}

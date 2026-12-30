@@ -88,7 +88,7 @@ function TeamRow({ tid, team }: { tid: string; team: Team }) {
 
   return (
     <li
-      className="card"
+      className="card team-row-card"
       style={{
         flexWrap: 'wrap',
         alignItems: 'flex-end',
@@ -97,21 +97,21 @@ function TeamRow({ tid, team }: { tid: string; team: Team }) {
         marginBottom: '0.75rem',
       }}
     >
-      <div className="row" style={{ alignItems: 'center', gap: '0.65rem', alignSelf: 'center' }}>
+      <div className="row team-row-id" style={{ alignItems: 'center', gap: '0.65rem', alignSelf: 'center' }}>
         <span className="status-pill" style={{ fontFamily: "'JetBrains Mono', ui-monospace, monospace" }}>
           #{team.position}
         </span>
         <TeamBadge shortCode={code || '?'} logoUrl={team.logoUrl} />
       </div>
 
-      <div style={{ flex: 1, minWidth: 160 }}>
+      <div className="team-row-name" style={{ flex: 1, minWidth: 140 }}>
         <label htmlFor={`n-${team.id}`} className="muted" style={{ fontWeight: 500, fontSize: '0.82rem' }}>
           Team {team.position} name
         </label>
         <input list="marathi-teams" id={`n-${team.id}`} value={name} maxLength={30} onChange={(e) => { setName(e.target.value); setSaved(false); }} />
       </div>
 
-      <div style={{ width: 96 }}>
+      <div className="team-row-code" style={{ width: 92 }}>
         <label htmlFor={`c-${team.id}`} className="muted" style={{ fontWeight: 500, fontSize: '0.82rem' }}>
           Code
         </label>

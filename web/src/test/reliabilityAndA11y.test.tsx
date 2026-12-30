@@ -27,10 +27,6 @@ describe('Modal keyboard accessibility', () => {
   it('opens, handles Escape and backdrop click, ignores Escape when busy or non-dismissable, and restores focus', async () => {
     const onClose = vi.fn();
     function Harness({ busy = false, dismissable = true }: { busy?: boolean; dismissable?: boolean }) {
-      const [open, setOpen] = (globalThis as { React?: typeof import('react') }).React
-        ? [false, () => {}]
-        : [false, () => {}];
-      void open;
       return (
         <div>
           <button type="button" data-testid="trigger">Open</button>

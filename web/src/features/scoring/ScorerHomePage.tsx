@@ -85,14 +85,14 @@ export function ScorerHomePage() {
     <>
       <header className="topbar">
         <div className="inner">
-          <div className="row" style={{ gap: '0.55rem', minWidth: 0, flex: 1, flexWrap: 'nowrap' }}>
+          <div className="row" style={{ gap: '0.55rem', minWidth: 0, flex: '1 1 200px', flexWrap: 'nowrap' }}>
             <BrandMark />
             <span className="muted" aria-hidden>/</span>
             <strong style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {scorerMe.data?.tournamentName ?? 'Scorer Console'}
             </strong>
           </div>
-          <div className="row" style={{ gap: '0.5rem', flexShrink: 0 }}>
+          <div className="row" style={{ gap: '0.4rem', flexShrink: 0, flexWrap: 'wrap' }}>
             {viewerCode && (
               <span className={`status-pill ${reconnecting ? 'warn' : 'live'}`}>
                 <span className={`live-dot${reconnecting ? ' reconnecting' : ''}`} aria-hidden />

@@ -253,10 +253,10 @@ export function SetupPage() {
         );
         return (
           <details key={s.title} className="card" open={sectionErrorCount > 0}>
-            <summary className="row spread" style={{ cursor: 'pointer', listStyle: 'none', fontWeight: 700 }}>
-              <span style={{ fontSize: '1.1rem' }}>
+            <summary className="row spread" style={{ cursor: 'pointer', listStyle: 'none', fontWeight: 700, rowGap: '0.35rem' }}>
+              <span style={{ fontSize: '1.05rem', minWidth: 0 }}>
                 {s.title}{' '}
-                <span className="muted" style={{ fontSize: '0.85rem', fontWeight: 400 }}>
+                <span className="muted" style={{ fontSize: '0.82rem', fontWeight: 400 }}>
                   ({isAdvanced ? 'Optional · ' : ''}click to expand)
                 </span>
               </span>

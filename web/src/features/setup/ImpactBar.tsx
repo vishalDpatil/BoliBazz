@@ -53,7 +53,7 @@ export function ImpactBar({
     >
       {/* A small bar on phones so the form stays visible; tap to see every number. */}
       <details>
-        <summary aria-live="polite" style={{ gap: '0.9rem' }}>
+        <summary aria-live="polite" style={{ gap: '0.5rem 0.9rem' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
             <span className="muted" style={{ fontSize: '0.82rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Players</span>
             <ImpactValue k="requiredPool" value={impact.requiredPool} changes={changes} />

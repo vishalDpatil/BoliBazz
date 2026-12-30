@@ -114,9 +114,9 @@ export function SquadsPage() {
             <ul className="teamlist">
               {s.members.map((m) => (
                 <li key={m.memberId}>
-                  <div style={{ flex: 1 }}>
+                  <div style={{ flex: '1 1 180px', minWidth: 0 }}>
                     <div className="row" style={{ gap: '0.45rem' }}>
-                      <strong>{m.name}</strong>
+                      <strong style={{ overflowWrap: 'anywhere' }}>{m.name}</strong>
                       <span className="role-pill" style={{ margin: 0, padding: '0.15rem 0.6rem', fontSize: '0.75rem' }}>
                         {ROLE_LABEL[m.role] ?? m.role}
                       </span>
