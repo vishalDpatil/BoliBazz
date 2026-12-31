@@ -223,9 +223,13 @@ export type MatchScoringView = Omit<Schemas['MatchScoringView'], 'topPerformer' 
   topPerformer?: TopPerformer | null;
   battingCard?: PublicMatchScoringView['battingCard'];
   bowlingCard?: PublicMatchScoringView['bowlingCard'];
+  tossWonByTeamName?: string | null;
+  tossDecision?: string | null;
 };
 export type PublicMatchScoringView = Omit<Schemas['PublicMatchScoringView'], 'topPerformer'> & {
   topPerformer?: TopPerformer | null;
+  tossWonByTeamName?: string | null;
+  tossDecision?: string | null;
 };
 export type CorrectionRequestView = Schemas['CorrectionRequestView'];
 export type DeliveryView = Omit<Schemas['DeliveryView'], 'fielderSquadMemberId'> & { fielderSquadMemberId?: string | null };

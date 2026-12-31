@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ApiError, api, newKey, type CorrectionRequestView, type DeliveryView, type MatchScoringView, type MatchView, type RulesView } from '../../api';
+import { ApiError, api, newKey, type CorrectionRequestView, type DeliveryView, type MatchScoringView, type MatchView, type RulesView, type Team } from '../../api';
 import { useAction } from '../../shared/useAction';
 import { Modal } from '../../shared/ui/Modal';
-import { QueryErrorNotice } from '../../shared/ui/components';
+import { QueryErrorNotice, TeamBadge } from '../../shared/ui/components';
 import { BallEntryModal } from './BallEntryModal';
 import { FieldingCard } from './FieldingCard';
-import { BallHistoryList, type ProposedDeliveryCorrection } from './BallHistoryList';
+import { BallHistoryList, dismissalCredit, type ProposedDeliveryCorrection } from './BallHistoryList';
 import {
   enqueueOfflineBall,
   isNetworkFailure,
@@ -23,12 +23,12 @@ import {
   scoringKeyTone,
 } from './scoringEligibility';
 import { CONTROL_LABEL, MATCH_STATUS_LABEL, chaseSummary, inningsLabel, nextOverNumber, oversDisplay } from './shared';
-import { computeExtras, computeOverSummaries, computePartnership } from './cricbuzzStats';
+import { computeExtras, computeFallOfWickets, computeOverSummaries, computePartnership } from './cricbuzzStats';
 import { SuperOverDialog } from './SuperOverDialog';
 import { TossForm } from './TossForm';
 import { useTournamentStream } from '../viewer/useTournamentStream';
 import { ManOfTheMatchModal, isMomPopupDismissed, markMomPopupDismissed } from './ManOfTheMatchModal';
-import { BattingTable, BowlingTable } from './ScorecardPanels';
+import { BattingTable, BowlingTable, OverHistoryPanel } from './ScorecardPanels';
 import './match-center.css';
 
 /**
@@ -57,6 +57,27 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
     queryKey: scope === 'organizer' ? ['rules', tid] : ['scorer-rules'],
     queryFn: () => api<RulesView>(scope === 'organizer' ? `/api/v1/tournaments/${tid}/rules` : '/api/v1/scorer/rules'),
   });
+  const teamsQuery = useQuery({
+    queryKey: ['teams', tid],
+    queryFn: () => api<Team[]>(`/api/v1/tournaments/${tid}/teams`),
+    enabled: scope === 'organizer' && Boolean(tid),
+    staleTime: 60_000,
+  });
+  const teamsList = Array.isArray(teamsQuery.data) ? teamsQuery.data : [];
+  const teamMetaById = new Map(
+    teamsList.map((t) => [t.id, { name: t.name, shortCode: t.shortCode, logoUrl: t.logoUrl ?? null }]),
+  );
+  const teamMetaByName = new Map(
+    teamsList.map((t) => [t.name, { id: t.id, shortCode: t.shortCode, logoUrl: t.logoUrl ?? null }]),
+  );
+  const teamInitials = (name: string | null | undefined, id?: string | null) => {
+    if (id && teamMetaById.get(id)?.shortCode) return teamMetaById.get(id)!.shortCode;
+    if (name && teamMetaByName.get(name)?.shortCode) return teamMetaByName.get(name)!.shortCode;
+    if (!name) return '?';
+    return name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  };
+  const teamLogo = (name: string | null | undefined, id?: string | null) =>
+    (id ? teamMetaById.get(id)?.logoUrl : null) ?? (name ? teamMetaByName.get(name)?.logoUrl : null) ?? null;
   const currentFixture = fixturesList.data?.find((f) => f.id === matchId);
   const tossTeams = [currentFixture?.homeTeam, currentFixture?.awayTeam]
     .filter((t): t is NonNullable<typeof t> => Boolean(t?.teamId && t?.name))
@@ -102,6 +123,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   const [momPopupOpen, setMomPopupOpen] = useState(false);
   const [lastBallToast, setLastBallToast] = useState<string | null>(null);
   const [showFullScorecard, setShowFullScorecard] = useState(false);
+  const [overInningsTab, setOverInningsTab] = useState<string | null>(null);
 
   useEffect(() => {
     const m = scoring.data;
@@ -184,6 +206,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
     setPendingControl(null);
     setExtraWicket('NONE');
     setShowCustomRuns(false);
+    setOverInningsTab(currentInnings ?? null);
   }, [currentInnings]);
 
   useEffect(() => {
@@ -455,8 +478,22 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   const blocked = Boolean(match.pendingCorrection);
   const isLive = match.status === 'LIVE' || match.status === 'SUPER_OVER';
   const statusTone = isLive ? 'live' : match.status === 'OFFICIAL' ? 'ok' : 'warn';
+  const showKeypad = match.status === 'LIVE' || match.status === 'INNINGS2_SUSPENDED' || (match.status === 'SUPER_OVER' && Boolean(match.currentInnings));
+  const homeTeamObj = currentFixture?.homeTeam;
+  const awayTeamObj = currentFixture?.awayTeam;
+  const battingTeamObj = homeTeamObj?.teamId === match.battingTeamId
+    ? homeTeamObj
+    : awayTeamObj?.teamId === match.battingTeamId
+      ? awayTeamObj
+      : null;
+  const bowlingTeamObj = battingTeamObj
+    ? (battingTeamObj.teamId === homeTeamObj?.teamId ? awayTeamObj : homeTeamObj)
+    : null;
   const crr = match.score && match.score.legalBalls > 0
     ? ((match.score.runs * 6) / match.score.legalBalls).toFixed(2)
+    : null;
+  const projectedScore = match.currentInnings === '1' && match.score && match.score.legalBalls > 0 && match.oversLimit > 0
+    ? Math.round((match.score.runs * match.oversLimit * 6) / match.score.legalBalls)
     : null;
 
   const bowlerMiniStat = (id: string | null | undefined): string | null =>
@@ -496,9 +533,9 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
           }
         }} />
 
-      <section className="mc-scorebug" aria-label="Live scorebug">
+      <section className="mc-scorebug mc-scorebug-compact" aria-label="Live scorebug">
         <div className="mc-scorebug-top">
-          <div className="row">
+          <div className="mc-status-group">
             <span className={`status-pill ${statusTone}`}>
               {isLive && <span className="live-dot" aria-hidden />}
               {MATCH_STATUS_LABEL[match.status] ?? match.status}
@@ -509,6 +546,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
           </div>
           <div className="mc-score-rates">
             {crr && <span className="mc-rate-chip">CRR <strong>{crr}</strong></span>}
+            {projectedScore != null && <span className="mc-rate-chip">Proj <strong>{projectedScore}</strong></span>}
             {chase?.rrr && <span className="mc-rate-chip target">RRR <strong>{chase.rrr}</strong></span>}
             {match.target != null && (
               <span className="mc-rate-chip target">Target <strong>{match.target}</strong></span>
@@ -517,25 +555,61 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
         </div>
 
         <div className="mc-scorebug-main">
-          <div>
+          <div style={{ width: '100%' }}>
             {currentFixture && (
-              <p className="muted" style={{ margin: '0 0 0.25rem', fontWeight: 700, fontSize: '0.92rem' }}>
-                {currentFixture.matchOrder != null ? `M${currentFixture.matchOrder} · ` : ''}
-                {currentFixture.homeTeam?.name ?? currentFixture.homePlaceholder ?? 'TBD'} v{' '}
-                {currentFixture.awayTeam?.name ?? currentFixture.awayPlaceholder ?? 'TBD'}
+              <div className="mc-matchup-teams mc-scorer-matchup">
+                {currentFixture.matchOrder != null && (
+                  <span className="mc-meta-chip mc-mono" style={{ fontSize: '0.72rem' }}>M{currentFixture.matchOrder}</span>
+                )}
+                <span className="mc-team-inline">
+                  <TeamBadge
+                    shortCode={teamInitials(homeTeamObj?.name ?? currentFixture.homePlaceholder, homeTeamObj?.teamId)}
+                    logoUrl={teamLogo(homeTeamObj?.name, homeTeamObj?.teamId)}
+                    size="sm"
+                  />
+                  <span>{homeTeamObj?.name ?? currentFixture.homePlaceholder ?? 'TBD'}</span>
+                  {isLive && homeTeamObj?.teamId && homeTeamObj.teamId === match.battingTeamId && <span className="mc-role-chip bat">BAT</span>}
+                  {isLive && bowlingTeamObj?.teamId && bowlingTeamObj.teamId === homeTeamObj?.teamId && <span className="mc-role-chip bowl">BOWL</span>}
+                </span>
+                <span className="mc-vs-sep">v</span>
+                <span className="mc-team-inline">
+                  <TeamBadge
+                    shortCode={teamInitials(awayTeamObj?.name ?? currentFixture.awayPlaceholder, awayTeamObj?.teamId)}
+                    logoUrl={teamLogo(awayTeamObj?.name, awayTeamObj?.teamId)}
+                    size="sm"
+                  />
+                  <span>{awayTeamObj?.name ?? currentFixture.awayPlaceholder ?? 'TBD'}</span>
+                  {isLive && awayTeamObj?.teamId && awayTeamObj.teamId === match.battingTeamId && <span className="mc-role-chip bat">BAT</span>}
+                  {isLive && bowlingTeamObj?.teamId && bowlingTeamObj.teamId === awayTeamObj?.teamId && <span className="mc-role-chip bowl">BOWL</span>}
+                </span>
                 {currentFixture.winnerTeam && (
-                  <span className="status-pill ok" style={{ marginLeft: '0.5rem' }}>
+                  <span className="status-pill ok" style={{ marginLeft: '0.25rem' }}>
                     Winner: {currentFixture.winnerTeam.name}
                   </span>
                 )}
+              </div>
+            )}
+            {match.tossWonByTeamName && (
+              <p className="mc-toss-pill" style={{ marginBottom: '0.4rem' }}>
+                <span aria-hidden>🪙</span>{' '}
+                <strong>{match.tossWonByTeamName}</strong> won the toss
+                {match.tossDecision ? ` · chose to ${match.tossDecision === 'BAT' ? 'bat' : 'bowl'}` : ''}
               </p>
             )}
-            <h2 className="mc-score-hero" style={{ margin: 0 }}>
-              {match.score ? `${match.score.runs}/${match.score.wickets}` : '0/0'}
-              {match.score && (
-                <span className="mc-score-overs">({oversDisplay(match.score.legalBalls)} / {match.oversLimit} ov)</span>
+            <div className="mc-score-line">
+              {battingTeamObj && (
+                <div className="mc-batting-hero-team">
+                  <TeamBadge shortCode={teamInitials(battingTeamObj.name, battingTeamObj.teamId)} logoUrl={teamLogo(battingTeamObj.name, battingTeamObj.teamId)} size="sm" />
+                  <span className="mc-batting-hero-name">{battingTeamObj.name}</span>
+                </div>
               )}
-            </h2>
+              <h2 className="mc-score-hero" style={{ margin: 0 }}>
+                {match.score ? `${match.score.runs}/${match.score.wickets}` : '0/0'}
+                {match.score && (
+                  <span className="mc-score-overs">({oversDisplay(match.score.legalBalls)} / {match.oversLimit} ov)</span>
+                )}
+              </h2>
+            </div>
             {chase && (
               <p
                 style={{
@@ -696,22 +770,24 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
           const fmtBat = (c: typeof sCard) =>
             c ? `${c.runs} (${c.ballsFaced})${c.ballsFaced > 0 ? ` · SR ${((c.runs * 100) / c.ballsFaced).toFixed(0)}` : ''}` : null;
           const bStat = bCard
-            ? `${bCard.wickets}-${bCard.runsConceded} (${oversDisplay(bCard.legalBalls)})`
+            ? `${bCard.wickets}-${bCard.runsConceded} (${oversDisplay(bCard.legalBalls)})${bCard.legalBalls > 0 ? ` · Econ ${((bCard.runsConceded * 6) / bCard.legalBalls).toFixed(1)}` : ''}`
             : bowlerMiniStat(bId);
+          const batTag = battingTeamObj ? ` · ${teamInitials(battingTeamObj.name, battingTeamObj.teamId)}` : '';
+          const bowlTag = bowlingTeamObj ? ` · ${teamInitials(bowlingTeamObj.name, bowlingTeamObj.teamId)}` : '';
           return (
-            <div className="mc-crease-strip">
-              <div className="mc-crease-item">
-                <span className="mc-crease-label">Striker *</span>
+            <div className="mc-crease-strip mc-crease-compact">
+              <div className="mc-crease-item is-striker">
+                <span className="mc-crease-label">Striker *{batTag}</span>
                 <span className="mc-crease-val">{playerName(sId)}</span>
                 {fmtBat(sCard) && <span className="mc-crease-stat mc-mono">{fmtBat(sCard)}</span>}
               </div>
               <div className="mc-crease-item">
-                <span className="mc-crease-label">Non-striker</span>
+                <span className="mc-crease-label">Non-striker{batTag}</span>
                 <span className="mc-crease-val">{playerName(nsId)}</span>
                 {fmtBat(nsCard) && <span className="mc-crease-stat mc-mono">{fmtBat(nsCard)}</span>}
               </div>
               <div className="mc-crease-item">
-                <span className="mc-crease-label">Bowler</span>
+                <span className="mc-crease-label">Bowler{bowlTag}</span>
                 <span className="mc-crease-val">{playerName(bId)}</span>
                 {bStat && <span className="mc-crease-stat mc-mono">{bStat}</span>}
               </div>
@@ -739,7 +815,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
             </div>
           );
         })()}
-        {activeInningsDeliveries.length > 0 && (() => {
+        {!showKeypad && activeInningsDeliveries.length > 0 && (() => {
           const recentFive = activeInningsDeliveries.slice(-5);
           return (
             <div className="ball-strip" style={{ justifyContent: 'flex-start', marginTop: '0.55rem' }} aria-label="Recent five deliveries">
@@ -1203,27 +1279,96 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
       )}
 
       <FieldingCard deliveries={deliveries.data ?? []} name={playerName} />
-      {((match.battingCard?.length ?? 0) > 0 || (match.bowlingCard?.length ?? 0) > 0) && (
-        <section className="card" aria-label="Match scorecard">
-          <div className="row spread" style={{ marginBottom: showFullScorecard ? '0.65rem' : 0 }}>
-            <h3 style={{ margin: 0 }}>Scorecard</h3>
-            <button
-              type="button"
-              className="secondary sm"
-              aria-expanded={showFullScorecard}
-              onClick={() => setShowFullScorecard((v) => !v)}
-            >
-              {showFullScorecard ? 'Hide scorecard ▴' : 'Show scorecard ▾'}
-            </button>
-          </div>
-          {showFullScorecard && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              {(match.battingCard?.length ?? 0) > 0 && <BattingTable rows={match.battingCard!} />}
-              {(match.bowlingCard?.length ?? 0) > 0 && <BowlingTable rows={match.bowlingCard!} />}
+      {((match.battingCard?.length ?? 0) > 0 || (match.bowlingCard?.length ?? 0) > 0) && (() => {
+        const currentInn = match.currentInnings ?? '1';
+        const extrasInfo = activeInningsDeliveries.length > 0
+          ? computeExtras(deliveries.data ?? [], currentInn)
+          : undefined;
+        const fowInfo = activeInningsDeliveries.length > 0
+          ? computeFallOfWickets(deliveries.data ?? [], currentInn, playerName)
+          : [];
+        const battedIds = new Set((match.battingCard ?? []).map((b) => b.squadMemberId));
+        const didNotBat = battingRoster
+          .filter((p) => !battedIds.has(p.squadMemberId))
+          .map((p) => p.name);
+        const dismissalCreditByBatter = new Map<string, string>();
+        for (const d of activeInningsDeliveries) {
+          if (d.dismissedSquadMemberId && d.control !== 'RETIRED_HURT') {
+            const raw = dismissalCredit(d, playerName).replace(/^\s*·\s*/, '').trim();
+            if (raw) dismissalCreditByBatter.set(d.dismissedSquadMemberId, raw);
+          }
+        }
+        const totalInfo = match.score
+          ? {
+              score: `${match.score.runs}/${match.score.wickets}`,
+              oversText: `${oversDisplay(match.score.legalBalls)} / ${match.oversLimit} ov`,
+              runRate: crr,
+            }
+          : undefined;
+        return (
+          <section className="card" aria-label="Match scorecard">
+            <div className="row spread" style={{ marginBottom: showFullScorecard ? '0.65rem' : 0 }}>
+              <h3 style={{ margin: 0 }}>Scorecard</h3>
+              <button
+                type="button"
+                className="secondary sm"
+                aria-expanded={showFullScorecard}
+                onClick={() => setShowFullScorecard((v) => !v)}
+              >
+                {showFullScorecard ? 'Hide scorecard ▴' : 'Show scorecard ▾'}
+              </button>
             </div>
-          )}
-        </section>
-      )}
+            {showFullScorecard && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                {(match.battingCard?.length ?? 0) > 0 && (
+                  <BattingTable
+                    rows={match.battingCard!}
+                    extras={extrasInfo}
+                    total={totalInfo}
+                    didNotBat={didNotBat}
+                    fallOfWickets={fowInfo}
+                    dismissalCreditByBatter={dismissalCreditByBatter}
+                  />
+                )}
+                {(match.bowlingCard?.length ?? 0) > 0 && <BowlingTable rows={match.bowlingCard!} />}
+              </div>
+            )}
+          </section>
+        );
+      })()}
+      {match.currentInnings && (deliveries.data ?? []).some((d) => !d.voided) && (() => {
+        const allOverInnings = [...new Set((deliveries.data ?? []).filter((d) => !d.voided).map((d) => d.innings))];
+        const selectedOverInn = overInningsTab && allOverInnings.includes(overInningsTab)
+          ? overInningsTab
+          : (allOverInnings.includes(match.currentInnings) ? match.currentInnings : allOverInnings[allOverInnings.length - 1]);
+        const oversForTab = computeOverSummaries(deliveries.data ?? [], selectedOverInn);
+        if (oversForTab.length === 0) return null;
+        return (
+          <section className="card" aria-label="Over-by-over history">
+            {allOverInnings.length > 1 && (
+              <div className="mc-tab-bar" role="tablist" aria-label="Over-by-over innings filter" style={{ marginBottom: '0.65rem' }}>
+                {allOverInnings.map((inn) => (
+                  <button
+                    key={inn}
+                    type="button"
+                    role="tab"
+                    aria-selected={selectedOverInn === inn}
+                    className={`mc-tab-btn${selectedOverInn === inn ? ' active' : ''}`}
+                    onClick={() => setOverInningsTab(inn)}
+                  >
+                    {inningsLabel(inn) ?? `Innings ${inn}`}
+                  </button>
+                ))}
+              </div>
+            )}
+            <OverHistoryPanel
+              overs={oversForTab}
+              nameOf={playerName}
+              title={`Over-by-over · ${inningsLabel(selectedOverInn) ?? `Innings ${selectedOverInn}`}`}
+            />
+          </section>
+        );
+      })()}
       <BallHistoryList
         playerName={playerName}
         deliveries={deliveries.data ?? []}

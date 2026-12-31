@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { DeliveryView } from '../../api';
 import { CONTROLS, CONTROL_LABEL, DISMISSAL_LABEL, inningsLabel } from './shared';
-import { deliveryChipLabel, deliveryChipTone, deliveryCommentary } from './cricbuzzStats';
+import { deliveryChipLabel, deliveryChipTone, deliveryCommentary, formatDeliveryOver } from './cricbuzzStats';
 
 export interface ProposedDeliveryCorrection {
   control: string;
@@ -159,9 +159,13 @@ export function BallHistoryList({
   const visibleDeliveries = selectedInnings === 'all'
     ? deliveries
     : deliveries.filter((d) => d.innings === selectedInnings);
-  const recentActive = visibleDeliveries.filter((d) => !d.voided).slice(-5);
+  const recentActive = visibleDeliveries.filter((d) => !d.voided).slice(-5).reverse();
   const allActive = deliveries.filter((d) => !d.voided);
   const editableIds = new Set(allActive.slice(-5).map((d) => d.id));
+  const displayDeliveries = visibleDeliveries
+    .filter((d) => !d.voided && editableIds.has(d.id))
+    .slice(-5)
+    .reverse();
   const hasMixedEnteredBy = new Set(deliveries.map((d) => d.enteredBy).filter(Boolean)).size > 1;
   const canHaveDismissal = correctedControl === 'WIDE' || correctedControl === 'NO_BALL'
     || correctedControl === 'WICKET' || correctedControl === 'BOX_OUT' || correctedControl === 'RETIRED_HURT';
@@ -170,7 +174,7 @@ export function BallHistoryList({
     <section className="card">
       <div className="row spread" style={{ marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.45rem' }}>
         <h3 style={{ margin: 0 }}>Scorer log</h3>
-        <span className="mc-meta-chip mc-mono">{visibleDeliveries.length} event{visibleDeliveries.length === 1 ? '' : 's'}</span>
+        <span className="mc-meta-chip mc-mono">Latest {displayDeliveries.length}</span>
       </div>
       {inningsOptions.length > 1 && (
         <div className="mc-tab-bar" role="tablist" aria-label="Innings log filter" style={{ marginBottom: '0.65rem' }}>
@@ -200,12 +204,12 @@ export function BallHistoryList({
       {recentActive.length > 0 && (
         <div className="ball-strip" style={{ justifyContent: 'flex-start', marginBottom: '0.85rem' }} aria-label="Recent five deliveries">
           {recentActive.map((d, idx) => {
-            const isLatest = idx === recentActive.length - 1;
+            const isLatest = idx === 0;
             return (
               <span
                 key={`chip-${d.id}`}
                 className={chipClass(d)}
-                title={`Over ${d.overNumber}.${d.ballInOver}${isLatest ? ' (latest)' : ''}`}
+                title={`Over ${formatDeliveryOver(d)}${isLatest ? ' (latest)' : ''}`}
                 style={isLatest ? { outline: '2px solid var(--gold, #fbbf24)', outlineOffset: '2px', fontWeight: 800 } : undefined}
               >
                 {chipLabel(d)}
@@ -215,23 +219,21 @@ export function BallHistoryList({
         </div>
       )}
       <ul className="teamlist">
-        {visibleDeliveries.slice().reverse().map((d) => (
-          <li key={d.id} style={{ flexWrap: 'wrap', gap: '0.5rem', ...(d.voided ? { opacity: 0.55 } : {}) }}>
+        {displayDeliveries.map((d) => (
+          <li key={d.id} style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
             <span className={chipClass(d)} style={{ minWidth: 34, height: 34, fontSize: '0.85rem' }}>
               {chipLabel(d)}
             </span>
             <span className="flex-1" style={{ minWidth: '180px' }}>
               <span className="mc-mono" style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
-                Inn {d.innings} · {d.overNumber}.{d.ballInOver}
+                Inn {d.innings} · {formatDeliveryOver(d)}
               </span>{' '}
-              <strong>{CONTROL_LABEL[d.control] ?? d.control}</strong>
-              {' '}· {deliverySummary(d)}
+              <strong>{deliverySummary(d)}</strong>
               {d.dismissalType && d.control !== 'RETIRED_HURT' && ` · ${DISMISSAL_LABEL[d.dismissalType] ?? d.dismissalType}`}
               {dismissalCredit(d, playerName)}
               {hasMixedEnteredBy && d.enteredBy === 'ORGANIZER' && <span className="status-pill warn" style={{ marginLeft: '0.4rem' }}>Organizer-entered</span>}
-              {d.voided && <span className="status-pill bad" style={{ marginLeft: '0.4rem' }}>VOIDED</span>}
             </span>
-            {!blocked && !d.voided && correctingId !== d.id && deletingId !== d.id && editableIds.has(d.id) && (
+            {!blocked && correctingId !== d.id && deletingId !== d.id && (
               <div className="row" style={{ gap: '0.35rem' }}>
                 <button className="secondary sm" onClick={() => openCorrection(d)}>
                   Correct
@@ -241,10 +243,10 @@ export function BallHistoryList({
                 </button>
               </div>
             )}
-            {!blocked && !d.voided && deletingId === d.id && (
+            {!blocked && deletingId === d.id && (
               <div className="mc-ball-drawer" style={{ width: '100%', marginTop: '0.35rem' }}>
                 <div className="field">
-                  <label htmlFor={`del-reason-${d.id}`}>Reason for deleting {d.overNumber}.{d.ballInOver} (required)</label>
+                  <label htmlFor={`del-reason-${d.id}`}>Reason for deleting {formatDeliveryOver(d)} (required)</label>
                   <input
                     id={`del-reason-${d.id}`}
                     value={deleteReason}
@@ -263,12 +265,7 @@ export function BallHistoryList({
                 </div>
               </div>
             )}
-            {!blocked && !d.voided && !editableIds.has(d.id) && (
-              <span className="mc-meta-chip" style={{ opacity: 0.6 }} title="Only the latest 5 deliveries can be corrected here.">
-                Locked
-              </span>
-            )}
-            {!blocked && !d.voided && correctingId === d.id && (
+            {!blocked && correctingId === d.id && (
               <div className="mc-ball-drawer" style={{ width: '100%', marginTop: '0.35rem' }}>
                 <div className="grid2">
                   <div className="field">
@@ -354,7 +351,7 @@ export function BallHistoryList({
                   {confirmingId === d.id ? (
                     <>
                       <span className="muted" style={{ fontSize: '0.82rem' }}>
-                        Apply this correction to {d.overNumber}.{d.ballInOver}?
+                        Apply this correction to {formatDeliveryOver(d)}?
                       </span>
                       <button onClick={() => submit(d)} disabled={busy || !correctionReason.trim()}>Confirm correction</button>
                       <button className="secondary" onClick={() => setConfirmingId(null)} disabled={busy}>Back</button>
@@ -370,7 +367,7 @@ export function BallHistoryList({
             )}
           </li>
         ))}
-        {visibleDeliveries.length === 0 && <li className="muted">No balls recorded in this innings yet.</li>}
+        {displayDeliveries.length === 0 && <li className="muted">No editable balls recorded in this innings yet.</li>}
       </ul>
     </section>
   );

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router-dom';
 import { api, ApiError, type PublicSummary } from '../../api';
 import { BrandMark } from '../../shared/ui/components';
 import { useTournamentStream } from './useTournamentStream';
@@ -16,8 +16,10 @@ const sections = [
 
 export function ViewerLayout() {
   const { code = '' } = useParams();
+  const { pathname } = useLocation();
   const enc = encodeURIComponent(code);
   const base = '/v/' + enc;
+  const onMatchDetail = pathname.includes('/matches/');
   const summary = useQuery({
     queryKey: ['viewer', code],
     queryFn: () => api<PublicSummary>('/api/v1/viewer/' + enc),
@@ -46,7 +48,12 @@ export function ViewerLayout() {
 
   const online = streamStatus === 'live';
   const primary = sections.map(([path, title, icon]) => (
-    <NavLink key={path} end={!path} to={path ? base + '/' + path : base}>
+    <NavLink
+      key={path}
+      end={!path}
+      className={path === 'fixtures' && onMatchDetail ? 'active' : undefined}
+      to={path ? base + '/' + path : base}
+    >
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden>
         <path d={icon} />
       </svg>

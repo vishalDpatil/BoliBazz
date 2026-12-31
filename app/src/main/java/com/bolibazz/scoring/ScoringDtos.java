@@ -25,7 +25,21 @@ public final class ScoringDtos {
                                    UUID manOfTheMatchOverrideId,
                                    com.bolibazz.standings.rules.LeaderboardCalculator.TopPerformer topPerformer,
                                    List<com.bolibazz.standings.rules.LeaderboardCalculator.MatchBatterLine> battingCard,
-                                   List<com.bolibazz.standings.rules.LeaderboardCalculator.MatchBowlerLine> bowlingCard) {
+                                   List<com.bolibazz.standings.rules.LeaderboardCalculator.MatchBowlerLine> bowlingCard,
+                                   String tossWonByTeamName, String tossDecision) {
+        public MatchScoringView(UUID matchId, String status, String currentInnings, UUID battingTeamId,
+                                ScoreView score, Integer target, UUID striker, UUID nonStriker, UUID bowler,
+                                boolean freeHitPending, boolean repeatBowlerConfirmationNeeded,
+                                CorrectionRequestView pendingCorrection, int version, int oversLimit,
+                                UUID manOfTheMatchOverrideId,
+                                com.bolibazz.standings.rules.LeaderboardCalculator.TopPerformer topPerformer,
+                                List<com.bolibazz.standings.rules.LeaderboardCalculator.MatchBatterLine> battingCard,
+                                List<com.bolibazz.standings.rules.LeaderboardCalculator.MatchBowlerLine> bowlingCard) {
+            this(matchId, status, currentInnings, battingTeamId, score, target, striker, nonStriker, bowler,
+                    freeHitPending, repeatBowlerConfirmationNeeded, pendingCorrection, version, oversLimit,
+                    manOfTheMatchOverrideId, topPerformer, battingCard, bowlingCard, null, null);
+        }
+
         public MatchScoringView(UUID matchId, String status, String currentInnings, UUID battingTeamId,
                                 ScoreView score, Integer target, UUID striker, UUID nonStriker, UUID bowler,
                                 boolean freeHitPending, boolean repeatBowlerConfirmationNeeded,
@@ -34,7 +48,7 @@ public final class ScoringDtos {
                                 com.bolibazz.standings.rules.LeaderboardCalculator.TopPerformer topPerformer) {
             this(matchId, status, currentInnings, battingTeamId, score, target, striker, nonStriker, bowler,
                     freeHitPending, repeatBowlerConfirmationNeeded, pendingCorrection, version, oversLimit,
-                    manOfTheMatchOverrideId, topPerformer, List.of(), List.of());
+                    manOfTheMatchOverrideId, topPerformer, List.of(), List.of(), null, null);
         }
 
         public MatchScoringView(UUID matchId, String status, String currentInnings, UUID battingTeamId,
@@ -44,7 +58,7 @@ public final class ScoringDtos {
                                 UUID manOfTheMatchOverrideId) {
             this(matchId, status, currentInnings, battingTeamId, score, target, striker, nonStriker, bowler,
                     freeHitPending, repeatBowlerConfirmationNeeded, pendingCorrection, version, oversLimit,
-                    manOfTheMatchOverrideId, null, List.of(), List.of());
+                    manOfTheMatchOverrideId, null, List.of(), List.of(), null, null);
         }
 
         public MatchScoringView(UUID matchId, String status, String currentInnings, UUID battingTeamId,
@@ -53,7 +67,7 @@ public final class ScoringDtos {
                                 CorrectionRequestView pendingCorrection, int version, int oversLimit) {
             this(matchId, status, currentInnings, battingTeamId, score, target, striker, nonStriker, bowler,
                     freeHitPending, repeatBowlerConfirmationNeeded, pendingCorrection, version, oversLimit, null, null,
-                    List.of(), List.of());
+                    List.of(), List.of(), null, null);
         }
     }
 

@@ -1518,12 +1518,429 @@ main .mc-viewer-hero {
 .free-hit { background: var(--green-2); color: var(--on-accent); padding: .25rem .6rem; border-radius: .4rem; }
 .fielding-line { display: flex; flex-wrap: wrap; gap: .4rem 1rem; padding-block: .5rem; font-size: .9rem; }
 @media (max-width: 640px) {
-  .mc-keypad-card .mc-keypad-quick { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-bottom: .5rem; }
-  .mc-keypad-card .mc-keypad-runs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
-  .mc-keypad-card .mc-keypad-events { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .mc-keypad-card .mc-keypad-quick { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; margin: 0.25rem 0 0.45rem; }
+  .mc-keypad-card .mc-keypad-runs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; margin: 0 0 0.45rem; }
+  .mc-keypad-card .mc-keypad-events { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
   .mc-keypad-card .mc-keypad-runs > :nth-child(4) { grid-column: span 2; }
   .mc-keypad-card .mc-keypad-runs > :last-child { grid-column: span 1; }
   .mc-keypad-card .mc-key { min-height: 54px; padding: .5rem .35rem; font-size: .92rem; white-space: nowrap; touch-action: manipulation; }
   .viewer-overview-screen .mc-scorebug-top { flex-wrap: wrap; }
   .viewer-overview-screen .mc-crease-item { min-width: 0; }
+}
+
+/* ── Team Logos, BAT/BOWL Badges & Compact Live Layout ────────────────────── */
+.mc-matchup-teams {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem 0.55rem;
+  flex-wrap: wrap;
+}
+
+.mc-scorer-matchup {
+  margin: 0 0 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.mc-team-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  min-width: 0;
+}
+
+.mc-team-inline .badge.sm,
+.mc-batting-hero-team .badge.sm,
+.mc-innings-head-left .badge.sm,
+.mc-standings-team .badge.sm {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: 50%;
+  font-size: 0.62rem;
+  font-weight: 800;
+  object-fit: cover;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #fff;
+}
+
+.mc-innings-head-left .badge.sm,
+.mc-standings-team .badge.sm {
+  background: #edf2fa;
+  border-color: var(--line-strong, #b8c3d7);
+  color: var(--navy, #101b38);
+}
+
+.mc-vs-sep {
+  font-size: 0.8em;
+  font-weight: 600;
+  color: rgba(199, 210, 234, 0.72);
+}
+
+.mc-role-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.44rem;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  vertical-align: middle;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mc-toss-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  margin: 0 0 0.5rem;
+  padding: 0.2rem 0.58rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  color: #ffcf85;
+  background: rgba(255, 174, 71, 0.14);
+  border: 1px solid rgba(255, 207, 133, 0.35);
+}
+
+.mc-toss-pill strong {
+  color: #fff;
+}
+
+.mc-role-chip.bat {
+  background: rgba(255, 174, 71, 0.22);
+  border: 1px solid rgba(255, 207, 133, 0.65);
+  color: #ffcf85;
+}
+
+.mc-role-chip.bowl {
+  background: rgba(148, 163, 184, 0.18);
+  border: 1px solid rgba(199, 210, 234, 0.34);
+  color: #c7d2ea;
+}
+
+.mc-score-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 0.55rem 0.85rem;
+  flex-wrap: wrap;
+}
+
+.mc-batting-hero-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.22rem 0.55rem 0.22rem 0.28rem;
+  border-radius: 999px;
+  background: rgba(255, 174, 71, 0.12);
+  border: 1px solid rgba(255, 207, 133, 0.35);
+}
+
+.mc-batting-hero-name {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.mc-crease-item.is-striker {
+  border-left: 3px solid var(--saffron, #ffae47);
+}
+
+.mc-scorebug-compact {
+  padding: 0.85rem 1.05rem;
+  margin-bottom: 0.7rem;
+}
+
+.mc-scorebug-compact .mc-scorebug-top {
+  margin-bottom: 0.4rem;
+}
+
+.mc-scorebug-compact .mc-crease-strip {
+  margin-top: 0.55rem;
+  padding-top: 0.55rem;
+}
+
+.mc-standings-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mc-playing-row td {
+  background: rgba(100, 65, 180, 0.06);
+}
+
+.mc-over-divider {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 8px;
+  background: #edf2fa;
+  border: 1px solid var(--line, #dfe4ee);
+  color: var(--navy-2, #192e63);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .mc-scorebug-compact {
+    padding: 0.75rem 0.8rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .mc-crease-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.38rem;
+  }
+
+  .mc-crease-compact > .mc-crease-item:last-child {
+    grid-column: span 2;
+  }
+
+  .mc-crease-compact .mc-crease-item {
+    padding: 0.35rem 0.5rem;
+  }
+
+  .mc-crease-compact .mc-crease-val {
+    font-size: 0.82rem;
+  }
+
+  .mc-batting-hero-name {
+    font-size: 0.82rem;
+  }
+
+  .mc-scorebug-compact .mc-batting-hero-team {
+    display: none;
+  }
+
+  .mc-scorer-matchup .mc-vs-sep,
+  .mc-matchup-teams .mc-vs-sep {
+    display: none;
+  }
+
+  .mc-matchup-teams {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.32rem;
+  }
+
+  .mc-scorer-matchup {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.45rem;
+  }
+
+  .mc-toss-pill {
+    font-size: 0.72rem;
+    padding: 0.16rem 0.48rem;
+  }
+}
+
+/* ── Cricbuzz-style Over-by-Over Run History ──────────────────────────────── */
+.mc-overs-panel {
+  margin-top: 0.1rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--line, #dfe4ee);
+}
+
+.mc-overs-panel:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.mc-overs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.mc-over-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  background: #f4f7fc;
+  border: 1px solid var(--line, #dfe4ee);
+}
+
+.mc-over-row-meta {
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.mc-over-row-top {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+}
+
+.mc-over-num {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--navy, #101b38);
+}
+
+.mc-over-runs {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--navy-2, #192e63);
+}
+
+.mc-over-score {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted, #56637a);
+}
+
+.mc-over-row-sub {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.74rem;
+  color: var(--muted, #56637a);
+}
+
+.mc-over-row-balls {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.mc-over-row-total {
+  min-width: 66px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+  padding-left: 0.65rem;
+  border-left: 1px solid var(--line, #dfe4ee);
+}
+
+.mc-over-row-total strong {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--navy, #101b38);
+}
+
+.mc-over-row-total span {
+  font-size: 0.7rem;
+  color: var(--muted, #56637a);
+  white-space: nowrap;
+}
+
+.mc-batting-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.mc-sc-summary-row td {
+  background: #f4f7fc;
+  font-size: 0.84rem;
+  color: var(--navy, #101b38);
+  padding: 0.5rem 0.75rem;
+}
+
+.mc-sc-summary-row.total td {
+  background: #e9eff9;
+  font-weight: 700;
+}
+
+.mc-sc-summary-label {
+  display: inline-block;
+  min-width: 72px;
+  color: var(--muted, #56637a);
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  margin-right: 0.5rem;
+}
+
+.mc-sc-meta-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.65rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 9px;
+  background: #f4f7fc;
+  border: 1px solid var(--line, #dfe4ee);
+  font-size: 0.82rem;
+  color: var(--navy, #101b38);
+}
+
+.mc-sc-meta-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted, #56637a);
+  white-space: nowrap;
+}
+
+.mc-over-ball {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 0.35rem;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: #fff;
+  border: 1px solid var(--line-strong, #b8c3d7);
+  color: var(--navy, #101b38);
+}
+
+.mc-over-ball.boundary {
+  background: #d8f9e9;
+  border-color: #07845f;
+  color: #065940;
+}
+
+.mc-over-ball.extra {
+  background: #fff0d8;
+  border-color: #d99b36;
+  color: #743b00;
+}
+
+.mc-over-ball.wicket {
+  background: #ffebf0;
+  border-color: #bd2447;
+  color: #bd2447;
+}
+
+@media (max-width: 640px) {
+  .mc-over-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.45rem;
+  }
+
+  .mc-over-row-meta {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .mc-over-row-balls {
+    justify-content: flex-start;
+  }
 }

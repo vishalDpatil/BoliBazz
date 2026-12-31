@@ -8442,6 +8442,12 @@
           "topPerformer" : {
             "$ref" : "#/components/schemas/TopPerformer"
           },
+          "tossDecision" : {
+            "type" : "string"
+          },
+          "tossWonByTeamName" : {
+            "type" : "string"
+          },
           "version" : {
             "type" : "integer",
             "format" : "int32"
@@ -9324,6 +9330,12 @@
           },
           "topPerformer" : {
             "$ref" : "#/components/schemas/TopPerformer"
+          },
+          "tossDecision" : {
+            "type" : "string"
+          },
+          "tossWonByTeamName" : {
+            "type" : "string"
           }
         }
       },

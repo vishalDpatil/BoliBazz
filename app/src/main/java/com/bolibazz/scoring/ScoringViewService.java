@@ -81,12 +81,16 @@ public class ScoringViewService {
                 rows, m, tid));
         int oversLimit = (innings != null && innings.startsWith("SO")) ? 1 : m.oversLimit(rulesRepo.find(tid).orElseThrow().rules());
         MatchPlayerCards cards = leaderboards.matchCards(tid, m);
+        String tossTeamName = m.tossWonByTeamId() == null ? null
+                : teams.list(tid).stream().filter(t -> t.id().equals(m.tossWonByTeamId()))
+                        .map(TeamRow::name).findFirst().orElse(null);
         return new MatchScoringView(matchId, m.status(), innings, battingTeamId(m, innings),
                 new ScoreView(figures.runs(), figures.wickets(), figures.legalBalls()), target(tid, matchId, innings),
                 ends[0], ends[1], last == null ? null : last.bowlerSquadMemberId(), figures.freeHitPending(),
                 repeatBowlerNeeded, pending == null ? null : correctionView(pending), m.version(), oversLimit,
                 m.manOfTheMatchSquadMemberId(), cards == null ? null : cards.topPerformer(),
-                cards == null ? List.of() : cards.batters(), cards == null ? List.of() : cards.bowlers());
+                cards == null ? List.of() : cards.batters(), cards == null ? List.of() : cards.bowlers(),
+                tossTeamName, m.tossDecision());
     }
 
     @Transactional(readOnly = true)
@@ -204,7 +208,8 @@ public class ScoringViewService {
                 ends[1], ends[1] == null ? null : playerNames.get(ends[1]),
                 last == null ? null : last.bowlerSquadMemberId(),
                 last == null || last.bowlerSquadMemberId() == null ? null : playerNames.get(last.bowlerSquadMemberId()),
-                figures.freeHitPending(), lastSix, cards.batters(), cards.bowlers(), cards.topPerformer());
+                figures.freeHitPending(), lastSix, cards.batters(), cards.bowlers(), cards.topPerformer(),
+                m.tossWonByTeamId() == null ? null : teamNames.get(m.tossWonByTeamId()), m.tossDecision());
     }
 
     private static String shortBallBadge(DeliveryRow d) {

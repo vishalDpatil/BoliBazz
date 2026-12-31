@@ -137,6 +137,9 @@ h3 {
   position: sticky;
   top: 66px;
   height: calc(100vh - 66px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
   padding: 1.2rem 0.8rem;
   border-right: 1px solid var(--line);
   background: rgba(11, 24, 48, 0.72);
@@ -1141,6 +1144,7 @@ button.standings-team-btn:not(:disabled):hover {
 }
 .ball-chip.wicket { background: var(--red-bg); border-color: var(--red); color: #fca5a5; }
 .ball-chip.extra { background: var(--amber-bg); border-color: var(--amber); color: #fcd34d; }
+.ball-chip.boundary { background: #d8f9e9; border-color: #07845f; color: #065940; }
 
 .live-dot {
   display: inline-block;

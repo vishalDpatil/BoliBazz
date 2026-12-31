@@ -3282,6 +3282,8 @@ export interface components {
             /** Format: int32 */
             target: number;
             topPerformer: components["schemas"]["TopPerformer"];
+            tossDecision: string;
+            tossWonByTeamName: string;
             /** Format: int32 */
             version: number;
         };
@@ -3636,6 +3638,8 @@ export interface components {
             /** Format: int32 */
             target: number;
             topPerformer: components["schemas"]["TopPerformer"];
+            tossDecision: string;
+            tossWonByTeamName: string;
         };
         PublicMatchTeamRef: {
             name: string;
