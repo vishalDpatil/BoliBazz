@@ -16,6 +16,7 @@ import com.bolibazz.shared.Audit;
 import com.bolibazz.shared.Ids;
 import com.bolibazz.shared.Violation;
 import com.bolibazz.tournament.IdempotencyRepository;
+import com.bolibazz.tournament.PriceGroupRepository;
 import com.bolibazz.tournament.RulesRepository;
 import com.bolibazz.tournament.TeamRepository;
 import com.bolibazz.tournament.TeamRepository.TeamRow;
@@ -37,6 +38,7 @@ public class SquadService {
 
     private final TournamentService tournamentService;
     private final IdempotencyRepository keys;
+    private final PriceGroupRepository priceGroups;
     private final RulesRepository rulesRepo;
     private final TeamRepository teams;
     private final ApplicantRepository applicants;
@@ -52,8 +54,9 @@ public class SquadService {
                         ApplicantRepository applicants, com.bolibazz.registration.RefundRepository refunds,
                         AuctionRepository auctions, AuctionEventRepository events, SquadMemberRepository squadMembers,
                         PurseEntryRepository purseEntries, Audit audit, TournamentEventService streamEvents,
-                        IdempotencyRepository keys) {
+                        IdempotencyRepository keys, PriceGroupRepository priceGroups) {
         this.keys = keys;
+        this.priceGroups = priceGroups;
         this.tournamentService = tournamentService;
         this.rulesRepo = rulesRepo;
         this.teams = teams;
@@ -92,7 +95,7 @@ public class SquadService {
                     ApplicantRow a = applicantById.get(m.applicantId());
                     return new SquadMemberView(m.id(), m.applicantId(), a == null ? "" : a.name(),
                             m.role(), m.price(), m.acquiredVia(), m.status(), m.round(), m.replacesMemberId(),
-                            a == null ? null : a.jerseySize());
+                            a == null ? null : a.jerseySize(), photoUrl(t.tournamentId(), a));
                 })
                 .toList();
         return new SquadView(t.id(), t.name(), start, topups, spent, refunded, pointsLeft, members);
@@ -164,7 +167,12 @@ public class SquadService {
                     applicant.name() + " is already assigned to a team.");
         }
         Rules rules = rulesRepo.find(tid).orElseThrow(TournamentService::notFound).rules();
-        int price = rules.basePrice();
+        int price = applicant.priceGroupId() == null ? rules.basePrice()
+                : priceGroups.list(tid).stream()
+                        .filter(g -> g.id().equals(applicant.priceGroupId()))
+                        .map(PriceGroupRepository.PriceGroup::price)
+                        .findFirst()
+                        .orElse(rules.basePrice());
         UUID memberId = Ids.newId();
         squadMembers.insert(memberId, tid, team.id(), applicant.id(), applicant.approvedRole(), price, "CAPTAIN",
                 null, null, null);
@@ -217,7 +225,13 @@ public class SquadService {
         String name = a == null ? "" : a.name();
         String jerseySize = a == null ? null : a.jerseySize();
         return new SquadMemberView(m.id(), m.applicantId(), name, m.role(), m.price(), m.acquiredVia(), m.status(),
-                m.round(), m.replacesMemberId(), jerseySize);
+                m.round(), m.replacesMemberId(), jerseySize, photoUrl(m.tournamentId(), a));
+    }
+
+    private static String photoUrl(UUID tid, ApplicantRow a) {
+        return a == null || a.photoImageId() == null ? null
+                : "/api/v1/tournaments/" + tid + "/applicants/" + a.id() + "/photo?v="
+                        + a.photoImageId().toString().substring(0, 12);
     }
 
     // ================================================================== replacement

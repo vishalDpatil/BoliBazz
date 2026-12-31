@@ -42,10 +42,17 @@ public final class TournamentDtos {
                           Map<String, List<Object>> changes) {
     }
 
-    public record TeamView(UUID id, int position, String name, String shortCode, int version, String logoUrl) {
+    public record TeamView(UUID id, int position, String name, String shortCode, int version, String logoUrl,
+                           String ownerName, String ownerPhotoUrl) {
+        public TeamView(UUID id, int position, String name, String shortCode, int version, String logoUrl) {
+            this(id, position, name, shortCode, version, logoUrl, null, null);
+        }
     }
 
-    public record TeamUpdateRequest(String name, String shortCode) {
+    public record TeamUpdateRequest(String name, String shortCode, String ownerName) {
+        public TeamUpdateRequest(String name, String shortCode) {
+            this(name, shortCode, null);
+        }
     }
 
     public record ScorerView(String username, String status) {

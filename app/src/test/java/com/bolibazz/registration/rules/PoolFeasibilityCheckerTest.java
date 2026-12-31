@@ -62,6 +62,7 @@ public class PoolFeasibilityCheckerTest {
         assertThat(PoolFeasibilityChecker.eligibleRoles(false, true)).containsExactly(Role.BOWLER);
         assertThat(PoolFeasibilityChecker.eligibleRoles(true, true))
                 .containsExactlyInAnyOrder(Role.BATSMAN, Role.BOWLER, Role.ALL_ROUNDER);
+        assertThat(PoolFeasibilityChecker.eligibleRoles(false, false)).containsExactly(Role.FIELDER);
     }
 
     @Test

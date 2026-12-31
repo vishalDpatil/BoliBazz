@@ -138,4 +138,9 @@ public class ApplicantController {
         return service.bulkApprove(user, tid);
     }
 
+    @DeleteMapping
+    public RemoveAllApplicantsResult removeAll(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid) {
+        return service.removeAll(user, tid);
+    }
+
 }

@@ -86,12 +86,15 @@ export function LeaderboardsPanel({ data }: { data: LeaderboardsView }) {
               <thead>
                 {tab === 'runs' && (
                   <tr>
-                    <th>#</th><th>Player</th><th className="num">M</th><th className="num">Runs</th><th className="num">Balls</th><th className="num">SR</th>
+                    <th>#</th><th>Player</th><th className="num">M</th><th className="num">Runs</th><th className="num">Balls</th>
+                    <th className="num">1D</th><th className="num">2D</th><th className="num" title="4 Boundary">4B</th><th className="num" title="4 Running">4R</th>
+                    <th className="num">SR</th>
                   </tr>
                 )}
                 {tab === 'wickets' && (
                   <tr>
-                    <th>#</th><th>Player</th><th className="num">M</th><th className="num">Wkts</th><th className="num">Ov</th><th className="num">Econ</th>
+                    <th>#</th><th>Player</th><th className="num">M</th><th className="num">Wkts</th><th className="num">Ov</th>
+                    <th className="num" title="Dot balls">DOT</th><th className="num">Econ</th>
                   </tr>
                 )}
                 {tab === 'mvp' && (
@@ -119,6 +122,10 @@ export function LeaderboardsPanel({ data }: { data: LeaderboardsView }) {
                       <>
                         <td className="num"><strong>{r.runs}</strong></td>
                         <td className="num">{r.ballsFaced}</td>
+                        <td className="num">{r.ones ?? 0}</td>
+                        <td className="num">{r.twos ?? 0}</td>
+                        <td className="num">{'fours' in r ? (r.fours ?? 0) : 0}</td>
+                        <td className="num">{'runningFours' in r ? (r.runningFours ?? 0) : 0}</td>
                         <td className="num">{r.strikeRate.toFixed(1)}</td>
                       </>
                     )}
@@ -126,6 +133,7 @@ export function LeaderboardsPanel({ data }: { data: LeaderboardsView }) {
                       <>
                         <td className="num"><strong>{r.wickets}</strong></td>
                         <td className="num">{oversText(r.legalBalls)}</td>
+                        <td className="num">{r.dots ?? 0}</td>
                         <td className="num">{r.economy.toFixed(2)}</td>
                       </>
                     )}
@@ -167,7 +175,7 @@ export function LeaderboardsPanel({ data }: { data: LeaderboardsView }) {
                 <div style={{ flex: 1 }}>
                   <strong>{l.matchLabel}</strong>
                   <p className="muted" style={{ margin: 0, fontSize: '0.85rem' }}>
-                    Bat: {l.runs} ({l.ballsFaced}b{l.out && l.dismissalSummary ? `, ${l.dismissalSummary}` : ''}) · Bowl: {l.wickets}/{l.runsConceded} ({oversText(l.legalBallsBowled)} ov, {l.dots} dots)
+                    Bat: {l.runs} ({l.ballsFaced}b{l.out && l.dismissalSummary ? `, ${l.dismissalSummary}` : ''}) · 1D:{l.ones} 2D:{l.twos} 4B:{l.fours} 4R:{l.runningFours} · Bowl: {l.wickets}/{l.runsConceded} ({oversText(l.legalBallsBowled)} ov, {l.dots} dots)
                   </p>
                 </div>
                 <strong>{l.mvpPoints} MVP</strong>

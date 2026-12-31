@@ -268,6 +268,57 @@ describe('AdminTournamentReadOnly', () => {
     expect(screen.getByText('Read-only tournament access')).toBeVisible();
     expect(screen.getByRole('link', { name: /View tournament and scorecards/i })).toHaveAttribute('href', '/v/VC1');
   });
+
+  it('renders readable rule groups, auction summary without version, and squad cards', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith('/rules')) {
+        return new Response(JSON.stringify({
+          rules: {
+            format: 'LEAGUE',
+            roundRobin: 'SINGLE',
+            playoffFormat: 'IPL',
+            teamCount: 6,
+            bowlingPatternType: 'FRESH_EVERY_OVER',
+            bowlingPattern: [2, 1],
+            lastBatterPlaysAlone: false,
+            soloRunCounting: 'PAIRS_ONLY',
+            tiePolicy: 'LEAGUE_POINT_KNOCKOUT_SUPER_OVER',
+          },
+        }), { status: 200 });
+      }
+      if (url.endsWith('/auction')) {
+        return new Response(JSON.stringify({ status: 'IN_PROGRESS', round: 2, version: 19 }), { status: 200 });
+      }
+      if (url.endsWith('/squads')) {
+        return new Response(JSON.stringify([
+          { teamName: 'Kings', purseRemaining: 4500, members: [{ name: 'Virat' }, { name: 'Rohit' }] },
+        ]), { status: 200 });
+      }
+      return new Response('{}', { status: 200 });
+    });
+
+    const { rerender } = renderWithProviders(
+      <AdminTournamentReadOnly tid="t1" section="setup" viewerCode="VC1" />,
+    );
+    expect(await screen.findByText('Teams and squads')).toBeVisible();
+    expect(screen.getByText('Single round-robin')).toBeVisible();
+    expect(screen.getByText('Fresh bowler every over')).toBeVisible();
+    expect(screen.getByText('League: 1 point each; knockout: Super Over')).toBeVisible();
+    // Conditional fields that do not apply are hidden
+    expect(screen.queryByText('Playoffs')).not.toBeInTheDocument();
+    expect(screen.queryByText('Solo batter runs')).not.toBeInTheDocument();
+
+    rerender(<AdminTournamentReadOnly tid="t1" section="auction" viewerCode="VC1" />);
+    expect(await screen.findByText('In progress')).toBeVisible();
+    expect(screen.getByText('2')).toBeVisible();
+    expect(screen.queryByText('Version')).not.toBeInTheDocument();
+
+    rerender(<AdminTournamentReadOnly tid="t1" section="squads" viewerCode="VC1" />);
+    expect(await screen.findByText('Kings')).toBeVisible();
+    expect(screen.getByText('Virat')).toBeVisible();
+    expect(screen.getByText('Rohit')).toBeVisible();
+    expect(screen.getByText('4500')).toBeVisible();
+  });
 });
 
 import { BallEntryModal } from '../features/scoring/BallEntryModal';

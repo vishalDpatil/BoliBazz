@@ -13,5 +13,7 @@ export const STATUS_LABEL: Record<string, string> = {
 
 export function eligibleRoles(a: Pick<Applicant, 'declaredBatting' | 'declaredBowling'>): string[] {
   if (a.declaredBatting && a.declaredBowling) return ['BATSMAN', 'BOWLER', 'ALL_ROUNDER'];
-  return a.declaredBatting ? ['BATSMAN'] : ['BOWLER'];
+  if (a.declaredBatting) return ['BATSMAN'];
+  if (a.declaredBowling) return ['BOWLER'];
+  return ['FIELDER'];
 }

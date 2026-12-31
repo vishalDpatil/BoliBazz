@@ -5,7 +5,7 @@ import { ApiError, api, submitMultipart, type RegisterResult, type RegistrationI
 
 import { QueryErrorNotice } from '../../shared/ui/components';
 
-const JERSEY_SIZES = Array.from({ length: 18 }, (_, i) => String(24 + i * 2));
+const JERSEY_SIZES = Array.from({ length: 21 }, (_, i) => String(24 + i * 2));
 
 /** S11/S12: the public registration form (BR-REG-01, 02, 06). No sign-in; the link token is the only key. */
 export function RegistrationFormPage() {
@@ -91,10 +91,6 @@ export function RegistrationFormPage() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!declaredBatting && !declaredBowling) {
-      setError('Declare batting, bowling, or both.');
-      return;
-    }
     if (info.data!.photoRequired && !photo) {
       setError('Add a photo to submit your application.');
       return;
@@ -136,7 +132,7 @@ export function RegistrationFormPage() {
                  inputMode="numeric" autoComplete="tel" placeholder="10-digit mobile number" />
         </div>
         <fieldset className="field" style={{ border: '1px solid var(--line-strong)', borderRadius: 12, padding: '0.85rem 0.95rem', background: 'rgba(19, 28, 49, 0.45)' }}>
-          <legend style={{ fontWeight: 700, padding: '0 0.4rem', fontSize: '0.88rem', color: 'var(--cyan)' }}>Playing Role &amp; Skills (choose at least one)</legend>
+          <legend style={{ fontWeight: 700, padding: '0 0.4rem', fontSize: '0.88rem', color: 'var(--cyan)' }}>Playing Role &amp; Skills (leave both unchecked for Fielder)</legend>
           <div className="row" style={{ gap: '0.75rem' }}>
             <label className="row" style={{
               flex: 1, fontWeight: 600, marginBottom: 0, padding: '0.55rem 0.75rem', borderRadius: 10, cursor: 'pointer',
@@ -157,7 +153,7 @@ export function RegistrationFormPage() {
           </div>
           <p className="muted" style={{ fontSize: '0.8rem', margin: '0.45rem 0 0' }}>
             Role preview: <strong style={{ color: 'var(--ink)' }}>
-              {declaredBatting && declaredBowling ? 'All-Rounder' : declaredBatting ? 'Batsman' : declaredBowling ? 'Bowler' : 'Select skill(s)'}
+              {declaredBatting && declaredBowling ? 'All-Rounder' : declaredBatting ? 'Batsman' : declaredBowling ? 'Bowler' : 'Fielder'}
             </strong>
           </p>
         </fieldset>

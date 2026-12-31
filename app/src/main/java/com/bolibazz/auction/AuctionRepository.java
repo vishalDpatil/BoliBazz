@@ -71,6 +71,18 @@ public class AuctionRepository {
                 WHERE tournament_id = :tid""").param("tid", tid).update();
     }
 
+    public void pause(UUID tid) {
+        jdbc.sql("""
+                UPDATE auction SET status = 'PAUSED', version = version + 1
+                WHERE tournament_id = :tid AND status = 'RUNNING'""").param("tid", tid).update();
+    }
+
+    public void resume(UUID tid) {
+        jdbc.sql("""
+                UPDATE auction SET status = 'RUNNING', version = version + 1
+                WHERE tournament_id = :tid AND status = 'PAUSED'""").param("tid", tid).update();
+    }
+
     public void finish(UUID tid) {
         jdbc.sql("""
                 UPDATE auction SET status = 'FINISHED', finished_at = now(), version = version + 1
@@ -89,6 +101,7 @@ public class AuctionRepository {
 
     /** Deletes all mutable auction/squad/purse state in FK order so a fresh auction can start. */
     public void resetAuctionData(UUID tid) {
+        jdbc.sql("DELETE FROM captain_draw_invite WHERE tournament_id = :tid").param("tid", tid).update();
         jdbc.sql("DELETE FROM captain_draw WHERE tournament_id = :tid").param("tid", tid).update();
         jdbc.sql("DELETE FROM purse_entry WHERE tournament_id = :tid").param("tid", tid).update();
         jdbc.sql("DELETE FROM topup_activation WHERE tournament_id = :tid").param("tid", tid).update();

@@ -21,7 +21,20 @@ public class ScoringMatchRepository {
                                   UUID tossWonByTeamId, String tossDecision, String currentInnings,
                                   boolean freeHitPending, String tieResolution, Integer repeatBowlerConfirmedOver,
                                   String resultType, int version, String officialSnapshotJson,
-                                  Integer oversOverride, String scoringSessionId, Integer scoringCredentialVersion) {
+                                  Integer oversOverride, String scoringSessionId, Integer scoringCredentialVersion,
+                                  UUID manOfTheMatchSquadMemberId) {
+
+        public ScoringMatchRow(UUID id, UUID tournamentId, String stage, String slotLabel, UUID homeTeamId,
+                               UUID awayTeamId, String status, UUID winnerTeamId, UUID repeatBowlerTeamId,
+                               UUID tossWonByTeamId, String tossDecision, String currentInnings,
+                               boolean freeHitPending, String tieResolution, Integer repeatBowlerConfirmedOver,
+                               String resultType, int version, String officialSnapshotJson,
+                               Integer oversOverride, String scoringSessionId, Integer scoringCredentialVersion) {
+            this(id, tournamentId, stage, slotLabel, homeTeamId, awayTeamId, status, winnerTeamId,
+                    repeatBowlerTeamId, tossWonByTeamId, tossDecision, currentInnings, freeHitPending,
+                    tieResolution, repeatBowlerConfirmedOver, resultType, version, officialSnapshotJson,
+                    oversOverride, scoringSessionId, scoringCredentialVersion, null);
+        }
 
         /** This match's overs per side: the organizer's pre-toss reduction (BR-MAT-06) or the tournament rule. */
         public int oversLimit(com.bolibazz.tournament.rules.Rules rules) {
@@ -34,7 +47,7 @@ public class ScoringMatchRepository {
             repeat_bowler_team_id, toss_won_by_team_id, toss_decision, current_innings, free_hit_pending,
             tie_resolution, repeat_bowler_confirmed_over, result_type, version,
             official_snapshot::text AS official_snapshot_text, overs_override, scoring_session_id,
-            scoring_credential_version""";
+            scoring_credential_version, man_of_the_match_squad_member_id""";
 
     private final JdbcClient jdbc;
 
@@ -200,6 +213,14 @@ public class ScoringMatchRepository {
                 .param("tid", tid).param("id", matchId).update();
     }
 
+    public boolean setManOfTheMatch(UUID tid, UUID matchId, UUID squadMemberId, int expectedVersion) {
+        return jdbc.sql("""
+                UPDATE match SET man_of_the_match_squad_member_id = :mom, updated_at = now(), version = version + 1
+                WHERE tournament_id = :tid AND id = :id AND version = :v""")
+                .param("mom", squadMemberId).param("tid", tid).param("id", matchId).param("v", expectedVersion)
+                .update() == 1;
+    }
+
     static ScoringMatchRow map(ResultSet rs, int n) throws SQLException {
         Integer confirmedOver = (Integer) rs.getObject("repeat_bowler_confirmed_over");
         return new ScoringMatchRow((UUID) rs.getObject("id"), (UUID) rs.getObject("tournament_id"), rs.getString("stage"),
@@ -209,6 +230,7 @@ public class ScoringMatchRepository {
                 rs.getBoolean("free_hit_pending"), rs.getString("tie_resolution"), confirmedOver,
                 rs.getString("result_type"), rs.getInt("version"), rs.getString("official_snapshot_text"),
                 (Integer) rs.getObject("overs_override"), rs.getString("scoring_session_id"),
-                (Integer) rs.getObject("scoring_credential_version"));
+                (Integer) rs.getObject("scoring_credential_version"),
+                (UUID) rs.getObject("man_of_the_match_squad_member_id"));
     }
 }

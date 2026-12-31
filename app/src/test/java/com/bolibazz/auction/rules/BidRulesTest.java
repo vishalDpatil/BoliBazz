@@ -2,6 +2,7 @@ package com.bolibazz.auction.rules;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.bolibazz.auction.rules.AuctionState.RolePrice;
 import com.bolibazz.auction.rules.AuctionState.TeamState;
 import com.bolibazz.registration.rules.PoolFeasibilityChecker.Limits;
 import com.bolibazz.registration.rules.PoolFeasibilityChecker.Role;
@@ -9,6 +10,7 @@ import com.bolibazz.registration.rules.PoolFeasibilityChecker.RoleCounts;
 import com.bolibazz.registration.rules.PoolFeasibilityChecker.RoleLimit;
 import com.bolibazz.shared.Violation;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.testng.annotations.Test;
 
@@ -80,5 +82,22 @@ public class BidRulesTest {
     public void teamFit_withinEveryLimitIsAccepted() {
         TeamState kings = new TeamState(UUID.randomUUID(), "Kings", 1000, new RoleCounts(2, 2, 1));
         assertThat(BidRules.teamFit(kings, Role.BATSMAN, 500, LIMITS)).isEmpty();
+    }
+
+    @Test
+    public void AC_AUC_04_C78_teamCannotBuySecondPlayerFromSameRoleAndBasePrice() {
+        TeamState kings = new TeamState(
+                UUID.randomUUID(), "Kings", 1000, new RoleCounts(1, 0, 0),
+                Set.of(new RolePrice(Role.BATSMAN, 300)));
+
+        Optional<Violation> blocked = BidRules.teamFit(kings, Role.BATSMAN, 300, 350, LIMITS);
+        assertThat(blocked).isPresent();
+        assertThat(blocked.get().code()).isEqualTo("CATEGORY_PRICE_TAKEN");
+        assertThat(blocked.get().message()).isEqualTo("Kings already bought a Batsman at base price ₹300.");
+
+        // Same role with a DIFFERENT base price is allowed.
+        assertThat(BidRules.teamFit(kings, Role.BATSMAN, 500, 500, LIMITS)).isEmpty();
+        // Different role with the SAME base price is allowed.
+        assertThat(BidRules.teamFit(kings, Role.BOWLER, 300, 300, LIMITS)).isEmpty();
     }
 }

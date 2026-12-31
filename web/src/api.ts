@@ -139,7 +139,7 @@ export type Impact = Schemas['Impact'];
 export type Lock = Schemas['Lock'];
 export type RulesView = Schemas['RulesView'];
 export type Preview = Schemas['Preview'];
-export type Team = Schemas['TeamView'];
+export type Team = Schemas['TeamView'] & { ownerName?: string | null; ownerPhotoUrl?: string | null };
 export type PriceGroup = Schemas['PriceGroup'];
 export type TemplateSummary = Schemas['TemplateSummary'];
 export type Credentials = Schemas['Credentials'];
@@ -175,14 +175,15 @@ export type ReplacementCandidate = Schemas['ReplacementCandidate'];
 export type RefundView = Schemas['RefundView'];
 
 // ---- module 3: auction and squads ----
-export type AuctionStateView = Schemas['AuctionStateView'];
+export type AuctionStateView = Schemas['AuctionStateView'] & { unsoldApplicantIds?: string[] };
 export type AuctionTeamView = Schemas['AuctionTeamView'];
 export type AuctionEventView = Schemas['AuctionEventView'];
 export type AuctionCloseResult = Schemas['AuctionCloseResult'];
 export type PublicAuctionView = Schemas['PublicAuctionView'];
-export type PublicSquadView = Schemas['PublicSquadView'];
-export type SquadView = Schemas['SquadView'];
-export type SquadMemberView = Schemas['SquadMemberView'];
+export type PublicSquadMemberView = Schemas['PublicSquadMemberView'] & { photoUrl?: string | null };
+export type PublicSquadView = Omit<Schemas['PublicSquadView'], 'members'> & { members: PublicSquadMemberView[] };
+export type SquadMemberView = Schemas['SquadMemberView'] & { photoUrl?: string | null };
+export type SquadView = Omit<Schemas['SquadView'], 'members'> & { members: SquadMemberView[] };
 export type SquadPurseEntryView = Schemas['SquadPurseEntryView'];
 export type SquadReplacementCandidate = Schemas['SquadReplacementCandidate'];
 export type SquadAlreadyRecorded = Schemas['SquadAlreadyRecorded'];
@@ -197,12 +198,31 @@ export type MatchView = Schemas['MatchView'] & {
 export type RegenerateResult = Schemas['RegenerateResult'];
 export type EligiblePlayerView = Schemas['EligiblePlayerView'];
 export type LineupSubmitResult = Schemas['LineupSubmitResult'];
-export type PublicMatchView = Schemas['PublicMatchView'];
-export type PublicFixturesView = Schemas['PublicFixturesView'];
+export type PublicManOfTheMatch = {
+  playerName: string;
+  teamName: string;
+  mvpPoints: number;
+  runs: number;
+  wickets: number;
+  dots: number;
+  manual?: boolean;
+  photoUrl?: string | null;
+};
+export type PublicMatchView = Schemas['PublicMatchView'] & {
+  manOfTheMatch?: PublicManOfTheMatch | null;
+};
+export type PublicFixturesView = Omit<Schemas['PublicFixturesView'], 'matches'> & {
+  matches: PublicMatchView[];
+};
 
 // ---- module 5: scoring and corrections ----
-export type MatchScoringView = Schemas['MatchScoringView'];
-export type PublicMatchScoringView = Schemas['PublicMatchScoringView'];
+export type TopPerformer = Schemas['TopPerformer'] & { manual?: boolean; photoUrl?: string | null };
+export type MatchScoringView = Schemas['MatchScoringView'] & {
+  manOfTheMatchOverrideId?: string | null;
+};
+export type PublicMatchScoringView = Omit<Schemas['PublicMatchScoringView'], 'topPerformer'> & {
+  topPerformer?: TopPerformer | null;
+};
 export type CorrectionRequestView = Schemas['CorrectionRequestView'];
 export type DeliveryView = Omit<Schemas['DeliveryView'], 'fielderSquadMemberId'> & { fielderSquadMemberId?: string | null };
 export type StandingsRow = Schemas['StandingsRow'];
@@ -213,14 +233,21 @@ export type StandingsDetailedRowView = Schemas['StandingsDetailedRowView'];
 export type StandingsTiedGroupView = Schemas['StandingsTiedGroupView'];
 export type QualificationOutlookView = Schemas['QualificationOutlookView'];
 export type TeamOutlookView = Schemas['TeamOutlookView'];
-export type LeaderboardsView = Omit<Schemas['LeaderboardsView'], 'fielding'> & {
+export type LeaderboardsView = Omit<Schemas['LeaderboardsView'], 'fielding' | 'mostRuns'> & {
+  mostRuns: Array<Schemas['LeaderboardsView']['mostRuns'][number] & { fours?: number; runningFours?: number }>;
   fielding?: Array<{ playerName: string; teamName: string; catches: number; stumpings: number; caughtAndBowled: number; dismissals: number }>;
 };
 export type PlayerMatchLine = Schemas['PlayerMatchLine'];
-export type TopPerformer = Schemas['TopPerformer'];
+
+export type TournamentOwner = {
+  id: string;
+  name: string;
+  photoUrl: string | null;
+};
 
 export type PublicCaptainDrawPick = {
   owner: string;
+  ownerPhotoUrl?: string | null;
   teamName: string | null;
   shortCode: string | null;
   logoUrl: string | null;

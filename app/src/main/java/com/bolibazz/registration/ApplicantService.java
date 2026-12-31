@@ -224,14 +224,23 @@ public class ApplicantService {
                 }
                 UUID id = Ids.newId();
                 applicants.insert(id, tid, name, phone, bat, bowl, "HELPER", jerseySize);
+                if (ApplicantExcel.isCaptainRole(row.role())) {
+                    applicants.setCaptain(tid, id, true);
+                }
                 if (row.basePrice() != null && !row.basePrice().isBlank()) {
                     try {
-                        int price = Integer.parseInt(row.basePrice().trim().replaceAll(",", ""));
+                        int price = Integer.parseInt(row.basePrice().trim().replaceAll("[,₹\\s]", ""));
                         if (price > 0) {
-                            boolean exists = priceGroups.list(tid).stream().anyMatch(g -> g.price() == price);
-                            if (!exists) {
-                                priceGroups.insert(Ids.newId(), tid, "Base " + price, price);
-                            }
+                            UUID groupId = priceGroups.list(tid).stream()
+                                    .filter(g -> g.price() == price)
+                                    .map(com.bolibazz.tournament.PriceGroupRepository.PriceGroup::id)
+                                    .findFirst()
+                                    .orElseGet(() -> {
+                                        UUID newGroupId = Ids.newId();
+                                        priceGroups.insert(newGroupId, tid, "Base " + price, price);
+                                        return newGroupId;
+                                    });
+                            applicants.setPriceGroup(tid, id, groupId, 0);
                         }
                     } catch (NumberFormatException ignored) {
                         // Optional base price: ignore non-numeric text instead of rejecting the player row.
@@ -343,8 +352,9 @@ public class ApplicantService {
         Role role = parseRole(body == null ? null : body.role());
         List<Role> eligible = PoolFeasibilityChecker.eligibleRoles(a.declaredBatting(), a.declaredBowling());
         if (!eligible.contains(role)) {
+            String declared = a.declaredBatting() ? "batting" : a.declaredBowling() ? "bowling" : "fielding";
             throw ApiException.unprocessable("ROLE_NOT_DECLARED", a.name() + " only declared "
-                    + (a.declaredBatting() ? "batting" : "bowling") + "; approve as " + label(eligible.get(0)) + ".");
+                    + declared + "; approve as " + label(eligible.get(0)) + ".");
         }
         UUID priceGroupId = body == null ? null : body.priceGroupId();
         if (priceGroupId != null && priceGroups.list(tid).stream().noneMatch(g -> g.id().equals(priceGroupId))) {
@@ -390,22 +400,39 @@ public class ApplicantService {
                 verifiedCount++;
             }
             Role role = a.declaredBatting() && a.declaredBowling() ? Role.ALL_ROUNDER
-                    : a.declaredBatting() ? Role.BATSMAN : Role.BOWLER;
+                    : a.declaredBatting() ? Role.BATSMAN
+                    : a.declaredBowling() ? Role.BOWLER : Role.FIELDER;
             if (PoolFeasibilityChecker.canApprove(role, counts, limits).allowed()) {
-                applicants.approve(tid, a.id(), role.name(), null, user.id());
+                applicants.approve(tid, a.id(), role.name(), a.priceGroupId(), user.id());
                 audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "APPLICANT_APPROVED", "applicant", a.id(), null,
                         Map.of("role", role.name()));
-                counts = switch (role) {
-                    case BATSMAN -> new PoolFeasibilityChecker.RoleCounts(counts.batsman() + 1, counts.bowler(), counts.allRounder());
-                    case BOWLER -> new PoolFeasibilityChecker.RoleCounts(counts.batsman(), counts.bowler() + 1, counts.allRounder());
-                    case ALL_ROUNDER -> new PoolFeasibilityChecker.RoleCounts(counts.batsman(), counts.bowler(), counts.allRounder() + 1);
-                };
+                counts = counts.plus(role);
                 approvedCount++;
             } else {
                 skippedCount++;
             }
         }
         return new BulkApproveResult(verifiedCount, approvedCount, skippedCount);
+    }
+
+    @Transactional
+    public RemoveAllApplicantsResult removeAll(SessionUser user, UUID tid) {
+        TournamentRow t = tournamentService.ownedForUpdate(user, tid);
+        TournamentService.requireNotArchived(t);
+        if (t.auctionStartedAt() != null) {
+            throw ApiException.unprocessable("AUCTION_ALREADY_STARTED",
+                    "Players can only be removed before the auction starts.");
+        }
+        if (applicants.hasAuctionLinks(tid)) {
+            throw ApiException.unprocessable("PLAYERS_IN_USE",
+                    "Players can't be removed because auction lots already exist for this tournament.");
+        }
+        int removed = applicants.deleteAllBeforeAuction(tid);
+        if (removed > 0) {
+            audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "APPLICANTS_REMOVED_ALL", "tournament", tid, null,
+                    Map.of("removedCount", removed));
+        }
+        return new RemoveAllApplicantsResult(removed);
     }
 
     @Transactional
@@ -571,7 +598,7 @@ public class ApplicantService {
                         + a.photoImageId().toString().substring(0, 12);
         return new ApplicantView(a.id(), a.name(), a.phone(), a.declaredBatting(), a.declaredBowling(), a.submittedBy(),
                 a.status(), photoUrl, a.approvedRole(), a.priceGroupId(), a.closedReason(), a.createdAt(), a.version(),
-                a.jerseySize());
+                a.jerseySize(), a.isCaptain());
     }
 
     static String cleanJerseySize(String raw) {
@@ -585,14 +612,14 @@ public class ApplicantService {
         } catch (NumberFormatException e) {
             throw invalidJerseySize();
         }
-        if (size < 24 || size > 58 || size % 2 != 0) {
+        if (size < 24 || size > 64 || size % 2 != 0) {
             throw invalidJerseySize();
         }
         return Integer.toString(size);
     }
 
     private static ApiException invalidJerseySize() {
-        String msg = "Choose an even jersey size from 24 to 58 (e.g. 24, 26, 28, ..., 58).";
+        String msg = "Choose an even jersey size from 24 to 64 (e.g. 24, 26, 28, ..., 64).";
         return new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "JERSEY_SIZE_INVALID", msg,
                 List.of(Violation.of("jerseySize", "JERSEY_SIZE_INVALID", msg)), Map.of());
     }
@@ -601,7 +628,7 @@ public class ApplicantService {
         try {
             return Role.valueOf(raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw ApiException.unprocessable("ROLE_INVALID", "Choose Batsman, Bowler or All-rounder.");
+            throw ApiException.unprocessable("ROLE_INVALID", "Choose Batsman, Bowler, All-rounder or Fielder.");
         }
     }
 
@@ -610,13 +637,12 @@ public class ApplicantService {
             case BATSMAN -> "Batsman";
             case BOWLER -> "Bowler";
             case ALL_ROUNDER -> "All-rounder";
+            case FIELDER -> "Fielder";
         };
     }
 
     static void requireSkill(boolean declaredBatting, boolean declaredBowling) {
-        if (!declaredBatting && !declaredBowling) {
-            throw ApiException.unprocessable("NO_SKILL_DECLARED", "Declare batting, bowling, or both.");
-        }
+        // Both false represents a Fielder (optional role).
     }
 
     static String cleanName(String raw) {

@@ -113,7 +113,7 @@ export function ApplicantRow({ tid, applicant, groups, expanded, onToggle }: {
       <div className="flex-1" style={{ minWidth: 0 }}>
         <strong style={{ fontSize: '1.02rem', overflowWrap: 'anywhere' }}>{a.name}</strong>
         <p className="muted" style={{ margin: '0.1rem 0 0', fontSize: '0.85rem' }}>
-          {[a.declaredBatting && 'Batting', a.declaredBowling && 'Bowling'].filter(Boolean).join(' + ')}
+          {[a.declaredBatting && 'Batting', a.declaredBowling && 'Bowling'].filter(Boolean).join(' + ') || 'Fielding'}
           {a.approvedRole && ` · Approved as ${ROLE_LABEL[a.approvedRole] ?? a.approvedRole}`}
           {` · Jersey: ${a.jerseySize ?? '38'}`}
         </p>

@@ -12,7 +12,7 @@ public final class SquadDtos {
 
     public record SquadMemberView(UUID memberId, UUID applicantId, String name, String role, int price,
                                   String acquiredVia, String status, Integer round, UUID replacesMemberId,
-                                  String jerseySize) {
+                                  String jerseySize, String photoUrl) {
     }
 
     public record SquadView(UUID teamId, String teamName, int pointsStart, int topups, int spent, int refunded,

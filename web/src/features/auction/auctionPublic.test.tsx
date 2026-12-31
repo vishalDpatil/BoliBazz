@@ -110,7 +110,7 @@ describe('public auction & big screen', () => {
       if (url.includes('/auction')) return new Response(JSON.stringify(liveAuction), { status: 200 });
       if (url.includes('/squads')) {
         return new Response(JSON.stringify([
-          { teamName: 'Kings', members: [{ name: 'Rohit', role: 'BATSMAN', price: 900, status: 'ACTIVE' }] },
+          { teamName: 'Kings', members: [{ name: 'Rohit', role: 'BATSMAN', price: 900, status: 'ACTIVE', photoUrl: '/api/v1/viewer/CODE1234/squads/members/m1/photo?v=abc123' }] },
         ]), { status: 200 });
       }
       return new Response('{}', { status: 200 });
@@ -124,8 +124,9 @@ describe('public auction & big screen', () => {
     );
 
     expect(await screen.findByText('Virat Kohli')).toBeInTheDocument();
-    expect(screen.getByText('1200')).toBeInTheDocument();
+    expect(screen.getAllByText(/1,200/).length).toBeGreaterThan(0);
     expect(await screen.findByText('Rohit')).toBeInTheDocument();
+    expect(screen.getByAltText('Rohit')).toHaveAttribute('src', '/api/v1/viewer/CODE1234/squads/members/m1/photo?v=abc123');
   });
 
   it('BigScreenPage renders live auction, fullscreen toggle, and match scoreboard mode', async () => {
@@ -247,7 +248,7 @@ describe('public auction & big screen', () => {
       { route: '/v/CODE/big-screen' },
     );
     expect(await screen.findByText('Awaiting Opening Bid')).toBeInTheDocument();
-    expect(screen.getByText(/Last bids:/i)).toBeInTheDocument();
+    expect(screen.getByText('Bid History')).toBeInTheDocument();
     cleanup();
 
     // Between lots (lot: null)

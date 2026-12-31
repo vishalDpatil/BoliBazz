@@ -631,6 +631,36 @@ public class ScoringService {
         return matches.find(tid, matchId).orElseThrow();
     }
 
+    /** C-79: organizer sets or clears (null) a manual Man of the Match override for an awaiting/Official match. */
+    @Transactional
+    public ScoringMatchRow setManOfTheMatch(UUID tid, UUID matchId, int expectedVersion, UUID squadMemberId,
+                                            Audit.Actor actor, UUID actorId) {
+        ScoringMatchRow m = matches.findForUpdate(tid, matchId).orElseThrow(ScoringService::matchNotFound);
+        requireVersion(m, expectedVersion);
+        if (!"OFFICIAL".equals(m.status()) && !"AWAITING_CONFIRMATION".equals(m.status())) {
+            throw new ApiException(HttpStatus.CONFLICT, "MOM_NOT_ALLOWED",
+                    "Man of the Match can only be set once the match is awaiting confirmation or Official.");
+        }
+        if (squadMemberId != null) {
+            SquadMemberRepository.MemberRow member = squadMembers.find(tid, squadMemberId)
+                    .orElseThrow(() -> ApiException.notFound("SQUAD_MEMBER_NOT_FOUND", "Player not found."));
+            boolean playsInMatch = member.teamId().equals(m.homeTeamId()) || member.teamId().equals(m.awayTeamId());
+            if (!playsInMatch) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_MOM_PLAYER",
+                        "Choose a player from one of the two teams playing in this match.");
+            }
+        }
+        if (!matches.setManOfTheMatch(tid, matchId, squadMemberId, expectedVersion)) {
+            throw staleMatch(tid, matchId);
+        }
+        audit.record(tid, actor, actorId,
+                squadMemberId == null ? "MAN_OF_THE_MATCH_CLEARED" : "MAN_OF_THE_MATCH_SET",
+                "match", matchId, null,
+                squadMemberId == null ? Map.of() : Map.of("squadMemberId", squadMemberId.toString()));
+        events.publish(tid, "MATCH", matchId, "SCORING_UPDATED", Map.of());
+        return matches.find(tid, matchId).orElseThrow();
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private void advanceInningsIfComplete(UUID tid, ScoringMatchRow m, String innings, Rules rules,

@@ -27,10 +27,13 @@ public final class ApplicantDtos {
     public record ApplicantView(UUID id, String name, String phone, boolean declaredBatting, boolean declaredBowling,
                                 String submittedBy, String status, String photoUrl, String approvedRole,
                                 UUID priceGroupId, String closedReason, Instant createdAt, int version,
-                                String jerseySize) {
+                                String jerseySize, boolean isCaptain) {
     }
 
     public record BulkApproveResult(int verifiedCount, int approvedCount, int skippedCount) {
+    }
+
+    public record RemoveAllApplicantsResult(int removedCount) {
     }
 
     public record CreateApplicantRequest(String name, String phone, Boolean declaredBatting, Boolean declaredBowling,

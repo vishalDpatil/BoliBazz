@@ -12,7 +12,7 @@ import java.util.Map;
 public final class PoolFeasibilityChecker {
 
     public enum Role {
-        BATSMAN("Batsmen"), BOWLER("Bowlers"), ALL_ROUNDER("All-rounders");
+        BATSMAN("Batsmen"), BOWLER("Bowlers"), ALL_ROUNDER("All-rounders"), FIELDER("Fielders");
 
         private final String plural;
 
@@ -21,26 +21,32 @@ public final class PoolFeasibilityChecker {
         }
     }
 
-    public record RoleCounts(int batsman, int bowler, int allRounder) {
-        public static final RoleCounts ZERO = new RoleCounts(0, 0, 0);
+    public record RoleCounts(int batsman, int bowler, int allRounder, int fielder) {
+        public static final RoleCounts ZERO = new RoleCounts(0, 0, 0, 0);
+
+        public RoleCounts(int batsman, int bowler, int allRounder) {
+            this(batsman, bowler, allRounder, 0);
+        }
 
         public int of(Role role) {
             return switch (role) {
                 case BATSMAN -> batsman;
                 case BOWLER -> bowler;
                 case ALL_ROUNDER -> allRounder;
+                case FIELDER -> fielder;
             };
         }
 
         public int total() {
-            return batsman + bowler + allRounder;
+            return batsman + bowler + allRounder + fielder;
         }
 
         public RoleCounts plus(Role role) {
             return switch (role) {
-                case BATSMAN -> new RoleCounts(batsman + 1, bowler, allRounder);
-                case BOWLER -> new RoleCounts(batsman, bowler + 1, allRounder);
-                case ALL_ROUNDER -> new RoleCounts(batsman, bowler, allRounder + 1);
+                case BATSMAN -> new RoleCounts(batsman + 1, bowler, allRounder, fielder);
+                case BOWLER -> new RoleCounts(batsman, bowler + 1, allRounder, fielder);
+                case ALL_ROUNDER -> new RoleCounts(batsman, bowler, allRounder + 1, fielder);
+                case FIELDER -> new RoleCounts(batsman, bowler, allRounder, fielder + 1);
             };
         }
     }
@@ -48,7 +54,11 @@ public final class PoolFeasibilityChecker {
     public record RoleLimit(int min, int max) {
     }
 
-    public record Limits(int teamCount, int squadSize, RoleLimit bat, RoleLimit bowl, RoleLimit ar) {
+    public record Limits(int teamCount, int squadSize, RoleLimit bat, RoleLimit bowl, RoleLimit ar, RoleLimit fielder) {
+        public Limits(int teamCount, int squadSize, RoleLimit bat, RoleLimit bowl, RoleLimit ar) {
+            this(teamCount, squadSize, bat, bowl, ar, new RoleLimit(0, squadSize));
+        }
+
         public int requiredPool() {
             return teamCount * squadSize;
         }
@@ -58,6 +68,7 @@ public final class PoolFeasibilityChecker {
                 case BATSMAN -> bat;
                 case BOWLER -> bowl;
                 case ALL_ROUNDER -> ar;
+                case FIELDER -> fielder;
             };
         }
     }
@@ -109,7 +120,7 @@ public final class PoolFeasibilityChecker {
         return Check.ok();
     }
 
-    /** The roles a declared batting-only / bowling-only / dual-skill applicant may be approved as (BR-APP-01). */
+    /** The roles a declared batting / bowling / dual-skill / fielder applicant may be approved as (BR-APP-01). */
     public static java.util.List<Role> eligibleRoles(boolean declaredBatting, boolean declaredBowling) {
         if (declaredBatting && declaredBowling) {
             return java.util.List.of(Role.BATSMAN, Role.BOWLER, Role.ALL_ROUNDER);
@@ -117,7 +128,10 @@ public final class PoolFeasibilityChecker {
         if (declaredBatting) {
             return java.util.List.of(Role.BATSMAN);
         }
-        return java.util.List.of(Role.BOWLER);
+        if (declaredBowling) {
+            return java.util.List.of(Role.BOWLER);
+        }
+        return java.util.List.of(Role.FIELDER);
     }
 
     /** Remaining places per role, for the pool banner shown on every approval screen (BR-APP-04). */

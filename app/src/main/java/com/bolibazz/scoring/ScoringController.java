@@ -218,4 +218,15 @@ public class ScoringController {
                 body.winnerTeamId(), body.tiedAgain(), Audit.Actor.ORGANIZER, user.id());
         return views.view(tid, matchId);
     }
+
+    /** C-79: sets or clears (null squadMemberId) an organizer Man of the Match override. */
+    @PutMapping("/matches/{matchId}/scoring/man-of-the-match")
+    public MatchScoringView manOfTheMatch(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid,
+                                          @PathVariable UUID matchId, @RequestHeader("If-Match") String ifMatch,
+                                          @RequestBody(required = false) ManOfTheMatchRequest body) {
+        tournaments.owned(user, tid);
+        scoring.setManOfTheMatch(tid, matchId, RequestHeaders.parseVersion(ifMatch),
+                body == null ? null : body.squadMemberId(), Audit.Actor.ORGANIZER, user.id());
+        return views.view(tid, matchId);
+    }
 }

@@ -127,6 +127,53 @@ export function BigScreenMatchView({ code, matchId, reconnecting }: { code: stri
           ) : <p className="muted">—</p>}
         </section>
       </div>
+
+      {m.status === 'OFFICIAL' && m.topPerformer && (
+        <section className="card match-player-card" style={{ marginTop: '1rem', borderColor: 'var(--gold, #fbbf24)' }} aria-label="Man of the Match">
+          <div className="row spread" style={{ alignItems: 'center', gap: '1rem' }}>
+            <div className="row" style={{ alignItems: 'center', gap: '1.25rem' }}>
+              {m.topPerformer.photoUrl ? (
+                <img
+                  src={m.topPerformer.photoUrl}
+                  alt={m.topPerformer.playerName}
+                  width={96}
+                  height={96}
+                  style={{ width: 96, height: 96, borderRadius: '50%', objectFit: 'cover', border: '3px solid var(--gold, #fbbf24)', flexShrink: 0 }}
+                />
+              ) : (
+                <span
+                  aria-hidden
+                  style={{
+                    width: 96, height: 96, borderRadius: '50%', flexShrink: 0,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                    fontWeight: 800, fontSize: '2rem',
+                    border: '3px solid var(--gold, #fbbf24)', background: 'rgba(15,23,42,0.7)', color: 'var(--gold, #fbbf24)',
+                  }}
+                >
+                  {m.topPerformer.playerName.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
+                </span>
+              )}
+              <div>
+                <div className="match-player-label" style={{ color: 'var(--gold, #fbbf24)' }}>
+                  MAN OF THE MATCH{m.topPerformer.manual ? ' · ORGANIZER PICK' : ''}
+                </div>
+                <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '0.2rem' }}>
+                  {m.topPerformer.playerName}
+                  <span className="muted" style={{ fontSize: '1.25rem', fontWeight: 600, marginLeft: '0.6rem' }}>
+                    {m.topPerformer.teamName}
+                  </span>
+                </div>
+                <div className="muted" style={{ fontSize: '1.15rem', marginTop: '0.2rem' }}>
+                  {m.topPerformer.runs} runs · {m.topPerformer.wickets} wkts · {m.topPerformer.dots} dots
+                </div>
+              </div>
+            </div>
+            <div className="mono-num" style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--gold, #fbbf24)' }}>
+              {m.topPerformer.mvpPoints} <span style={{ fontSize: '1rem', color: 'var(--muted)' }}>MVP pts</span>
+            </div>
+          </div>
+        </section>
+      )}
     </main>
   );
 }

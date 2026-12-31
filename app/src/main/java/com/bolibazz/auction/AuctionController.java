@@ -84,6 +84,18 @@ public class AuctionController {
         return topUps.activate(user, tid, body.teamId(), RequestHeaders.parseVersion(ifMatch), RequestHeaders.parseIdempotencyKey(idempotencyKey));
     }
 
+    @PostMapping("/pause")
+    public AuctionStateView pause(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid,
+                                  @RequestHeader("If-Match") String ifMatch) {
+        return service.pause(user, tid, RequestHeaders.parseVersion(ifMatch));
+    }
+
+    @PostMapping("/resume")
+    public AuctionStateView resume(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid,
+                                   @RequestHeader("If-Match") String ifMatch) {
+        return service.resume(user, tid, RequestHeaders.parseVersion(ifMatch));
+    }
+
     @PostMapping("/reset")
     public ResponseEntity<Void> reset(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid,
                                       @RequestHeader("If-Match") String ifMatch,

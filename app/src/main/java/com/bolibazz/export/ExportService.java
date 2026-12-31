@@ -6,9 +6,17 @@ import com.bolibazz.auction.AuctionRepository.AuctionRow;
 import com.bolibazz.auction.PurseEntryRepository;
 import com.bolibazz.auction.SquadMemberRepository;
 import com.bolibazz.auction.SquadMemberRepository.MemberRow;
+import com.bolibazz.fixtures.MatchRepository;
+import com.bolibazz.fixtures.MatchRepository.MatchRow;
 import com.bolibazz.registration.ApplicantRepository;
 import com.bolibazz.registration.ApplicantRepository.ApplicantRow;
+import com.bolibazz.scoring.ScoringMatchRepository;
 import com.bolibazz.shared.ApiException;
+import com.bolibazz.standings.LeaderboardService;
+import com.bolibazz.standings.rules.LeaderboardCalculator.MatchBatterLine;
+import com.bolibazz.standings.rules.LeaderboardCalculator.MatchBowlerLine;
+import com.bolibazz.standings.rules.LeaderboardCalculator.MatchPlayerCards;
+import com.bolibazz.standings.rules.LeaderboardCalculator.TopPerformer;
 import com.bolibazz.tournament.RulesRepository;
 import com.bolibazz.tournament.TeamRepository;
 import com.bolibazz.tournament.TeamRepository.TeamRow;
@@ -40,13 +48,19 @@ public class ExportService {
     private final PurseEntryRepository purseEntries;
     private final SquadPdfExporter pdfExporter;
     private final AuctionWorkbookExporter workbookExporter;
+    private final MatchStatsWorkbookExporter matchStatsExporter;
     private final ShareCardRenderer cardRenderer;
+    private final MatchRepository matches;
+    private final LeaderboardService leaderboards;
+    private final ScoringMatchRepository scoringMatches;
 
     public ExportService(TournamentRepository tournaments, RulesRepository rulesRepo, TeamRepository teams,
                          ApplicantRepository applicants, AuctionRepository auctions, AuctionLotRepository lots,
                          SquadMemberRepository squadMembers, PurseEntryRepository purseEntries,
                          SquadPdfExporter pdfExporter, AuctionWorkbookExporter workbookExporter,
-                         ShareCardRenderer cardRenderer) {
+                         MatchStatsWorkbookExporter matchStatsExporter, ShareCardRenderer cardRenderer,
+                         MatchRepository matches, LeaderboardService leaderboards,
+                         ScoringMatchRepository scoringMatches) {
         this.tournaments = tournaments;
         this.rulesRepo = rulesRepo;
         this.teams = teams;
@@ -57,7 +71,11 @@ public class ExportService {
         this.purseEntries = purseEntries;
         this.pdfExporter = pdfExporter;
         this.workbookExporter = workbookExporter;
+        this.matchStatsExporter = matchStatsExporter;
         this.cardRenderer = cardRenderer;
+        this.matches = matches;
+        this.leaderboards = leaderboards;
+        this.scoringMatches = scoringMatches;
     }
 
     /** BR-EXP-01 / 05 / 06, E-48: team-wise squads PDF (accessible to organizer and viewers). */
@@ -98,6 +116,17 @@ public class ExportService {
     }
 
     /**
+     * Organizer-only Match Stats & Man of the Match Excel workbook (C-79):
+     * per-player 1D, 2D, 4B, 4R, wickets, dot balls, match-by-match log, and Man of the Match.
+     */
+    @Transactional(readOnly = true)
+    public byte[] matchStatsWorkbook(UUID tid) {
+        String tournamentName = tournaments.findName(tid).orElse("Tournament");
+        return matchStatsExporter.render(tournamentName, asOfStamp(tid), teams.list(tid),
+                matches.list(tid), leaderboards.leaderboards(tid), leaderboards.manOfTheMatchByMatch(tid));
+    }
+
+    /**
      * BR-EXP-03 / 06, E-47: sold-player share card PNG. Only exists for {@code squad_member} rows (undone/open
      * bids never exist in {@code squad_member} and return 404).
      */
@@ -109,6 +138,49 @@ public class ExportService {
         TeamRow team = teams.find(tid, member.teamId()).orElseThrow();
         ApplicantRow app = applicants.find(tid, member.applicantId()).orElseThrow();
         return cardRenderer.playerCard(tid, tournamentName, member, team, app);
+    }
+
+    /** Instagram-ready 1080×1350 (4:5) Man of the Match PNG poster for an Official match (C-79). */
+    @Transactional(readOnly = true)
+    public byte[] manOfTheMatchCard(UUID tid, UUID matchId) {
+        MatchRow match = matches.find(tid, matchId)
+                .orElseThrow(() -> ApiException.notFound("MATCH_NOT_FOUND", "Match not found."));
+        if (!"OFFICIAL".equals(match.status())) {
+            throw ApiException.notFound("MOM_NOT_READY", "Man of the Match card is available once the result is Official.");
+        }
+        var scoringMatch = scoringMatches.find(tid, matchId)
+                .orElseThrow(() -> ApiException.notFound("MATCH_NOT_FOUND", "Match not found."));
+        MatchPlayerCards cards = leaderboards.matchCards(tid, scoringMatch);
+        TopPerformer mom = cards.topPerformer();
+        if (mom == null) {
+            throw ApiException.notFound("MOM_NOT_FOUND", "No Man of the Match recorded for this match.");
+        }
+        MatchBatterLine bat = cards.batters().stream()
+                .filter(b -> b.squadMemberId().equals(mom.squadMemberId()))
+                .findFirst().orElse(null);
+        MatchBowlerLine bowl = cards.bowlers().stream()
+                .filter(b -> b.squadMemberId().equals(mom.squadMemberId()))
+                .findFirst().orElse(null);
+        String tournamentName = tournaments.findName(tid).orElse("Tournament");
+        Map<UUID, TeamRow> teamById = teams.list(tid).stream()
+                .collect(java.util.stream.Collectors.toMap(TeamRow::id, t -> t));
+        String home = match.homeTeamId() != null && teamById.containsKey(match.homeTeamId())
+                ? teamById.get(match.homeTeamId()).name() : "TBD";
+        String away = match.awayTeamId() != null && teamById.containsKey(match.awayTeamId())
+                ? teamById.get(match.awayTeamId()).name() : "TBD";
+        String winnerName = match.winnerTeamId() != null && teamById.containsKey(match.winnerTeamId())
+                ? teamById.get(match.winnerTeamId()).name() + " won" : "";
+        MemberRow member = squadMembers.find(tid, mom.squadMemberId()).orElse(null);
+        ApplicantRow app = member == null ? null : applicants.find(tid, member.applicantId()).orElse(null);
+        TeamRow momTeam = mom.teamId() == null ? null : teamById.get(mom.teamId());
+        return cardRenderer.manOfTheMatchCard(tid, tournamentName, home + " v " + away, winnerName, mom, app, momTeam,
+                bat == null ? 0 : bat.ballsFaced(),
+                bat == null ? 0 : bat.ones(),
+                bat == null ? 0 : bat.twos(),
+                bat == null ? 0 : bat.fours(),
+                bat == null ? 0 : bat.runningFours(),
+                bowl == null ? 0 : bowl.legalBalls(),
+                bowl == null ? 0 : bowl.runsConceded());
     }
 
     /** BR-EXP-03 / 05 / 06: team squad share card PNG. */

@@ -29,8 +29,9 @@ public final class AuctionDtos {
     }
 
     /** {@code blockedCode} is null when the team can bid on the current lot's next valid amount; otherwise
-     * one of {@code BidRules.teamFit}'s violation codes (TEAM_FULL, ROLE_MAXIMUM, PURSE_EXCEEDED), for the
-     * "Tap a team" screen to show a short reason on the tile. Always null when there is no open lot. */
+     * one of {@code BidRules.teamFit}'s violation codes (TEAM_FULL, ROLE_MAXIMUM, CATEGORY_PRICE_TAKEN,
+     * PURSE_EXCEEDED) or ALLOCATION_INFEASIBLE, for the "Tap a team" screen to show a short reason on the
+     * tile. Always null when there is no open lot. */
     public record AuctionTeamView(UUID teamId, String name, String logoUrl, int pointsLeft, int filled, int squadSize,
                                   Map<String, Integer> roleCounts, Map<String, AuctionRoleLimit> roleLimits,
                                   String blockedCode, String blockedMessage) {
@@ -41,7 +42,16 @@ public final class AuctionDtos {
 
     public record AuctionStateView(String status, int round, String currentRole, AuctionSetProgress setProgress,
                                    AuctionLotView lot, List<AuctionTeamView> teams, AuctionTopupsView topups,
-                                   int version) {
+                                   int version, List<UUID> unsoldApplicantIds) {
+        public AuctionStateView(String status, int round, String currentRole, AuctionSetProgress setProgress,
+                                AuctionLotView lot, List<AuctionTeamView> teams, AuctionTopupsView topups,
+                                int version) {
+            this(status, round, currentRole, setProgress, lot, teams, topups, version, List.of());
+        }
+
+        public AuctionStateView {
+            unsoldApplicantIds = unsoldApplicantIds == null ? List.of() : List.copyOf(unsoldApplicantIds);
+        }
     }
 
     public record AuctionAutomaticSale(UUID applicantId, String applicantName, UUID teamId, String teamName, int price) {

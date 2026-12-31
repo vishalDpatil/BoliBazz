@@ -3,13 +3,14 @@ import { ApiError, type PublicAuctionView } from '../../api';
 
 /** Shared bits for the module-3 screens (S18-S23), LLD §B.6. */
 
-export const ROLE_LABEL: Record<string, string> = { BATSMAN: 'Batsman', BOWLER: 'Bowler', ALL_ROUNDER: 'All-rounder' };
+export const ROLE_LABEL: Record<string, string> = { BATSMAN: 'Batsman', BOWLER: 'Bowler', ALL_ROUNDER: 'All-rounder', FIELDER: 'Fielder' };
 
 export const EVENT_LABEL: Record<string, string> = {
   AUCTION_STARTED: 'Auction started', SET_DRAWN: 'Set drawn', PLAYER_DRAWN: 'Player drawn', BID: 'Bid',
   BID_BLOCKED: 'Bid blocked', BID_UNDONE: 'Bid undone', SOLD: 'Sold', UNSOLD: 'Unsold', PENDING: 'Pending',
   AUTOMATIC_SALE: 'Automatic sale', RANDOM_DRAW: 'Random draw', TOPUP: 'Top-up', ROUND_2_STARTED: 'Round 2 started',
-  AUCTION_FINISHED: 'Auction finished', PLAYER_WITHDRAWN: 'Player withdrawn', REPLACEMENT: 'Replacement',
+  AUCTION_FINISHED: 'Auction finished', AUCTION_PAUSED: 'Auction paused', AUCTION_RESUMED: 'Auction resumed',
+  AUCTION_RESET: 'Auction reset', PLAYER_WITHDRAWN: 'Player withdrawn', REPLACEMENT: 'Replacement',
 };
 
 /** Banner-worthy public event types for the big screen (BR-DSP-02). */
@@ -40,7 +41,10 @@ export function isAuctionNotStarted(error: unknown): boolean {
 
 /** Short tile reason for `AuctionTeamView.blockedCode` (BR-AUC-04/AC-AUC-05), for the "tap a team" screen. */
 export const BLOCKED_LABEL: Record<string, string> = {
-  TEAM_FULL: 'Squad full', ROLE_MAXIMUM: 'Role limit reached', PURSE_EXCEEDED: 'Insufficient purse',
+  TEAM_FULL: 'Squad full',
+  ROLE_MAXIMUM: 'Role limit reached',
+  CATEGORY_PRICE_TAKEN: 'Category & base price taken',
+  PURSE_EXCEEDED: 'Insufficient purse',
 };
 
 /**
@@ -93,7 +97,7 @@ export function usePolling<T extends { latestSeq: number; events?: E[] }, E>(
   return { data, newEvents, error };
 }
 
-const ROLE_PLURAL: Record<string, string> = { BATSMAN: 'Batsmen', BOWLER: 'Bowlers', ALL_ROUNDER: 'All-rounders' };
+const ROLE_PLURAL: Record<string, string> = { BATSMAN: 'Batsmen', BOWLER: 'Bowlers', ALL_ROUNDER: 'All-rounders', FIELDER: 'Fielders' };
 
 /** AC-DSP-01: "Round 1 · Bowlers · 9 of 16 left". */
 export function setProgressText(round: number, sp?: { role?: string | null; left: number; total: number } | null): string {

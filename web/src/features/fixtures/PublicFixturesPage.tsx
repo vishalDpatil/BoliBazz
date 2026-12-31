@@ -98,6 +98,14 @@ export function PublicFixturesPage() {
                     {!m.date && m.time && <span className="mc-meta-chip mc-mono">{m.time}</span>}
                     {m.court && <span className="mc-meta-chip">{m.court}</span>}
                     {m.winnerTeam && <span className="status-pill ok">Winner: {m.winnerTeam.name}</span>}
+                    {m.status === 'OFFICIAL' && m.manOfTheMatch && (
+                      <span className="mc-meta-chip" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }} title={`${m.manOfTheMatch.runs}r, ${m.manOfTheMatch.wickets}w, ${m.manOfTheMatch.dots}d (${m.manOfTheMatch.mvpPoints} pts)`}>
+                        {m.manOfTheMatch.photoUrl && (
+                          <img src={m.manOfTheMatch.photoUrl} alt="" width={18} height={18} style={{ width: 18, height: 18, borderRadius: '50%', objectFit: 'cover' }} />
+                        )}
+                        MoM: <strong>{m.manOfTheMatch.playerName}</strong>
+                      </span>
+                    )}
                   </div>
 
                   {!m.bye && m.id && (

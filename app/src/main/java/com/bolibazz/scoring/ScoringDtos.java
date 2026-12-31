@@ -21,7 +21,15 @@ public final class ScoringDtos {
     public record MatchScoringView(UUID matchId, String status, String currentInnings, UUID battingTeamId,
                                    ScoreView score, Integer target, UUID striker, UUID nonStriker, UUID bowler,
                                    boolean freeHitPending, boolean repeatBowlerConfirmationNeeded,
-                                   CorrectionRequestView pendingCorrection, int version, int oversLimit) {
+                                   CorrectionRequestView pendingCorrection, int version, int oversLimit,
+                                   UUID manOfTheMatchOverrideId) {
+        public MatchScoringView(UUID matchId, String status, String currentInnings, UUID battingTeamId,
+                                ScoreView score, Integer target, UUID striker, UUID nonStriker, UUID bowler,
+                                boolean freeHitPending, boolean repeatBowlerConfirmationNeeded,
+                                CorrectionRequestView pendingCorrection, int version, int oversLimit) {
+            this(matchId, status, currentInnings, battingTeamId, score, target, striker, nonStriker, bowler,
+                    freeHitPending, repeatBowlerConfirmationNeeded, pendingCorrection, version, oversLimit, null);
+        }
     }
 
     public record DeliveryView(UUID id, String innings, int overNumber, int ballInOver, int sequence, String control,
@@ -80,5 +88,8 @@ public final class ScoringDtos {
     }
 
     public record SuperOverOutcomeRequest(int roundNumber, UUID winnerTeamId, boolean tiedAgain) {
+    }
+
+    public record ManOfTheMatchRequest(UUID squadMemberId) {
     }
 }

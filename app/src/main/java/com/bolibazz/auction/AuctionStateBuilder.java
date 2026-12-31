@@ -3,6 +3,7 @@ package com.bolibazz.auction;
 import com.bolibazz.auction.SquadMemberRepository.MemberRow;
 import com.bolibazz.auction.rules.AuctionState;
 import com.bolibazz.auction.rules.AuctionState.Remaining;
+import com.bolibazz.auction.rules.AuctionState.RolePrice;
 import com.bolibazz.auction.rules.AuctionState.TeamState;
 import com.bolibazz.registration.ApplicantRepository;
 import com.bolibazz.registration.ApplicantRepository.ApplicantRow;
@@ -14,6 +15,7 @@ import com.bolibazz.tournament.PriceGroupRepository.PriceGroup;
 import com.bolibazz.tournament.TeamRepository;
 import com.bolibazz.tournament.TeamRepository.TeamRow;
 import com.bolibazz.tournament.rules.Rules;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,23 +58,43 @@ class AuctionStateBuilder {
         Map<UUID, Integer> pointsLeft = purseEntries.pointsLeftByTeam(tid);
         List<MemberRow> active = squadMembers.listByTournament(tid).stream()
                 .filter(m -> "ACTIVE".equals(m.status())).toList();
+        List<ApplicantRow> approvedApplicants = applicants.list(tid, List.of("APPROVED"));
+        Map<UUID, ApplicantRow> applicantById = approvedApplicants.stream()
+                .collect(Collectors.toMap(ApplicantRow::id, a -> a, (a, b) -> a));
         Map<UUID, RoleCounts> countsByTeam = new LinkedHashMap<>();
+        Map<UUID, Set<RolePrice>> ownedByTeam = new LinkedHashMap<>();
         for (TeamRow t : teamRows) {
             countsByTeam.put(t.id(), RoleCounts.ZERO);
+            ownedByTeam.put(t.id(), new HashSet<>());
         }
         for (MemberRow m : active) {
             Role role = Role.valueOf(m.role());
             countsByTeam.computeIfPresent(m.teamId(), (k, rc) -> rc.plus(role));
+            ApplicantRow a = applicantById.get(m.applicantId());
+            int basePrice = basePriceOf(a, groupsById, rules);
+            Set<RolePrice> owned = ownedByTeam.get(m.teamId());
+            if (owned != null) {
+                owned.add(new RolePrice(role, basePrice));
+            }
         }
         List<TeamState> teamStates = teamRows.stream()
-                .map(t -> new TeamState(t.id(), t.name(), pointsLeft.getOrDefault(t.id(), rules.purse()), countsByTeam.get(t.id())))
+                .map(t -> new TeamState(t.id(), t.name(), pointsLeft.getOrDefault(t.id(), rules.purse()),
+                        countsByTeam.get(t.id()), ownedByTeam.get(t.id())))
                 .toList();
 
         Set<UUID> assigned = active.stream().map(MemberRow::applicantId).collect(Collectors.toSet());
-        List<Remaining> remaining = applicants.list(tid, List.of("APPROVED")).stream()
+        List<Remaining> remaining = approvedApplicants.stream()
                 .filter(a -> !assigned.contains(a.id()))
                 .map(a -> toRemaining(a, groupsById, rules)).toList();
         return new AuctionState(limits, teamStates, remaining);
+    }
+
+    private static int basePriceOf(ApplicantRow a, Map<UUID, PriceGroup> groupsById, Rules rules) {
+        if (a == null || a.priceGroupId() == null) {
+            return rules.basePrice();
+        }
+        PriceGroup g = groupsById.get(a.priceGroupId());
+        return g != null ? g.price() : rules.basePrice();
     }
 
     private static Remaining toRemaining(ApplicantRow a, Map<UUID, PriceGroup> groupsById, Rules rules) {

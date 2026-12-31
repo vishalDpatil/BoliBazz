@@ -143,7 +143,7 @@ describe('SetupPage and setup components', () => {
       { route: '/t/t1/setup' },
     );
 
-    expect(await screen.findByText('Diwali Cup')).toBeInTheDocument();
+    expect(await screen.findByText(/Diwali Cup/)).toBeInTheDocument();
     expect(screen.getByText('Check overs')).toBeInTheDocument();
 
     // Switch template
@@ -233,7 +233,7 @@ describe('SetupPage and setup components', () => {
       { route: '/t/t1/setup' },
     );
 
-    expect(await screen.findByText('Cup')).toBeInTheDocument();
+    expect(await screen.findByText(/Cup/)).toBeInTheDocument();
     const saveBtn = screen.getByRole('button', { name: 'Save settings' });
     await waitFor(() => expect(saveBtn).toBeEnabled());
     await userEvent.click(saveBtn);

@@ -27,4 +27,12 @@ public class CaptainDrawController {
         return service.change(user, tid, RequestHeaders.parseIdempotencyKey(key),
                 RequestHeaders.parseVersion(version), command);
     }
+
+    @PostMapping("/manual-registry")
+    public CaptainDraw manualRegistry(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid,
+                                      @RequestHeader("Idempotency-Key") String key, @RequestHeader("If-Match") String version,
+                                      @RequestBody CaptainDrawService.ManualRegistryRequest body) {
+        return service.registerAll(user, tid, RequestHeaders.parseIdempotencyKey(key),
+                RequestHeaders.parseVersion(version), body == null ? null : body.entries());
+    }
 }

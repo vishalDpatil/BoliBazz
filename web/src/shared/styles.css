@@ -456,7 +456,7 @@ h3 {
 button, .button {
   min-height: 44px;
   min-width: 44px;
-  padding: 0 1.15rem;
+  padding: 0.45rem 1.05rem;
   border-radius: 10px;
   border: 1px solid var(--green);
   background: linear-gradient(180deg, var(--green-2) 0%, var(--green) 100%);
@@ -464,6 +464,8 @@ button, .button {
   font-family: var(--font-sans);
   font-size: 0.95rem;
   font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
   cursor: pointer;
   text-decoration: none;
   display: inline-flex;
@@ -746,7 +748,7 @@ input::placeholder, textarea::placeholder { color: #64748b; }
 }
 .impact summary .muted { margin-left: auto; text-decoration: underline; font-weight: 500; }
 .impact details[open] dl { max-height: 45vh; overflow-y: auto; margin: 0.4rem 0 0.6rem; }
-.impact dl { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 1rem; margin: 0; }
+.impact details dl { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 1rem; margin: 0; }
 .impact dt { color: var(--muted); }
 .impact dd { margin: 0; text-align: right; font-family: var(--font-mono); }
 .impact .changed { color: var(--green-2); font-weight: 700; }
@@ -1013,6 +1015,54 @@ input::placeholder, textarea::placeholder { color: #64748b; }
   text-align: right;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.standings-table th,
+.standings-table td {
+  vertical-align: middle;
+}
+.standings-table .standings-rank {
+  width: 2rem;
+  white-space: nowrap;
+  padding-right: 0.35rem;
+}
+.standings-table .standings-team-cell {
+  min-width: 140px;
+}
+.standings-team-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.45rem;
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+button.standings-team-btn:not(:disabled):hover {
+  background: transparent;
+  transform: none;
+  color: var(--green-2);
+}
+.standings-team-name {
+  font-weight: 700;
+  line-height: 1.25;
+  min-width: 0;
+}
+.standings-caret {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 0.78rem;
+}
+.standings-flags {
+  font-size: 0.72rem;
+  margin-top: 0.12rem;
 }
 .table-scroll {
   overflow-x: auto;
@@ -1322,11 +1372,52 @@ html, body {
     font-size: 0.78rem;
   }
 
-  .data-table th, .data-table td {
-    padding: 0.4rem 0.28rem;
+  .data-table thead th, .data-table td {
+    padding: 0.45rem 0.35rem;
   }
 
-  .standings-table td:nth-child(2) button,
+  .standings-table {
+    min-width: 440px;
+  }
+
+  .standings-table .standings-rank,
+  .standings-table thead th:first-child {
+    width: 1.85rem;
+    min-width: 1.85rem;
+    position: sticky;
+    left: 0;
+    z-index: 2;
+  }
+
+  .standings-table thead th:first-child,
+  .standings-table thead th:nth-child(2) {
+    background: var(--navy);
+  }
+
+  .standings-table tbody td:first-child,
+  .standings-table tbody td:nth-child(2) {
+    background: var(--card);
+  }
+
+  .standings-table .standings-team-cell,
+  .standings-table thead th:nth-child(2) {
+    min-width: 132px;
+    position: sticky;
+    left: 1.85rem;
+    z-index: 2;
+    box-shadow: 1px 0 0 var(--line-strong);
+  }
+
+  .standings-table .standings-team-btn {
+    gap: 0.38rem;
+    min-height: 30px;
+  }
+
+  .standings-table .standings-team-name {
+    white-space: normal;
+    line-height: 1.2;
+  }
+
   .leaderboard-table td:nth-child(2) button {
     white-space: normal;
     line-height: 1.2;
@@ -1447,8 +1538,10 @@ html, body {
   .screen-section-heading > .muted { margin-top: 0.35rem; text-align: left; }
   .tap-team { padding: 0.85rem; }
   .impact summary { gap: 0.45rem 0.75rem; }
-  .impact summary .muted { margin-left: 0; }
+  .impact summary .muted:last-child { margin-left: auto; }
   .impact .row.spread { gap: 0.5rem; }
+  .impact .row.spread > .row { width: 100%; }
+  .impact .row.spread button { width: 100%; }
   .applicant-row-meta { width: 100%; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; padding-left: 3.1rem; }
   .team-row-card .team-row-id { width: 100%; display: flex; align-items: center; gap: 0.6rem; }
   .team-row-card .team-row-name { flex: 1 1 0; min-width: 0; }
@@ -1669,3 +1762,22 @@ html, body {
   .login-panel .login-form { padding: 0.9rem; }
   .login-private-note { margin-top: 0.55rem; }
 }
+
+/* ---- Admin read-only tournament inspection ---- */
+.admin-ro-stack { display: grid; gap: 0.9rem; }
+.admin-ro-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
+.admin-ro-header h2 { margin: 0 0 0.15rem; }
+.admin-ro-header p { margin: 0; font-size: 0.88rem; }
+.admin-ro-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0.85rem; }
+.admin-ro-group h3 { margin: 0 0 0.65rem; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--green-2); }
+.admin-ro-dl { display: grid; gap: 0.45rem; margin: 0; }
+.admin-ro-item { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-bottom: 0.4rem; border-bottom: 1px solid rgba(176, 201, 185, 0.1); }
+.admin-ro-item:last-child { padding-bottom: 0; border-bottom: 0; }
+.admin-ro-item dt { color: var(--muted); font-size: 0.82rem; }
+.admin-ro-item dd { margin: 0; font-weight: 600; text-align: right; font-size: 0.88rem; }
+.admin-ro-summary { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
+.admin-ro-squads { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.75rem; }
+.admin-ro-squad-card { padding: 0.85rem; border: 1px solid var(--line); border-radius: 12px; background: rgba(5, 16, 34, 0.32); }
+.admin-ro-squad-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.75rem; margin-bottom: 0.6rem; font-size: 0.9rem; }
+.admin-ro-member-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.admin-ro-member-list li { padding: 0.22rem 0.55rem; border: 1px solid rgba(176, 201, 185, 0.18); border-radius: 999px; background: rgba(16, 31, 57, 0.6); font-size: 0.8rem; }

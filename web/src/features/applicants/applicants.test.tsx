@@ -171,6 +171,50 @@ describe('applicants & registration', () => {
     await waitFor(() => expect(screen.queryByText('Virat')).not.toBeInTheDocument());
   });
 
+  it('allows removing all players before auction starts via confirmation modal', async () => {
+    const root = '/api/v1/tournaments/t1/applicants';
+    let rows = [
+      { id: 'a1', name: 'Virat', phone: '9000000001', declaredBatting: true, declaredBowling: false, submittedBy: 'SELF', status: 'APPROVED', approvedRole: 'BATSMAN', priceGroupId: null, jerseySize: '40', photoUrl: null, version: 1, closedReason: null, isCaptain: false },
+    ];
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/v1/tournaments/t1') {
+        return new Response(JSON.stringify({ id: 't1', name: 'Cup', status: 'ACTIVE', stage: 'SETUP', milestones: { auctionStartedAt: null } }), { status: 200 });
+      }
+      if (url === `${root}/pool`) {
+        return new Response(JSON.stringify({ approvedCount: rows.length, requiredPool: 8, byRole: {} }), { status: 200 });
+      }
+      if (url === `${root}/replacement-list` || url === `${root}/refunds`) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (url === '/api/v1/tournaments/t1/price-groups') {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (url === root && init?.method === 'DELETE') {
+        rows = [];
+        return new Response(JSON.stringify({ removedCount: 1 }), { status: 200 });
+      }
+      if (url.startsWith(root)) {
+        return new Response(JSON.stringify(rows), { status: 200 });
+      }
+      return new Response('{}', { status: 200 });
+    });
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/t/:tid/applicants" element={<ApplicantsPage />} />
+      </Routes>,
+      { route: '/t/t1/applicants' },
+    );
+
+    expect(await screen.findByText('Virat')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove all players' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remove all players?' });
+    const confirmBtn = Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === 'Remove all players')!;
+    await userEvent.click(confirmBtn);
+    expect(await screen.findByText(/Removed 1 player\./i)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(root, expect.objectContaining({ method: 'DELETE' }));
+  });
+
   it('RegistrationFormPage handles 404, validation, photo preview, and submission', async () => {
     vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:preview') });
 
@@ -221,12 +265,9 @@ describe('applicants & registration', () => {
     await userEvent.upload(fileInput, photoFile);
     expect(screen.getByAltText('Player preview')).toBeInTheDocument();
 
+    // Unchecking both Batting and Bowling previews and submits as Fielder (C-77)
     await userEvent.click(screen.getByLabelText('Batting'));
-    fireEvent.submit(document.querySelector('form')!);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Declare batting, bowling, or both.');
-
-    // Check Batting and submit
-    await userEvent.click(screen.getByLabelText('Batting'));
+    expect(screen.getByText('Fielder')).toBeInTheDocument();
     fireEvent.submit(document.querySelector('form')!);
     expect(await screen.findByText(/Application received!/i)).toBeInTheDocument();
   });
@@ -357,5 +398,62 @@ describe('applicants & registration', () => {
     await userEvent.click(screen.getByRole('button', { name: 'All' }));
     await userEvent.click(screen.getByRole('button', { name: 'Copy Jersey CSV' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not copy jersey sizes to clipboard.');
+  });
+
+  it('ApplicantsPage searches players by name, phone, role, or jersey size and clears search', async () => {
+    const applicants = [
+      {
+        id: 'a1', name: 'Virat Kohli', phone: '9999911111', status: 'SUBMITTED',
+        declaredBatting: true, declaredBowling: false, approvedRole: null, jerseySize: '40', priceGroupId: null, version: 1, closedReason: null, photoUrl: null,
+      },
+      {
+        id: 'a2', name: 'Jasprit Bumrah', phone: '8888822222', status: 'PAYMENT_VERIFIED', approvedRole: null,
+        declaredBatting: false, declaredBowling: true, jerseySize: '42', priceGroupId: null, version: 1, closedReason: null, photoUrl: null,
+      },
+    ];
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/tournaments/t1/applicants') return new Response(JSON.stringify(applicants), { status: 200 });
+      if (url === '/api/v1/tournaments/t1/applicants/pool') {
+        return new Response(JSON.stringify({ approvedCount: 0, requiredPool: 16, byRole: {} }), { status: 200 });
+      }
+      return new Response('[]', { status: 200 });
+    });
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/t/:tid/applicants" element={<ApplicantsPage />} />
+      </Routes>,
+      { route: '/t/t1/applicants' },
+    );
+
+    expect(await screen.findByText('Virat Kohli')).toBeInTheDocument();
+    expect(screen.getByText('Jasprit Bumrah')).toBeInTheDocument();
+
+    const searchInput = screen.getByLabelText('Search players');
+    await userEvent.type(searchInput, 'virat');
+    expect(screen.getByText('Virat Kohli')).toBeInTheDocument();
+    expect(screen.queryByText('Jasprit Bumrah')).not.toBeInTheDocument();
+    expect(screen.getByText('Showing 1 of 2 players')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.getByText('Jasprit Bumrah')).toBeInTheDocument();
+
+    await userEvent.type(searchInput, '88888');
+    expect(screen.queryByText('Virat Kohli')).not.toBeInTheDocument();
+    expect(screen.getByText('Jasprit Bumrah')).toBeInTheDocument();
+
+    await userEvent.clear(searchInput);
+    await userEvent.type(searchInput, 'bowler');
+    expect(screen.queryByText('Virat Kohli')).not.toBeInTheDocument();
+    expect(screen.getByText('Jasprit Bumrah')).toBeInTheDocument();
+
+    await userEvent.clear(searchInput);
+    await userEvent.type(searchInput, '40');
+    expect(screen.getByText('Virat Kohli')).toBeInTheDocument();
+    expect(screen.queryByText('Jasprit Bumrah')).not.toBeInTheDocument();
+
+    await userEvent.clear(searchInput);
+    await userEvent.type(searchInput, 'nobody');
+    expect(screen.getByText('No applicants match "nobody".')).toBeInTheDocument();
   });
 });

@@ -82,7 +82,8 @@ public class ScoringViewService {
         return new MatchScoringView(matchId, m.status(), innings, battingTeamId(m, innings),
                 new ScoreView(figures.runs(), figures.wickets(), figures.legalBalls()), target(tid, matchId, innings),
                 ends[0], ends[1], last == null ? null : last.bowlerSquadMemberId(), figures.freeHitPending(),
-                repeatBowlerNeeded, pending == null ? null : correctionView(pending), m.version(), oversLimit);
+                repeatBowlerNeeded, pending == null ? null : correctionView(pending), m.version(), oversLimit,
+                m.manOfTheMatchSquadMemberId());
     }
 
     @Transactional(readOnly = true)

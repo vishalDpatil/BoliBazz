@@ -100,9 +100,17 @@ public final class StandingsDtos {
             int ballsFaced,
             int ones,
             int twos,
+            int fours,
+            int runningFours,
             double strikeRate,
             List<PlayerMatchLine> matchLines
     ) {
+        public BattingLeaderView(int rank, UUID squadMemberId, String playerName, String teamName,
+                                 int matches, int runs, int ballsFaced, int ones, int twos,
+                                 double strikeRate, List<PlayerMatchLine> matchLines) {
+            this(rank, squadMemberId, playerName, teamName, matches, runs, ballsFaced, ones, twos,
+                    0, 0, strikeRate, matchLines);
+        }
     }
 
     public record BowlingLeaderView(

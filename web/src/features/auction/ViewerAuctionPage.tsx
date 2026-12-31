@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { api, ApiError, type PublicAuctionView, type PublicSquadView } from '../../api';
+import { api, ApiError, type PublicAuctionView, type PublicCaptainDraw, type PublicSquadView } from '../../api';
 import { ROLE_LABEL } from '../../shared/labels';
 import { isAuctionNotStarted, preAuctionView } from './shared';
+import { PlayerHeroCard } from './PlayerHeroCard';
 import './auction.css';
 
-const SHORT_ROLE: Record<string, string> = { BATSMAN: 'Bat', BOWLER: 'Bowl', ALL_ROUNDER: 'AR' };
+const SHORT_ROLE: Record<string, string> = { BATSMAN: 'Bat', BOWLER: 'Bowl', ALL_ROUNDER: 'AR', FIELDER: 'Fld' };
 
 /** S22: viewer auction, phone, public/no-auth. Live-updated via ViewerLayout SSE stream (`public-auction`). */
 export function ViewerAuctionPage() {
@@ -30,6 +31,12 @@ export function ViewerAuctionPage() {
     refetchInterval: 15000,
     staleTime: 30_000,
   });
+  const drawQ = useQuery({
+    queryKey: ['public-captain-draw', code],
+    queryFn: () => api<PublicCaptainDraw>(`/api/v1/viewer/${encodeURIComponent(code ?? '')}/captain-draw`),
+    refetchInterval: 4000,
+    staleTime: 2_000,
+  });
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
   const data = query.data;
   const error = query.error
@@ -44,6 +51,44 @@ export function ViewerAuctionPage() {
   }
   if (!data) return <p className="muted">Loading auction…</p>;
   if (data.status === 'NOT_STARTED') {
+    const draw = drawQ.data;
+    if (draw && (draw.stage !== 'SETUP' || draw.saved.length > 0)) {
+      return (
+        <div className="card lot-stage broadcast-stage">
+          <span className="broadcast-pill gold" style={{ marginBottom: '0.6rem' }}>
+            {draw.stage === 'COMPLETE' ? 'Teams & Captains Ready' : 'Chitthi Draw Live'}
+          </span>
+          <h1 style={{ margin: '0.2rem 0 0.75rem' }}>
+            {draw.stage === 'COMPLETE' ? 'Team, Owner & Captain Registry' : `Selecting ${draw.stage.toLowerCase()}`}
+          </h1>
+          {draw.current && (
+            <div className="draw-reveal" aria-live="polite" style={{ marginBottom: '0.9rem' }}>
+              <div className="row" style={{ justifyContent: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                {draw.current.ownerPhotoUrl && <img src={draw.current.ownerPhotoUrl} alt="" style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover' }} />}
+                {draw.current.captainPhotoUrl && <img src={draw.current.captainPhotoUrl} alt="" style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover' }} />}
+              </div>
+              <strong>{draw.current.captainName ?? draw.current.teamName ?? draw.current.owner}</strong>
+              <small>{[draw.current.teamName, draw.current.owner, draw.current.captainName].filter(Boolean).join(' · ')}</small>
+            </div>
+          )}
+          {draw.saved.length > 0 && (
+            <ul className="teamlist" style={{ width: '100%', textAlign: 'left', margin: 0 }}>
+              {draw.saved.map((p, i) => (
+                <li key={i} className="row" style={{ gap: '0.6rem', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                  <div className="row" style={{ gap: '0.5rem', alignItems: 'center' }}>
+                    {p.ownerPhotoUrl && <img src={p.ownerPhotoUrl} alt="" style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover' }} />}
+                    <strong>{p.teamName ?? 'Team'}</strong>
+                  </div>
+                  <span className="muted" style={{ fontSize: '0.9rem' }}>
+                    Owner: {p.owner} · Capt: {p.captainName ?? '—'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      );
+    }
     return (
       <div className="card lot-stage broadcast-stage">
         <span className="broadcast-pill neutral" style={{ marginBottom: '0.6rem' }}>Standby</span>
@@ -72,9 +117,9 @@ export function ViewerAuctionPage() {
   return (
     <div className="auction-shell">
       <div className="broadcast-kicker">
-        <span className="broadcast-pill">
+        <span className={`broadcast-pill${data.status === 'PAUSED' ? ' gold' : ''}`}>
           <span className="live-pulse" aria-hidden />
-          Live Auction{error && ` · ${error}`}
+          {data.status === 'PAUSED' ? 'Auction Paused' : 'Live Auction'}{error && ` · ${error}`}
         </span>
         <span className="muted" style={{ fontSize: '0.9rem', fontWeight: 600 }}>
           Round {data.round}{setProgress && ` · ${setProgress.left} of ${setProgress.total} left`}
@@ -88,43 +133,25 @@ export function ViewerAuctionPage() {
       )}
 
       {lot ? (
-        <div className="card lot-stage broadcast-stage">
-          {lot.photoUrl
-            ? <img src={lot.photoUrl} alt="" className="lot-photo sm" />
-            : <div className="lot-photo placeholder sm" aria-hidden>{lot.name.charAt(0).toUpperCase()}</div>}
-          <h2 className="lot-name" style={{ fontSize: '1.7rem', margin: '0.25rem 0 0.5rem' }}>{lot.name}</h2>
-          <div className="lot-pills">
-            <span className="role-pill">{ROLE_LABEL[lot.role] ?? lot.role}</span>
-            {lot.priceGroup && <span className="role-pill">{lot.priceGroup}</span>}
-            <span className="role-pill opening">Opening {lot.openingPrice}</span>
-          </div>
-
-          <div className={`bid-ticker${lot.highestBid ? '' : ' empty'}`}>
-            <div className="bid-ticker-label">{lot.highestBid ? 'Current Highest Bid' : 'Awaiting Opening Bid'}</div>
-            {lot.highestBid ? (
-              <>
-                <p className="bid-amount" style={{ fontSize: '2.3rem' }}>{lot.highestBid.amount}<span className="unit">pts</span></p>
-                <p className="bid-team">{lot.highestBid.teamName}</p>
-              </>
-            ) : (
-              <p className="bid-amount no-bid">No bid yet</p>
-            )}
-          </div>
-
-          {data.lastBids.length > 0 && (
-            <div className="bid-feed">
-              <div className="bid-feed-title">Recent Bids</div>
-              <ul className="teamlist">
-                {data.lastBids.map((b, i) => (
-                  <li key={i}>
-                    <span className="flex-1">{b.teamName}</span>
-                    <span className="bid-feed-pts">{b.amount} pts</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
+        <PlayerHeroCard
+          name={lot.name}
+          photoUrl={lot.photoUrl}
+          role={lot.role}
+          priceGroup={lot.priceGroup}
+          openingPrice={lot.openingPrice}
+          hideDetails
+          highestBid={lot.highestBid ? {
+            teamName: lot.highestBid.teamName,
+            amount: lot.highestBid.amount,
+            logoUrl: data.teams.find((t) => t.name === lot.highestBid?.teamName)?.logoUrl ?? null,
+          } : null}
+          bidHistory={data.lastBids.map((b, i) => ({
+            key: `${b.teamName}-${b.amount}-${i}`,
+            teamName: b.teamName,
+            logoUrl: data.teams.find((t) => t.name === b.teamName)?.logoUrl ?? null,
+            amount: b.amount,
+          }))}
+        />
       ) : (
         <div className="card lot-stage broadcast-stage">
           <span className="broadcast-pill neutral" style={{ marginBottom: '0.5rem' }}>Standby</span>
@@ -153,7 +180,7 @@ export function ViewerAuctionPage() {
                   outline: isSelected ? '2px solid var(--emerald, #10b981)' : undefined,
                 }}
               >
-                <div className="row" style={{ gap: '0.5rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.35rem' }}>
                   {t.logoUrl ? <img src={t.logoUrl} alt="" width={32} height={32} className="badge sm" />
                              : <span className="badge sm" aria-hidden>{t.name.charAt(0).toUpperCase()}</span>}
                   <div className="name">{t.name}</div>
@@ -161,12 +188,12 @@ export function ViewerAuctionPage() {
                 <div className="pts">{t.pointsLeft.toLocaleString('en-IN')} pts</div>
                 <div className="muted" style={{ fontSize: '0.8rem' }}>{t.filled}/{t.squadSize} players</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.2rem', marginTop: '0.25rem' }}>
-                  {(['BATSMAN', 'BOWLER', 'ALL_ROUNDER'] as const).map((r) => {
+                  {(['BATSMAN', 'BOWLER', 'ALL_ROUNDER', 'FIELDER'] as const).map((r) => {
                     const c = t.roleCounts[r] ?? 0;
                     const lim = t.roleLimits[r];
                     return (
                       <span key={r} className="muted" style={{ fontSize: '0.68rem', fontFamily: "'JetBrains Mono', ui-monospace, monospace" }}>
-                        {SHORT_ROLE[r]} {c}/{lim ? lim.min : '–'}
+                        {SHORT_ROLE[r]} {lim && lim.min > 0 ? `${c}/${lim.min}` : c}
                       </span>
                     );
                   })}
@@ -195,7 +222,24 @@ export function ViewerAuctionPage() {
               ) : (
                 <ul className="teamlist">
                   {activeMembers.map((m, i) => (
-                    <li key={`${m.name}-${i}`} style={{ padding: '0.45rem 0.6rem' }}>
+                    <li key={`${m.name}-${i}`} style={{ padding: '0.45rem 0.6rem', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                      {m.photoUrl ? (
+                        <img
+                          src={m.photoUrl}
+                          alt={m.name}
+                          width={34}
+                          height={34}
+                          style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, border: '1px solid var(--line)' }}
+                        />
+                      ) : (
+                        <span
+                          className="badge sm"
+                          aria-hidden
+                          style={{ width: 34, height: 34, borderRadius: '50%', flexShrink: 0 }}
+                        >
+                          {m.name.charAt(0).toUpperCase()}
+                        </span>
+                      )}
                       <span className="flex-1" style={{ fontWeight: 600 }}>{m.name}</span>
                       <span className="role-pill" style={{ marginRight: '0.4rem' }}>{ROLE_LABEL[m.role] ?? m.role}</span>
                       <span className="mono-num" style={{ color: 'var(--emerald, #10b981)', fontWeight: 700 }}>

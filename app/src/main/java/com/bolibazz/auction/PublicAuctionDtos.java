@@ -42,7 +42,7 @@ public final class PublicAuctionDtos {
     }
 
     public record PublicSquadMemberView(String name, String role, int price, String acquiredVia, String status,
-                                        String shareCardPath) {
+                                        String shareCardPath, String photoUrl) {
     }
 
     public record PublicSquadView(String teamName, String logoUrl, String teamCardPath,

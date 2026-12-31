@@ -335,7 +335,15 @@ export function BowlingTable({ rows }: { rows: MatchBowlerLine[] }) {
   return (
     <table className="data-table">
       <thead>
-        <tr><th>Bowler</th><th className="num">O</th><th className="num">R</th><th className="num">W</th><th className="num">WD</th><th className="num">NB</th></tr>
+        <tr>
+          <th>Bowler</th>
+          <th className="num">O</th>
+          <th className="num">R</th>
+          <th className="num">W</th>
+          <th className="num" title="Dot balls">DOT</th>
+          <th className="num">WD</th>
+          <th className="num">NB</th>
+        </tr>
       </thead>
       <tbody>
         {rows.map((b) => (
@@ -344,6 +352,7 @@ export function BowlingTable({ rows }: { rows: MatchBowlerLine[] }) {
             <td className="num">{oversDisplay(b.legalBalls)}</td>
             <td className="num">{b.runsConceded}</td>
             <td className="num"><strong>{b.wickets}</strong></td>
+            <td className="num">{b.dots}</td>
             <td className="num">{b.wides}</td>
             <td className="num">{b.noBalls}</td>
           </tr>

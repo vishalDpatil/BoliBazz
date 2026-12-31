@@ -70,7 +70,7 @@ describe('organizer auction & squads', () => {
         return new Response(JSON.stringify([
           {
             teamId: 'tm1', teamName: 'Kings', pointsStart: 10000, topups: 0, spent: 500, refunded: 0, pointsLeft: 9500,
-            members: [{ memberId: 'm1', name: 'Rohit', role: 'BATSMAN', price: 500, acquiredVia: 'AUCTION', round: 1, status: 'ACTIVE' }],
+            members: [{ memberId: 'm1', name: 'Rohit', role: 'BATSMAN', price: 500, acquiredVia: 'AUCTION', round: 1, status: 'ACTIVE', photoUrl: '/api/v1/tournaments/t1/applicants/a1/photo?v=abc123' }],
           },
         ]), { status: 200 });
       }
@@ -115,6 +115,8 @@ describe('organizer auction & squads', () => {
     expect(await screen.findByText('Start the auction')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Start auction' }));
     expect(await screen.findByText('Virat Kohli')).toBeInTheDocument();
+    expect(await screen.findByText('Rohit')).toBeInTheDocument();
+    expect(screen.getByAltText('Rohit')).toHaveAttribute('src', '/api/v1/tournaments/t1/applicants/a1/photo?v=abc123');
 
     // Bid, undo, mark sold
     await userEvent.click(screen.getAllByRole('button', { name: /Royals/i })[0]);
@@ -279,9 +281,11 @@ describe('organizer auction & squads', () => {
     );
 
     expect(await screen.findByText('Jadeja')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /Titans/i })[0]).toBeDisabled();
-    await userEvent.click(screen.getAllByRole('button', { name: /Titans/i })[1]);
-    await userEvent.click(screen.getByRole('button', { name: /Pass \(no bid\)/i }));
+    const bidGrid = document.querySelector('.tap-grid') as HTMLElement;
+    expect(bidGrid.querySelector('button[disabled]')).toHaveTextContent(/Titans/i);
+    await userEvent.click(screen.getAllByRole('button', { name: /Titans/i })[0]);
+    await userEvent.click(screen.getByRole('button', { name: /Mark as Unsold/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Confirm Unsold/i }));
     expect(await screen.findByText('Ready for next lot')).toBeInTheDocument();
     cleanup();
 
@@ -423,7 +427,9 @@ describe('organizer auction & squads', () => {
       { route: '/t/t1/auction' },
     );
 
-    await userEvent.click((await screen.findAllByRole('button', { name: /Royals/i }))[0]);
+    await screen.findByText('Virat Kohli');
+    const royalsTile = Array.from(document.querySelectorAll('.tap-grid button')).find((b) => /Royals/i.test(b.textContent ?? '')) as HTMLButtonElement;
+    await userEvent.click(royalsTile);
     expect(await screen.findByText('Updated by another session.')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Auction moved on');
     cleanup();

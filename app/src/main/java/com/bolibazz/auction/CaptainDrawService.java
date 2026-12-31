@@ -28,10 +28,12 @@ class CaptainDrawService {
     private final CaptainDrawInviteRepository invites;
     private final TournamentRepository tournamentRows;
     private final ViewerService viewer;
+    private final TournamentOwnerRepository owners;
 
     CaptainDrawService(TournamentService tournaments, CaptainDrawRepository draws, TeamRepository teams,
                        ApplicantRepository applicants, SquadMemberRepository members, SquadService squads, Audit audit,
-                       CaptainDrawInviteRepository invites, TournamentRepository tournamentRows, ViewerService viewer) {
+                       CaptainDrawInviteRepository invites, TournamentRepository tournamentRows, ViewerService viewer,
+                       TournamentOwnerRepository owners) {
         this.tournaments = tournaments;
         this.draws = draws;
         this.teams = teams;
@@ -42,11 +44,14 @@ class CaptainDrawService {
         this.invites = invites;
         this.tournamentRows = tournamentRows;
         this.viewer = viewer;
+        this.owners = owners;
     }
 
     record Invitation(UUID token) {}
     record OwnerStep(int version, String owner, CaptainDraw.Stage stage) {}
-    record PublicPick(String owner, String teamName, String shortCode, String logoUrl,
+    record ManualEntry(String owner, UUID teamId, UUID captainId) {}
+    record ManualRegistryRequest(List<ManualEntry> entries) {}
+    record PublicPick(String owner, String ownerPhotoUrl, String teamName, String shortCode, String logoUrl,
                       String captainName, String captainPhotoUrl) {}
     record PublicCaptainDraw(int version, String stage, boolean manual, int remainingOwners, int remainingTeams,
                              int remainingCaptains, PublicPick current, List<PublicPick> saved) {}
@@ -60,23 +65,30 @@ class CaptainDrawService {
                 .collect(Collectors.toMap(TeamRepository.TeamRow::id, t -> t));
         Map<UUID, ApplicantRepository.ApplicantRow> applicantById = applicants.list(tid, null).stream()
                 .collect(Collectors.toMap(ApplicantRepository.ApplicantRow::id, a -> a, (a, b) -> a));
-        var current = draw.current() == null ? null : toPublicPick(code, draw.current(), teamById, applicantById);
-        var saved = draw.saved().stream().map(p -> toPublicPick(code, p, teamById, applicantById)).toList();
+        Map<String, TournamentOwnerRepository.OwnerRow> ownerByName = owners.list(tid).stream()
+                .collect(Collectors.toMap(o -> o.name().strip().toLowerCase(java.util.Locale.ROOT), o -> o, (a, b) -> a));
+        var current = draw.current() == null ? null : toPublicPick(code, draw.current(), teamById, applicantById, ownerByName);
+        var saved = draw.saved().stream().map(p -> toPublicPick(code, p, teamById, applicantById, ownerByName)).toList();
         return new PublicCaptainDraw(draw.version(), draw.stage().name(), draw.manual(),
                 draw.owners().size(), draw.teams().size(), draw.captains().size(), current, saved);
     }
 
     private static PublicPick toPublicPick(String code, CaptainDraw.Pick pick,
                                            Map<UUID, TeamRepository.TeamRow> teamById,
-                                           Map<UUID, ApplicantRepository.ApplicantRow> applicantById) {
+                                           Map<UUID, ApplicantRepository.ApplicantRow> applicantById,
+                                           Map<String, TournamentOwnerRepository.OwnerRow> ownerByName) {
         var team = pick.team() == null ? null : teamById.get(pick.team());
         var captain = pick.captain() == null ? null : applicantById.get(pick.captain());
+        var ownerRow = pick.owner() == null ? null : ownerByName.get(pick.owner().strip().toLowerCase(java.util.Locale.ROOT));
+        String ownerPhotoUrl = ownerRow == null || ownerRow.photoSha() == null ? null
+                : "/api/v1/viewer/" + code + "/owners/" + ownerRow.id() + "/photo?v=" + ownerRow.photoSha().substring(0, 12);
         String logoUrl = team == null || team.logoSha() == null ? null
                 : "/api/v1/viewer/" + code + "/teams/" + team.position() + "/logo?v=" + team.logoSha().substring(0, 12);
         String captainPhotoUrl = captain == null || !"APPROVED".equals(captain.status()) || captain.photoImageId() == null
                 ? null : "/api/v1/viewer/" + code + "/applicants/" + captain.id() + "/photo";
-        return new PublicPick(pick.owner(), team == null ? null : team.name(), team == null ? null : team.shortCode(),
-                logoUrl, captain == null ? null : captain.name(), captainPhotoUrl);
+        return new PublicPick(pick.owner(), ownerPhotoUrl, team == null ? null : team.name(),
+                team == null ? null : team.shortCode(), logoUrl,
+                captain == null ? null : captain.name(), captainPhotoUrl);
     }
 
     @Transactional
@@ -163,6 +175,67 @@ class CaptainDrawService {
         draws.append(tid, key, next);
         audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "DRAW_" + command.action(), "captain_draw", tid,
                 current.current(), Map.of("version", next.version(), "stage", next.stage()));
+        return next;
+    }
+
+    /** Atomically records all physical-slip Team → Owner → Captain mappings at once and commits captains. */
+    @Transactional
+    public CaptainDraw registerAll(SessionUser user, UUID tid, UUID key, int version, List<ManualEntry> entries) {
+        var tournament = tournaments.ownedForUpdate(user, tid);
+        TournamentService.requireNotArchived(tournament);
+        var current = draws.latest(tid);
+        if (draws.recorded(tid, key)) return current;
+        if (tournament.auctionStartedAt() != null) {
+            throw ApiException.unprocessable("AUCTION_ALREADY_STARTED", "The auction has already started.");
+        }
+        if (current.version() != version) {
+            throw new ApiException(HttpStatus.PRECONDITION_FAILED, "DRAW_CHANGED", "The draw changed. Review the latest step.");
+        }
+        if (current.active()) {
+            throw ApiException.unprocessable("DRAW_ACTIVE", "Close or finish the current draw first.");
+        }
+        var active = members.listByTournament(tid).stream().filter(m -> "ACTIVE".equals(m.status())).toList();
+        var availableTeams = teams.list(tid).stream().map(TeamRepository.TeamRow::id)
+                .filter(id -> active.stream().noneMatch(m -> id.equals(m.teamId()))).toList();
+        int n = availableTeams.size();
+        if (n == 0 || entries == null || entries.size() != n) {
+            throw ApiException.unprocessable("DRAW_INVALID",
+                    "Select one team, one unique owner, and one approved captain for all " + n + " available teams.");
+        }
+        var seenOwners = new java.util.HashSet<String>();
+        var seenTeams = new java.util.HashSet<UUID>();
+        var seenCaptains = new java.util.HashSet<UUID>();
+        var allPicks = new java.util.ArrayList<>(current.saved());
+        for (ManualEntry e : entries) {
+            String owner = e == null || e.owner() == null ? "" : e.owner().strip();
+            if (owner.isEmpty() || owner.length() > 80 || e.teamId() == null || e.captainId() == null) {
+                throw ApiException.unprocessable("DRAW_INVALID",
+                        "Each row needs a team, an owner name, and an approved captain.");
+            }
+            String lower = owner.toLowerCase(java.util.Locale.ROOT);
+            if (!seenOwners.add(lower) || current.saved().stream().anyMatch(p -> p.owner().equalsIgnoreCase(owner))) {
+                throw ApiException.unprocessable("DRAW_INVALID", "Owner names must be unique: " + owner);
+            }
+            if (!availableTeams.contains(e.teamId()) || !seenTeams.add(e.teamId())) {
+                throw ApiException.unprocessable("DRAW_INVALID", "Choose each available team exactly once.");
+            }
+            if (!seenCaptains.add(e.captainId())) {
+                throw ApiException.unprocessable("DRAW_INVALID", "Choose each captain only once.");
+            }
+            var player = applicants.find(tid, e.captainId())
+                    .orElseThrow(() -> ApiException.notFound("APPLICANT_NOT_FOUND", "Player not found."));
+            if (!"APPROVED".equals(player.status()) || player.approvedRole() == null
+                    || active.stream().anyMatch(m -> e.captainId().equals(m.applicantId()))) {
+                throw ApiException.unprocessable("DRAW_INELIGIBLE", "Choose approved players without a team.");
+            }
+            squads.commitCaptain(user, tid, e.teamId(), e.captainId());
+            allPicks.add(new CaptainDraw.Pick(owner, e.teamId(), e.captainId()));
+        }
+        var next = new CaptainDraw(current.version() + 1, CaptainDraw.Stage.COMPLETE, true,
+                List.of(), List.of(), List.of(), null, allPicks);
+        draws.append(tid, key, next);
+        audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "DRAW_MANUAL_REGISTRY", "captain_draw", tid,
+                null, Map.of("version", next.version(), "count", entries.size()));
         return next;
     }
 }

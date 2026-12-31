@@ -14,13 +14,14 @@ export function TeamsPage() {
     return <p className="muted">Loading teams…</p>;
   }
   const logoCount = teams.data.filter((t) => !!t.logoUrl).length;
+  const ownerCount = teams.data.filter((t) => !!t.ownerName).length;
   return (
     <div className="screen teams-screen">
       <section className="screen-hero hero-banner" style={{ marginBottom: '1rem' }}>
         <div className="eyebrow">Franchise Roster</div>
         <h1 style={{ margin: '0.15rem 0 0.3rem' }}>Teams</h1>
         <p className="muted" style={{ margin: 0 }}>
-          The number of teams is set in Setup. Logos: JPEG, PNG or WebP up to 5 MB, cropped to a square.
+          The number of teams is set in Setup. Logos and owner pics: JPEG, PNG or WebP up to 5 MB, cropped to a square.
         </p>
         <div className="stat-grid" style={{ marginTop: '0.85rem' }}>
           <div className="stat-card">
@@ -30,6 +31,10 @@ export function TeamsPage() {
           <div className="stat-card">
             <span className="muted">Logos uploaded</span>
             <span className="kpi-value">{logoCount}/{teams.data.length}</span>
+          </div>
+          <div className="stat-card">
+            <span className="muted">Owners added</span>
+            <span className="kpi-value">{ownerCount}/{teams.data.length}</span>
           </div>
         </div>
       </section>
@@ -66,16 +71,17 @@ function TeamRow({ tid, team }: { tid: string; team: Team }) {
   const qc = useQueryClient();
   const [name, setName] = useState(team.name);
   const [code, setCode] = useState(team.shortCode);
+  const [ownerName, setOwnerName] = useState(team.ownerName ?? '');
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const dirty = name !== team.name || code !== team.shortCode;
+  const dirty = name !== team.name || code !== team.shortCode || ownerName !== (team.ownerName ?? '');
 
   async function save() {
     setError(null);
     try {
       await api<Team>(`/api/v1/tournaments/${tid}/teams/${team.id}`, {
         method: 'PATCH',
-        body: { name, shortCode: code },
+        body: { name, shortCode: code, ownerName },
         headers: { 'If-Match': String(team.version) },
       });
       setSaved(true);
@@ -124,6 +130,27 @@ function TeamRow({ tid, team }: { tid: string; team: Team }) {
         />
       </div>
 
+      <div className="team-row-owner" style={{ flex: 1, minWidth: 140 }}>
+        <label htmlFor={`o-${team.id}`} className="muted" style={{ fontWeight: 500, fontSize: '0.82rem' }}>
+          Owner name
+        </label>
+        <input
+          id={`o-${team.id}`}
+          value={ownerName}
+          maxLength={80}
+          placeholder="Optional"
+          onChange={(e) => { setOwnerName(e.target.value); setSaved(false); }}
+        />
+      </div>
+
+      {team.ownerPhotoUrl && (
+        <img
+          src={team.ownerPhotoUrl}
+          alt={`${ownerName || team.name} owner`}
+          style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover', border: '1px solid var(--line)', alignSelf: 'center' }}
+        />
+      )}
+
       <div className="btn-row" style={{ alignItems: 'center' }}>
         <button onClick={save} disabled={!dirty}>Save</button>
         <label className="button secondary" style={{ margin: 0, fontWeight: 500 }}>
@@ -156,6 +183,37 @@ function TeamRow({ tid, team }: { tid: string; team: Team }) {
               setError(err instanceof ApiError ? err.message : 'Could not remove logo.');
             }
           }}>Remove logo</button>
+        )}
+        <label className="button secondary" style={{ margin: 0, fontWeight: 500 }}>
+          {team.ownerPhotoUrl ? 'Change owner pic' : 'Add owner pic'}
+          <input type="file" accept="image/jpeg,image/png,image/webp" style={{ position: 'absolute', left: -9999 }}
+                 onChange={async (e) => {
+                   const file = e.target.files?.[0];
+                   e.target.value = '';
+                   if (!file) return;
+                   if (file.size > 5 * 1024 * 1024) {
+                     setError('The image is bigger than 5 MB. Choose a smaller one.');
+                     return;
+                   }
+                   setError(null);
+                   try {
+                     await upload<Team>(`/api/v1/tournaments/${tid}/teams/${team.id}/owner-photo`, file);
+                     qc.invalidateQueries({ queryKey: ['teams', tid] });
+                   } catch (err) {
+                     setError(err instanceof ApiError ? err.message : 'Upload failed.');
+                   }
+                 }} />
+        </label>
+        {team.ownerPhotoUrl && (
+          <button className="secondary" onClick={async () => {
+            setError(null);
+            try {
+              await api(`/api/v1/tournaments/${tid}/teams/${team.id}/owner-photo`, { method: 'DELETE' });
+              qc.invalidateQueries({ queryKey: ['teams', tid] });
+            } catch (err) {
+              setError(err instanceof ApiError ? err.message : 'Could not remove owner pic.');
+            }
+          }}>Remove owner pic</button>
         )}
         {saved && !dirty && <span className="tick">✓ Saved</span>}
       </div>

@@ -298,18 +298,56 @@ export function PublicScorecardPage() {
       )}
 
       {match.topPerformer && (
-        <section className="mc-cap-card gold">
-          <div>
-            <span className="status-pill ok" style={{ marginBottom: '0.35rem' }}>Top performer</span>
-            <p style={{ margin: '0.25rem 0 0' }}>
-              <strong>{match.topPerformer.playerName}</strong> ({match.topPerformer.teamName})
-            </p>
-            <p className="muted" style={{ margin: '0.15rem 0 0', fontSize: '0.84rem' }}>
-              {match.topPerformer.runs} runs, {match.topPerformer.wickets} wkts, {match.topPerformer.dots} dots
-            </p>
+        <section className="mc-cap-card gold" aria-label="Man of the Match">
+          <div className="row" style={{ gap: '0.85rem', alignItems: 'center' }}>
+            {match.topPerformer.photoUrl ? (
+              <img
+                src={match.topPerformer.photoUrl}
+                alt={match.topPerformer.playerName}
+                width={64}
+                height={64}
+                style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--amber, #fbbf24)', flexShrink: 0 }}
+              />
+            ) : (
+              <span
+                aria-hidden
+                style={{
+                  width: 64, height: 64, borderRadius: '50%', flexShrink: 0,
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  fontWeight: 800, fontSize: '1.2rem',
+                  border: '2px solid var(--amber, #fbbf24)', background: 'var(--card-2, #1e293b)', color: 'var(--amber, #fbbf24)',
+                }}
+              >
+                {match.topPerformer.playerName.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
+              </span>
+            )}
+            <div>
+              <div className="row" style={{ gap: '0.4rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
+                <span className="status-pill ok">Man of the Match</span>
+                {match.topPerformer.manual && <span className="mc-meta-chip">Organizer pick</span>}
+              </div>
+              <p style={{ margin: '0.25rem 0 0' }}>
+                <strong>{match.topPerformer.playerName}</strong> ({match.topPerformer.teamName})
+              </p>
+              <p className="muted" style={{ margin: '0.15rem 0 0', fontSize: '0.84rem' }}>
+                {match.topPerformer.runs} runs, {match.topPerformer.wickets} wkts, {match.topPerformer.dots} dots
+              </p>
+            </div>
           </div>
-          <div className="mc-cap-stat" style={{ color: 'var(--amber, #fbbf24)' }}>
-            {match.topPerformer.mvpPoints} <span style={{ fontSize: '0.9rem', color: 'var(--muted)' }}>MVP pts</span>
+          <div style={{ textAlign: 'right' }}>
+            <div className="mc-cap-stat" style={{ color: 'var(--amber, #fbbf24)' }}>
+              {match.topPerformer.mvpPoints} <span style={{ fontSize: '0.9rem', color: 'var(--muted)' }}>MVP pts</span>
+            </div>
+            {match.status === 'OFFICIAL' && code && matchId && (
+              <a
+                className="button secondary sm"
+                style={{ marginTop: '0.4rem' }}
+                href={`/api/v1/viewer/${enc}/exports/cards/matches/${matchId}/mom.png`}
+                download="man-of-the-match.png"
+              >
+                Instagram card (PNG)
+              </a>
+            )}
           </div>
         </section>
       )}

@@ -25,7 +25,10 @@ public final class LeaderboardCalculator {
         }
     }
 
-    public record PlayerIdentity(UUID squadMemberId, String name, UUID teamId, String teamName) {
+    public record PlayerIdentity(UUID squadMemberId, String name, UUID teamId, String teamName, String photoUrl) {
+        public PlayerIdentity(UUID squadMemberId, String name, UUID teamId, String teamName) {
+            this(squadMemberId, name, teamId, teamName, null);
+        }
     }
 
     public record MatchBallInput(
@@ -110,7 +113,16 @@ public final class LeaderboardCalculator {
     }
 
     public record TopPerformer(UUID squadMemberId, String playerName, UUID teamId, String teamName,
-                               int mvpPoints, int runs, int wickets, int dots) {
+                               int mvpPoints, int runs, int wickets, int dots, boolean manual, String photoUrl) {
+        public TopPerformer(UUID squadMemberId, String playerName, UUID teamId, String teamName,
+                            int mvpPoints, int runs, int wickets, int dots, boolean manual) {
+            this(squadMemberId, playerName, teamId, teamName, mvpPoints, runs, wickets, dots, manual, null);
+        }
+
+        public TopPerformer(UUID squadMemberId, String playerName, UUID teamId, String teamName,
+                            int mvpPoints, int runs, int wickets, int dots) {
+            this(squadMemberId, playerName, teamId, teamName, mvpPoints, runs, wickets, dots, false, null);
+        }
     }
 
     public record MatchPlayerCards(
@@ -243,6 +255,16 @@ public final class LeaderboardCalculator {
             Map<UUID, PlayerIdentity> players,
             MvpConfig mvpConfig,
             boolean includeTopPerformer) {
+        return matchCards(mainInningsDeliveries, players, mvpConfig, includeTopPerformer, null);
+    }
+
+    /** Full batting/bowling card + Man of the Match (auto MVP or explicit organizer override, C-79). */
+    public static MatchPlayerCards matchCards(
+            List<Ball> mainInningsDeliveries,
+            Map<UUID, PlayerIdentity> players,
+            MvpConfig mvpConfig,
+            boolean includeTopPerformer,
+            UUID manualManOfTheMatchId) {
         Map<UUID, PlayerMatchAccumulator> acc = accumulateMatch(mainInningsDeliveries, mvpConfig);
         List<MatchBatterLine> batters = new ArrayList<>();
         List<MatchBowlerLine> bowlers = new ArrayList<>();
@@ -264,12 +286,25 @@ public final class LeaderboardCalculator {
                 bowlers.add(new MatchBowlerLine(pid, name, teamId, a.bowledBalls, a.runsConceded, a.wickets,
                         a.wides, a.noBalls, a.dots));
             }
-            if (includeTopPerformer && a.mvpPoints(mvpConfig) > 0) {
+            if (includeTopPerformer && manualManOfTheMatchId == null && a.mvpPoints(mvpConfig) > 0) {
                 int pts = a.mvpPoints(mvpConfig);
                 if (top == null || pts > top.mvpPoints()
                         || (pts == top.mvpPoints() && a.runs > top.runs())) {
-                    top = new TopPerformer(pid, name, teamId, teamName, pts, a.runs, a.wickets, a.dots);
+                    top = new TopPerformer(pid, name, teamId, teamName, pts, a.runs, a.wickets, a.dots, false,
+                            id != null ? id.photoUrl() : null);
                 }
+            }
+        }
+        if (includeTopPerformer && manualManOfTheMatchId != null) {
+            PlayerIdentity id = players.get(manualManOfTheMatchId);
+            if (id != null) {
+                PlayerMatchAccumulator a = acc.get(manualManOfTheMatchId);
+                int runs = a == null ? 0 : a.runs;
+                int wickets = a == null ? 0 : a.wickets;
+                int dots = a == null ? 0 : a.dots;
+                int pts = a == null ? 0 : a.mvpPoints(mvpConfig);
+                top = new TopPerformer(id.squadMemberId(), id.name(), id.teamId(), id.teamName(),
+                        pts, runs, wickets, dots, true, id.photoUrl());
             }
         }
         return new MatchPlayerCards(batters, bowlers, top);

@@ -66,6 +66,18 @@ public class ExportController {
                 .body(bytes);
     }
 
+    @GetMapping("/match-stats.xlsx")
+    public ResponseEntity<byte[]> matchStats(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid) {
+        tournaments.owned(user, tid);
+        byte[] bytes = exports.matchStatsWorkbook(tid);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .contentType(XLSX_TYPE)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename("match-stats.xlsx").build().toString())
+                .body(bytes);
+    }
+
     @GetMapping("/cards/players/{squadMemberId}.png")
     public ResponseEntity<byte[]> playerCard(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid,
                                              @PathVariable UUID squadMemberId) {
@@ -89,6 +101,19 @@ public class ExportController {
                 .contentType(MediaType.IMAGE_PNG)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.inline().filename("team-squad-card.png").build().toString())
+                .body(bytes);
+    }
+
+    @GetMapping("/cards/matches/{matchId}/mom.png")
+    public ResponseEntity<byte[]> manOfTheMatchCard(@AuthenticationPrincipal SessionUser user,
+                                                    @PathVariable UUID tid, @PathVariable UUID matchId) {
+        tournaments.owned(user, tid);
+        byte[] bytes = exports.manOfTheMatchCard(tid, matchId);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .contentType(MediaType.IMAGE_PNG)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename("man-of-the-match.png").build().toString())
                 .body(bytes);
     }
 }

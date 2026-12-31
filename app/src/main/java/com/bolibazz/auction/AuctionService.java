@@ -170,6 +170,40 @@ public class AuctionService {
         return view(auctions.find(tid).orElseThrow());
     }
 
+    // ================================================================== pause / resume
+
+    @Transactional
+    public AuctionStateView pause(SessionUser user, UUID tid, int ifMatchVersion) {
+        Gate g = gate(user, tid, null, ifMatchVersion);
+        if ("FINISHED".equals(g.auction().status())) {
+            throw ApiException.unprocessable("AUCTION_FINISHED", "The auction has finished.");
+        }
+        if ("PAUSED".equals(g.auction().status())) {
+            return view(g.auction());
+        }
+        auctions.pause(tid);
+        writeEvent(tid, "AUCTION_PAUSED", g.auction().round(), g.auction().currentLotId(), null, null, null, null,
+                "Auction paused.", true, Audit.Actor.ORGANIZER, user.id(), null);
+        audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "AUCTION_PAUSED", "auction", tid, null, null);
+        return view(auctions.find(tid).orElseThrow());
+    }
+
+    @Transactional
+    public AuctionStateView resume(SessionUser user, UUID tid, int ifMatchVersion) {
+        Gate g = gate(user, tid, null, ifMatchVersion);
+        if ("FINISHED".equals(g.auction().status())) {
+            throw ApiException.unprocessable("AUCTION_FINISHED", "The auction has finished.");
+        }
+        if ("RUNNING".equals(g.auction().status())) {
+            return view(g.auction());
+        }
+        auctions.resume(tid);
+        writeEvent(tid, "AUCTION_RESUMED", g.auction().round(), g.auction().currentLotId(), null, null, null, null,
+                "Auction resumed.", true, Audit.Actor.ORGANIZER, user.id(), null);
+        audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "AUCTION_RESUMED", "auction", tid, null, null);
+        return view(auctions.find(tid).orElseThrow());
+    }
+
     // ================================================================== reset
 
     @Transactional
@@ -210,6 +244,9 @@ public class AuctionService {
         }
         if ("FINISHED".equals(g.auction().status())) {
             throw ApiException.unprocessable("AUCTION_FINISHED", "The auction has finished.");
+        }
+        if ("PAUSED".equals(g.auction().status())) {
+            throw ApiException.unprocessable("AUCTION_PAUSED", "The auction is paused. Resume it to continue.");
         }
         Rules rules = currentRules(tid);
         int round = g.auction().round();
@@ -294,6 +331,9 @@ public class AuctionService {
         if (g.alreadyDone()) {
             return new AuctionBidResult(false, null, view(g.auction()));
         }
+        if ("PAUSED".equals(g.auction().status())) {
+            throw ApiException.unprocessable("AUCTION_PAUSED", "The auction is paused. Resume it to continue.");
+        }
         LotRow lot = lots.findForUpdate(tid, lotId).orElseThrow(AuctionService::lotNotFound);
         if (!"OPEN".equals(lot.status()) || !lot.id().equals(g.auction().currentLotId())) {
             throw ApiException.unprocessable("LOT_CLOSED", "This player's lot is closed.");
@@ -306,7 +346,7 @@ public class AuctionService {
         Integer highest = bids.highestActive(tid, lotId).map(BidRow::amount).orElse(null);
 
         Optional<Violation> violation = BidRules.minimum(amount, lot.openingPrice(), highest, rules.minIncrement())
-                .or(() -> BidRules.teamFit(teamState, role, amount, state.limits()));
+                .or(() -> BidRules.teamFit(teamState, role, lot.openingPrice(), amount, state.limits()));
         if (violation.isEmpty()) {
             Feasibility f = AllocationSolver.checkAssignment(state, lot.applicantId(), teamId, amount);
             if (!f.ok()) {
@@ -335,6 +375,9 @@ public class AuctionService {
     @Transactional
     public AuctionStateView undoLastBid(SessionUser user, UUID tid, UUID lotId, int ifMatchVersion) {
         Gate g = gate(user, tid, null, ifMatchVersion);
+        if ("PAUSED".equals(g.auction().status())) {
+            throw ApiException.unprocessable("AUCTION_PAUSED", "The auction is paused. Resume it to continue.");
+        }
         LotRow lot = lots.findForUpdate(tid, lotId).orElseThrow(AuctionService::lotNotFound);
         if (!"OPEN".equals(lot.status())) {
             throw ApiException.unprocessable("LOT_CLOSED", "This player's lot is closed.");
@@ -356,6 +399,9 @@ public class AuctionService {
         Gate g = gate(user, tid, idempotencyKey, ifMatchVersion);
         if (g.alreadyDone()) {
             return new AuctionCloseResult(view(g.auction()), List.of());
+        }
+        if ("PAUSED".equals(g.auction().status())) {
+            throw ApiException.unprocessable("AUCTION_PAUSED", "The auction is paused. Resume it to continue.");
         }
         LotRow lot = lots.findForUpdate(tid, lotId).orElseThrow(AuctionService::lotNotFound);
         if (!"OPEN".equals(lot.status()) || !lot.id().equals(g.auction().currentLotId())) {
@@ -499,6 +545,7 @@ public class AuctionService {
 
         AuctionLotView lotView = null;
         Role openRole = null;
+        Integer openBasePrice = null;
         Integer openNextValid = null;
         UUID openApplicantId = null;
         if (a.currentLotId() != null) {
@@ -520,11 +567,13 @@ public class AuctionService {
             lotView = new AuctionLotView(lot.id(), lot.applicantId(), applicant.name(), photoUrl, lot.role(),
                     lot.priceGroupName(), lot.openingPrice(), highestView, bidViews, nextValid);
             openRole = Role.valueOf(lot.role());
+            openBasePrice = lot.openingPrice();
             openNextValid = nextValid;
             openApplicantId = lot.applicantId();
         }
 
         Role finalOpenRole = openRole;
+        Integer finalOpenBasePrice = openBasePrice;
         Integer finalOpenNextValid = openNextValid;
         UUID finalOpenApplicantId = openApplicantId;
         List<AuctionTeamView> teamViews = teams.list(tid).stream().map(t -> {
@@ -539,8 +588,8 @@ public class AuctionService {
             // BR-AUC-04/AC-AUC-05: same rule and precedence the bid endpoint enforces, so the "Tap a team"
             // screen's disabled reasons never disagree with what an actual tap would do.
             Violation blocked = null;
-            if (ts != null && finalOpenRole != null && finalOpenNextValid != null) {
-                blocked = BidRules.teamFit(ts, finalOpenRole, finalOpenNextValid, limits).orElse(null);
+            if (ts != null && finalOpenRole != null && finalOpenBasePrice != null && finalOpenNextValid != null) {
+                blocked = BidRules.teamFit(ts, finalOpenRole, finalOpenBasePrice, finalOpenNextValid, limits).orElse(null);
                 if (blocked == null && finalOpenApplicantId != null) {
                     Feasibility f = AllocationSolver.checkAssignment(state, finalOpenApplicantId, t.id(), finalOpenNextValid);
                     if (!f.ok()) {
@@ -566,7 +615,21 @@ public class AuctionService {
         }
 
         AuctionTopupsView topupsView = new AuctionTopupsView(a.topupsUsed(), rules.topupMax(), rules.topupPoints());
-        return new AuctionStateView(a.status(), a.round(), a.currentRole(), setProgress, lotView, teamViews, topupsView, a.version());
+        Set<UUID> remainingIds = state.remaining().stream().map(Remaining::applicantId).collect(Collectors.toSet());
+        List<UUID> unsoldApplicantIds = new ArrayList<>();
+        Set<UUID> seenUnsold = new java.util.LinkedHashSet<>();
+        for (LotRow l : lots.listByStatus(tid, "UNSOLD")) {
+            if (remainingIds.contains(l.applicantId()) && seenUnsold.add(l.applicantId())) {
+                unsoldApplicantIds.add(l.applicantId());
+            }
+        }
+        for (LotRow l : lots.listByStatus(tid, "PENDING")) {
+            if (remainingIds.contains(l.applicantId()) && seenUnsold.add(l.applicantId())) {
+                unsoldApplicantIds.add(l.applicantId());
+            }
+        }
+        return new AuctionStateView(a.status(), a.round(), a.currentRole(), setProgress, lotView, teamViews, topupsView,
+                a.version(), unsoldApplicantIds);
     }
 
     private long applicantsAlreadyDrawnThisRoundOfRole(UUID tid, int round, Role role) {

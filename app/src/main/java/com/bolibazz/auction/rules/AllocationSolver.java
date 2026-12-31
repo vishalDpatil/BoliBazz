@@ -1,6 +1,7 @@
 package com.bolibazz.auction.rules;
 
 import com.bolibazz.auction.rules.AuctionState.Remaining;
+import com.bolibazz.auction.rules.AuctionState.RolePrice;
 import com.bolibazz.auction.rules.AuctionState.TeamState;
 import com.bolibazz.registration.rules.PoolFeasibilityChecker.Limits;
 import com.bolibazz.registration.rules.PoolFeasibilityChecker.Role;
@@ -144,7 +145,23 @@ public final class AllocationSolver {
             }
         }
 
-        // Step 1.4: every remaining player must have at least one team that could take them alone.
+        // Step 1.4: C-78 — each team can hold at most one player per (role, base price) combination, so
+        // no remaining class can have more players than teams still eligible for that class.
+        List<ClassInfo> classes = classesOf(remaining);
+        for (ClassInfo cls : classes) {
+            RolePrice rp = new RolePrice(cls.role(), cls.price());
+            long eligibleTeams = teams.stream()
+                    .filter(t -> limits.squadSize() - t.counts().total() > 0 && !t.ownedCategories().contains(rp))
+                    .count();
+            if (cls.ids().size() > eligibleTeams) {
+                return Feasibility.blocked("ALLOCATION_INFEASIBLE",
+                        "Too many " + plural(cls.role()) + " at base price ₹" + fmt(cls.price())
+                                + " (" + cls.ids().size() + " players left, only " + eligibleTeams
+                                + " team" + (eligibleTeams == 1 ? "" : "s") + " can still buy one).");
+            }
+        }
+
+        // Step 1.5: every remaining player must have at least one team that could take them alone.
         for (Remaining p : remaining) {
             boolean placeable = teams.stream().anyMatch(t -> couldTakeAlone(t, p, limits));
             if (!placeable) {
@@ -153,14 +170,15 @@ public final class AllocationSolver {
         }
 
         // Step 2: exact search, depth-first team by team (sorted by points left descending), memoised on
-        // (team index, remaining class-count vector).
-        List<ClassInfo> classes = classesOf(remaining);
+        // (team index, remaining class-count vector), with exact forward constraint propagation on per-role
+        // remaining supply/capacity and remaining purse bounds.
         int[] avail = new int[classes.size()];
         Arrays.setAll(avail, i -> classes.get(i).ids().size());
         List<TeamState> order = teams.stream().sorted(Comparator.comparingInt(TeamState::pointsLeft).reversed()).toList();
+        SearchContext ctx = SearchContext.of(order, classes, limits);
         Budget budget = new Budget();
         try {
-            if (exists(order, 0, avail, classes, limits, budget, new HashMap<>())) {
+            if (exists(ctx, 0, avail, budget, new HashMap<>())) {
                 return Feasibility.feasible();
             }
         } catch (BudgetExceeded e) {
@@ -244,7 +262,10 @@ public final class AllocationSolver {
 
     private static boolean couldTakeAlone(TeamState t, Remaining p, Limits limits) {
         int placesLeft = limits.squadSize() - t.counts().total();
-        return placesLeft > 0 && t.counts().of(p.role()) < limits.of(p.role()).max() && t.pointsLeft() >= p.price();
+        return placesLeft > 0
+                && t.counts().of(p.role()) < limits.of(p.role()).max()
+                && !t.ownedCategories().contains(new RolePrice(p.role(), p.price()))
+                && t.pointsLeft() >= p.price();
     }
 
     private static String namedReason(Remaining p) {
@@ -261,6 +282,7 @@ public final class AllocationSolver {
             case BATSMAN -> "Batsmen";
             case BOWLER -> "Bowlers";
             case ALL_ROUNDER -> "All-rounders";
+            case FIELDER -> "Fielders";
         };
     }
 
@@ -275,10 +297,63 @@ public final class AllocationSolver {
 
     // --- exact (deterministic, memoised) search --------------------------------------------------
 
-    private static boolean exists(List<TeamState> order, int idx, int[] avail, List<ClassInfo> classes, Limits limits,
-                                   Budget budget, Map<String, Boolean> memo) {
+    private static final int ROLE_COUNT = Role.values().length;
+
+    private record SearchContext(
+            List<TeamState> order,
+            Limits limits,
+            int[] classRole,
+            int[] classPrice,
+            int[] minLaterPrice,
+            int[][] teamNeed,
+            int[][] teamCap,
+            int[][] remTeamsMinNeed,
+            int[][] remTeamsMaxCap) {
+
+        static SearchContext of(List<TeamState> order, List<ClassInfo> classes, Limits limits) {
+            int nClasses = classes.size();
+            int[] classRole = new int[nClasses];
+            int[] classPrice = new int[nClasses];
+            for (int i = 0; i < nClasses; i++) {
+                classRole[i] = classes.get(i).role().ordinal();
+                classPrice[i] = classes.get(i).price();
+            }
+            int[] minLaterPrice = new int[nClasses];
+            int minSoFar = Integer.MAX_VALUE;
+            for (int i = nClasses - 1; i >= 0; i--) {
+                minLaterPrice[i] = minSoFar == Integer.MAX_VALUE ? 0 : minSoFar;
+                minSoFar = Math.min(minSoFar, classPrice[i]);
+            }
+
+            int nTeams = order.size();
+            int[][] teamNeed = new int[nTeams][ROLE_COUNT];
+            int[][] teamCap = new int[nTeams][ROLE_COUNT];
+            Role[] roles = Role.values();
+            for (int t = 0; t < nTeams; t++) {
+                TeamState team = order.get(t);
+                for (int r = 0; r < ROLE_COUNT; r++) {
+                    Role role = roles[r];
+                    int have = team.counts().of(role);
+                    teamNeed[t][r] = Math.max(0, limits.of(role).min() - have);
+                    teamCap[t][r] = Math.max(0, limits.of(role).max() - have);
+                }
+            }
+            int[][] remTeamsMinNeed = new int[nTeams][ROLE_COUNT];
+            int[][] remTeamsMaxCap = new int[nTeams][ROLE_COUNT];
+            for (int t = nTeams - 2; t >= 0; t--) {
+                for (int r = 0; r < ROLE_COUNT; r++) {
+                    remTeamsMinNeed[t][r] = remTeamsMinNeed[t + 1][r] + teamNeed[t + 1][r];
+                    remTeamsMaxCap[t][r] = remTeamsMaxCap[t + 1][r] + teamCap[t + 1][r];
+                }
+            }
+            return new SearchContext(order, limits, classRole, classPrice, minLaterPrice, teamNeed, teamCap,
+                    remTeamsMinNeed, remTeamsMaxCap);
+        }
+    }
+
+    private static boolean exists(SearchContext ctx, int idx, int[] avail, Budget budget, Map<String, Boolean> memo) {
         budget.tick();
-        if (idx == order.size()) {
+        if (idx == ctx.order().size()) {
             return allZero(avail);
         }
         String key = idx + "|" + Arrays.toString(avail);
@@ -286,45 +361,147 @@ public final class AllocationSolver {
         if (cached != null) {
             return cached;
         }
-        TeamState team = order.get(idx);
-        int placesLeft = limits.squadSize() - team.counts().total();
-        boolean result = fillTeam(team, limits, classes, avail, 0, placesLeft, 0, RoleCounts.ZERO,
-                new int[classes.size()], order, idx, budget, memo);
+        TeamState team = ctx.order().get(idx);
+        int placesLeft = ctx.limits().squadSize() - team.counts().total();
+
+        int nClasses = avail.length;
+        int[] availByRole = new int[ROLE_COUNT];
+        for (int c = 0; c < nClasses; c++) {
+            availByRole[ctx.classRole()[c]] += avail[c];
+        }
+
+        // Exact forward check (C-78): no remaining class may exceed the number of teams remaining (including this team).
+        int remTeamsTotal = ctx.order().size() - idx;
+        for (int c = 0; c < nClasses; c++) {
+            if (avail[c] > remTeamsTotal) {
+                memo.put(key, false);
+                return false;
+            }
+        }
+
+        // Exact per-role bounds for this team given its own limits AND remaining teams' min/max limits.
+        int[] minTakeRole = new int[ROLE_COUNT];
+        int[] maxTakeRole = new int[ROLE_COUNT];
+        int sumMin = 0;
+        int sumMax = 0;
+        for (int r = 0; r < ROLE_COUNT; r++) {
+            int lo = Math.max(ctx.teamNeed()[idx][r], availByRole[r] - ctx.remTeamsMaxCap()[idx][r]);
+            int hi = Math.min(ctx.teamCap()[idx][r], availByRole[r] - ctx.remTeamsMinNeed()[idx][r]);
+            if (lo > hi) {
+                memo.put(key, false);
+                return false;
+            }
+            minTakeRole[r] = lo;
+            maxTakeRole[r] = hi;
+            sumMin += lo;
+            sumMax += hi;
+        }
+        if (placesLeft < sumMin || placesLeft > sumMax) {
+            memo.put(key, false);
+            return false;
+        }
+        // Tighten per-role bounds using sum(take_r) == placesLeft.
+        for (int r = 0; r < ROLE_COUNT; r++) {
+            int lo = Math.max(minTakeRole[r], placesLeft - (sumMax - maxTakeRole[r]));
+            int hi = Math.min(maxTakeRole[r], placesLeft - (sumMin - minTakeRole[r]));
+            if (lo > hi) {
+                memo.put(key, false);
+                return false;
+            }
+            minTakeRole[r] = lo;
+            maxTakeRole[r] = hi;
+        }
+
+        int[][] laterAvailByRole = new int[nClasses][ROLE_COUNT];
+        for (int c = nClasses - 2; c >= 0; c--) {
+            System.arraycopy(laterAvailByRole[c + 1], 0, laterAvailByRole[c], 0, ROLE_COUNT);
+            laterAvailByRole[c][ctx.classRole()[c + 1]] += avail[c + 1];
+        }
+
+        boolean result = fillTeam(ctx, idx, team.pointsLeft(), avail, 0, placesLeft, 0, new int[ROLE_COUNT],
+                new int[nClasses], minTakeRole, maxTakeRole, laterAvailByRole, budget, memo);
         memo.put(key, result);
         return result;
     }
 
-    private static boolean fillTeam(TeamState team, Limits limits, List<ClassInfo> classes, int[] avail, int classIdx,
-                                     int placesLeft, int cost, RoleCounts added, int[] take, List<TeamState> order,
-                                     int teamIdx, Budget budget, Map<String, Boolean> memo) {
+    private static boolean fillTeam(SearchContext ctx, int teamIdx, int pointsLeft, int[] avail, int classIdx,
+                                     int placesLeft, int cost, int[] addedByRole, int[] take, int[] minTakeRole,
+                                     int[] maxTakeRole, int[][] laterAvailByRole, Budget budget,
+                                     Map<String, Boolean> memo) {
         budget.tick();
-        if (classIdx == classes.size()) {
-            if (placesLeft != 0 || !withinRoleLimits(team, limits, added)) {
+        if (classIdx == avail.length) {
+            if (placesLeft != 0) {
                 return false;
+            }
+            for (int r = 0; r < ROLE_COUNT; r++) {
+                if (addedByRole[r] < minTakeRole[r] || addedByRole[r] > maxTakeRole[r]) {
+                    return false;
+                }
             }
             int[] newAvail = avail.clone();
             for (int i = 0; i < take.length; i++) {
                 newAvail[i] -= take[i];
             }
-            return exists(order, teamIdx + 1, newAvail, classes, limits, budget, memo);
+            return exists(ctx, teamIdx + 1, newAvail, budget, memo);
         }
-        ClassInfo cls = classes.get(classIdx);
-        int maxTake = Math.min(avail[classIdx], placesLeft);
-        // Largest x first: greedily saturating each class before falling back to the next one finds a
-        // witness fast whenever there's slack, and still tries every x (just in a different order) when
-        // there isn't, so correctness is unaffected - only how quickly a witness (or the budget) is hit.
-        for (int x = maxTake; x >= 0; x--) {
-            int newCost = cost + x * cls.price();
-            if (newCost > team.pointsLeft()) {
-                continue; // this x costs too much; a smaller one might not
+
+        int r = ctx.classRole()[classIdx];
+        int price = ctx.classPrice()[classIdx];
+        int[] laterAvail = laterAvailByRole[classIdx];
+        TeamState team = ctx.order().get(teamIdx);
+        boolean alreadyOwned = team.ownedCategories().contains(new RolePrice(Role.values()[r], price));
+        int remTeamsTotal = ctx.order().size() - teamIdx;
+
+        int needMoreR = Math.max(0, minTakeRole[r] - addedByRole[r]);
+        int capMoreR = maxTakeRole[r] - addedByRole[r];
+        int minX = Math.max(0, needMoreR - laterAvail[r]);
+        if (avail[classIdx] == remTeamsTotal) {
+            // C-78: every remaining team must take 1 from this class or it cannot be fully placed.
+            minX = Math.max(minX, 1);
+        }
+        int maxX = alreadyOwned ? 0 : Math.min(1, Math.min(avail[classIdx], Math.min(placesLeft, capMoreR)));
+        if (price > 0) {
+            maxX = Math.min(maxX, (pointsLeft - cost) / price);
+        }
+
+        int otherLaterMax = 0;
+        int otherMinMore = 0;
+        for (int rr = 0; rr < ROLE_COUNT; rr++) {
+            if (rr == r) {
+                continue;
             }
-            RoleCounts newAdded = plusN(added, cls.role(), x);
-            if (newAdded.of(cls.role()) + team.counts().of(cls.role()) > limits.of(cls.role()).max()) {
-                continue; // this x breaks the role maximum; a smaller one might not
+            int moreNeed = Math.max(0, minTakeRole[rr] - addedByRole[rr]);
+            if (moreNeed > laterAvail[rr]) {
+                return false;
+            }
+            otherMinMore += moreNeed;
+            int moreCap = maxTakeRole[rr] - addedByRole[rr];
+            otherLaterMax += Math.min(laterAvail[rr], moreCap);
+        }
+        if (placesLeft > otherLaterMax + capMoreR) {
+            return false;
+        }
+        minX = Math.max(minX, placesLeft - otherLaterMax - laterAvail[r]);
+        maxX = Math.min(maxX, placesLeft - otherMinMore);
+        if (minX > maxX) {
+            return false;
+        }
+
+        int minLaterPrice = ctx.minLaterPrice()[classIdx];
+        // Largest x first: greedily saturating each class before falling back to the next one finds a
+        // witness fast whenever there's slack, and still tries every valid x when there isn't.
+        for (int x = maxX; x >= minX; x--) {
+            int newCost = cost + x * price;
+            int newPlacesLeft = placesLeft - x;
+            if (newPlacesLeft > 0 && newCost + (long) newPlacesLeft * minLaterPrice > pointsLeft) {
+                continue;
             }
             take[classIdx] = x;
-            if (fillTeam(team, limits, classes, avail, classIdx + 1, placesLeft - x, newCost, newAdded, take, order,
-                    teamIdx, budget, memo)) {
+            addedByRole[r] += x;
+            boolean ok = fillTeam(ctx, teamIdx, pointsLeft, avail, classIdx + 1, newPlacesLeft, newCost,
+                    addedByRole, take, minTakeRole, maxTakeRole, laterAvailByRole, budget, memo);
+            addedByRole[r] -= x;
+            if (ok) {
                 return true;
             }
         }
@@ -373,7 +550,8 @@ public final class AllocationSolver {
             return;
         }
         ClassInfo cls = classes.get(classIdx);
-        int maxTake = Math.min(avail[classIdx], placesLeft);
+        boolean alreadyOwned = team.ownedCategories().contains(new RolePrice(cls.role(), cls.price()));
+        int maxTake = alreadyOwned ? 0 : Math.min(1, Math.min(avail[classIdx], placesLeft));
         for (int x = 0; x <= maxTake; x++) {
             int newCost = cost + x * cls.price();
             if (newCost > team.pointsLeft()) {

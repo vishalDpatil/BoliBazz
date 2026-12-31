@@ -135,9 +135,9 @@ export function SetupPage() {
       >
         <div>
           <div className="muted" style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>
-            Tournament Configuration
+            Tournament Configuration{tournament.data?.name ? ` · ${tournament.data.name}` : ''}
           </div>
-          <h1 style={{ margin: '0.15rem 0 0.2rem' }}>{tournament.data?.name ?? 'Setup'}</h1>
+          <h2 style={{ margin: '0.15rem 0 0.2rem', fontSize: '1.2rem' }}>Settings &amp; Rules</h2>
           <p className="muted" style={{ margin: 0, fontSize: '0.9rem' }}>
             Configure teams, auction purse, match rules, and registration policies. Changes preview live below.
           </p>
@@ -255,10 +255,12 @@ export function SetupPage() {
           <details key={s.title} className="card" open={sectionErrorCount > 0}>
             <summary className="row spread" style={{ cursor: 'pointer', listStyle: 'none', fontWeight: 700, rowGap: '0.35rem' }}>
               <span style={{ fontSize: '1.05rem', minWidth: 0 }}>
-                {s.title}{' '}
-                <span className="muted" style={{ fontSize: '0.82rem', fontWeight: 400 }}>
-                  ({isAdvanced ? 'Optional · ' : ''}click to expand)
-                </span>
+                {s.title}
+                {isAdvanced && (
+                  <span className="muted" style={{ fontSize: '0.8rem', fontWeight: 500, marginLeft: '0.45rem', whiteSpace: 'nowrap' }}>
+                    Optional
+                  </span>
+                )}
               </span>
               <span className="row" style={{ gap: '0.4rem' }}>
                 {sectionErrorCount > 0 && <span className="status-pill bad">{sectionErrorCount} issue(s)</span>}
@@ -284,9 +286,7 @@ export function SetupPage() {
 
       <details className="card">
         <summary className="row spread" style={{ cursor: 'pointer', listStyle: 'none', fontWeight: 700 }}>
-          <span style={{ fontSize: '1.1rem' }}>
-            Price groups <span className="muted" style={{ fontSize: '0.85rem', fontWeight: 400 }}>(click to expand)</span>
-          </span>
+          <span style={{ fontSize: '1.05rem' }}>Price groups</span>
         </summary>
         <div style={{ marginTop: '0.85rem', paddingTop: '0.6rem', borderTop: '1px solid var(--line)' }}>
           <PriceGroupsCard tid={tid!} locked={locks.purse?.reason ?? (archived ? 'Archived' : undefined)} />

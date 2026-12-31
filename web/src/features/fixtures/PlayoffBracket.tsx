@@ -163,7 +163,7 @@ export function PlayoffBracket({ matches, mode, code, tid }: PlayoffBracketProps
                       )}
                     </div>
 
-                    {(m.date || m.time || m.court) && (
+                    {(m.date || m.time || m.court || (m.status === 'OFFICIAL' && 'manOfTheMatch' in m && m.manOfTheMatch)) && (
                       <div className="mc-bracket-meta">
                         {m.date && (
                           <span className="mc-meta-chip mc-mono">
@@ -173,6 +173,11 @@ export function PlayoffBracket({ matches, mode, code, tid }: PlayoffBracketProps
                         )}
                         {!m.date && m.time && <span className="mc-meta-chip mc-mono">{m.time}</span>}
                         {m.court && <span className="mc-meta-chip">{m.court}</span>}
+                        {m.status === 'OFFICIAL' && 'manOfTheMatch' in m && m.manOfTheMatch && (
+                          <span className="mc-meta-chip">
+                            MoM: <strong>{m.manOfTheMatch.playerName}</strong>
+                          </span>
+                        )}
                       </div>
                     )}
 

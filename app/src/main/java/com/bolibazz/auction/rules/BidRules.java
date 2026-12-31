@@ -1,5 +1,6 @@
 package com.bolibazz.auction.rules;
 
+import com.bolibazz.auction.rules.AuctionState.RolePrice;
 import com.bolibazz.auction.rules.AuctionState.TeamState;
 import com.bolibazz.registration.rules.PoolFeasibilityChecker.Limits;
 import com.bolibazz.registration.rules.PoolFeasibilityChecker.Role;
@@ -25,6 +26,15 @@ public final class BidRules {
 
     /** BR-AUC-04 (AC-AUC-05): squad places, then role maximum, then purse, in that order. */
     public static Optional<Violation> teamFit(TeamState team, Role role, int amount, Limits limits) {
+        return teamFitInternal(team, role, null, amount, limits);
+    }
+
+    /** BR-AUC-04 / C-78: squad places, role maximum, (role, basePrice) uniqueness, then purse. */
+    public static Optional<Violation> teamFit(TeamState team, Role role, int basePrice, int amount, Limits limits) {
+        return teamFitInternal(team, role, basePrice, amount, limits);
+    }
+
+    private static Optional<Violation> teamFitInternal(TeamState team, Role role, Integer basePrice, int amount, Limits limits) {
         int placesLeft = limits.squadSize() - team.counts().total();
         if (placesLeft == 0) {
             return Optional.of(new Violation("teamId", "TEAM_FULL",
@@ -38,6 +48,11 @@ public final class BidRules {
                     team.name() + " already have " + roleCount + " " + plural(role) + " (maximum " + roleMax + ").",
                     Map.of("role", role.name(), "count", roleCount, "max", roleMax)));
         }
+        if (basePrice != null && team.ownedCategories().contains(new RolePrice(role, basePrice))) {
+            return Optional.of(new Violation("teamId", "CATEGORY_PRICE_TAKEN",
+                    team.name() + " already bought a " + singular(role) + " at base price ₹" + basePrice + ".",
+                    Map.of("role", role.name(), "basePrice", basePrice)));
+        }
         if (amount > team.pointsLeft()) {
             return Optional.of(new Violation("amount", "PURSE_EXCEEDED",
                     team.name() + " have only " + team.pointsLeft() + " points.", Map.of("pointsLeft", team.pointsLeft())));
@@ -45,11 +60,21 @@ public final class BidRules {
         return Optional.empty();
     }
 
+    private static String singular(Role role) {
+        return switch (role) {
+            case BATSMAN -> "Batsman";
+            case BOWLER -> "Bowler";
+            case ALL_ROUNDER -> "All-rounder";
+            case FIELDER -> "Fielder";
+        };
+    }
+
     private static String plural(Role role) {
         return switch (role) {
             case BATSMAN -> "Batsmen";
             case BOWLER -> "Bowlers";
             case ALL_ROUNDER -> "All-rounders";
+            case FIELDER -> "Fielders";
         };
     }
 }
