@@ -78,6 +78,9 @@ public final class AuctionDtos {
     public record AuctionTopupRequest(UUID teamId) {
     }
 
+    public record AuctionNextRequest(String role, Integer basePrice) {
+    }
+
     public record ResetAuctionRequest(String reason, String confirmText) {
     }
 }

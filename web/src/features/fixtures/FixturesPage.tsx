@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, api, type MatchView, type RegenerateResult, type RulesView, type Team } from '../../api';
 import { QueryErrorNotice, TeamBadge } from '../../shared/ui/components';
+import { ManOfTheMatchModal, markMomPopupDismissed } from '../scoring/ManOfTheMatchModal';
 import { ChampionsWall } from './ChampionsWall';
 import { PlayoffBracket } from './PlayoffBracket';
 import { STAGE_LABEL, STATUS_LABEL } from './shared';
@@ -20,6 +21,27 @@ export function FixturesPage() {
   const teams = useQuery({ queryKey: ['teams', tid], queryFn: () => api<Team[]>(`/api/v1/tournaments/${tid}/teams`) });
   const teamLogos = new Map((teams.data ?? []).map((t) => [t.id, t.logoUrl]));
   const [walkoverMatch, setWalkoverMatch] = useState<MatchView | null>(null);
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'LIVE' | 'UPCOMING' | 'OFFICIAL'>('ALL');
+  const [momMatch, setMomMatch] = useState<MatchView | null>(null);
+  const seenStatusesRef = useRef<Map<string, string> | null>(null);
+
+  useEffect(() => {
+    const list = fixtures.data;
+    if (!list) return;
+    if (seenStatusesRef.current === null) {
+      seenStatusesRef.current = new Map(list.map((m) => [m.id, m.status]));
+      return;
+    }
+    const prev = seenStatusesRef.current;
+    for (const m of list) {
+      const prevStatus = prev.get(m.id);
+      if (prevStatus && prevStatus !== 'OFFICIAL' && m.status === 'OFFICIAL' && m.manOfTheMatch) {
+        setMomMatch(m);
+        break;
+      }
+    }
+    seenStatusesRef.current = new Map(list.map((m) => [m.id, m.status]));
+  }, [fixtures.data]);
   const [confirmRegen, setConfirmRegen] = useState(false);
   const [impact, setImpact] = useState<{ added: number; removed: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +93,18 @@ export function FixturesPage() {
   }
 
   const matches = fixtures.data;
-  const groups = groupByStageAndRound(matches);
+  const liveMatches = matches.filter((m) => m.status === 'LIVE' || m.status === 'SUPER_OVER' || m.status === 'SUSPENDED' || m.status === 'INNINGS2_SUSPENDED');
+  const awaitingMatches = matches.filter((m) => m.status === 'AWAITING_CONFIRMATION' || m.status === 'RETURNED');
+  const upcomingMatches = matches.filter((m) => m.status === 'SCHEDULED' || m.status === 'LINEUPS_SET');
+  const officialMatches = matches.filter((m) => m.status === 'OFFICIAL' || m.status === 'WALKOVER' || m.status === 'ABANDONED_BOTH_ABSENT' || m.status === 'UNDER_CORRECTION');
+  const filteredMatches = statusFilter === 'LIVE'
+    ? [...liveMatches, ...awaitingMatches]
+    : statusFilter === 'UPCOMING'
+      ? upcomingMatches
+      : statusFilter === 'OFFICIAL'
+        ? officialMatches
+        : matches;
+  const groups = groupByStageAndRound(filteredMatches);
   const format = rules.data?.rules.format;
   const anyStarted = matches.some((m) => m.status !== 'SCHEDULED');
 
@@ -109,9 +142,36 @@ export function FixturesPage() {
         finalLink={(matchId) => ({ to: `/t/${tid}/matches/${matchId}/scoring`, label: 'Final Scorecard' })}
       />
 
+      {matches.length > 0 && (
+        <div className="mc-tab-bar" role="tablist" aria-label="Filter fixtures by status" style={{ marginBottom: '0.85rem', flexWrap: 'wrap' }}>
+          {([
+            ['ALL', `All (${matches.length})`],
+            ['LIVE', `Live / Review (${liveMatches.length + awaitingMatches.length})`],
+            ['UPCOMING', `Upcoming (${upcomingMatches.length})`],
+            ['OFFICIAL', `Official (${officialMatches.length})`],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === key}
+              className={`mc-tab-btn${statusFilter === key ? ' active' : ''}`}
+              onClick={() => setStatusFilter(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {matches.length === 0 && (
         <div className="card">
           <p className="muted" style={{ margin: 0 }}>No fixtures yet. Use Regenerate fixtures to create them.</p>
+        </div>
+      )}
+      {matches.length > 0 && filteredMatches.length === 0 && (
+        <div className="card">
+          <p className="muted" style={{ margin: 0 }}>No matches in this filter right now.</p>
         </div>
       )}
 
@@ -131,7 +191,7 @@ export function FixturesPage() {
               </div>
               <ul className="mc-fixture-list">
                 {rows.map((m) => (
-                  <FixtureRow key={m.id} tid={tid!} match={m} allMatches={matches} teamLogos={teamLogos} onSave={saveSchedule} onWalkover={() => setWalkoverMatch(m)} />
+                  <FixtureRow key={m.id} tid={tid!} match={m} allMatches={matches} teamLogos={teamLogos} onSave={saveSchedule} onWalkover={() => setWalkoverMatch(m)} onShowMom={() => setMomMatch(m)} />
                 ))}
               </ul>
             </div>
@@ -141,6 +201,18 @@ export function FixturesPage() {
 
       {walkoverMatch && (
         <WalkoverDialog tid={tid!} match={walkoverMatch} onDone={onWalkoverDone} onCancel={() => setWalkoverMatch(null)} />
+      )}
+      {momMatch && momMatch.manOfTheMatch && (
+        <ManOfTheMatchModal
+          mom={momMatch.manOfTheMatch}
+          matchTitle={`${momMatch.homeTeam?.name ?? momMatch.homePlaceholder ?? 'TBD'} v ${momMatch.awayTeam?.name ?? momMatch.awayPlaceholder ?? 'TBD'}`}
+          winnerName={momMatch.winnerTeam?.name ?? null}
+          posterUrl={tid ? `/api/v1/tournaments/${tid}/exports/cards/matches/${momMatch.id}/mom.png` : null}
+          onClose={() => {
+            markMomPopupDismissed(momMatch.id);
+            setMomMatch(null);
+          }}
+        />
       )}
     </div>
   );
@@ -165,10 +237,11 @@ function groupByStageAndRound(matches: MatchView[]): [string, [number | string, 
   });
 }
 
-function FixtureRow({ tid, match, allMatches, teamLogos, onSave, onWalkover }: {
+function FixtureRow({ tid, match, allMatches, teamLogos, onSave, onWalkover, onShowMom }: {
   tid: string; match: MatchView; allMatches: MatchView[]; teamLogos: Map<string, string | null>;
   onSave: (m: MatchView, date: string, time: string, court: string, reason: string, move: string) => void;
   onWalkover: () => void;
+  onShowMom: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [date, setDate] = useState(match.date ?? '');
@@ -194,12 +267,25 @@ function FixtureRow({ tid, match, allMatches, teamLogos, onSave, onWalkover }: {
         (other.court ?? '').trim().toLowerCase() === normalizedCourt)
     : undefined;
 
+  const isLive = match.status === 'LIVE' || match.status === 'SUPER_OVER';
+  const isAwaiting = match.status === 'AWAITING_CONFIRMATION' || match.status === 'RETURNED';
+  const isOfficial = match.status === 'OFFICIAL';
+  const accentColor = isLive
+    ? '#22c55e'
+    : isAwaiting
+      ? '#f59e0b'
+      : isOfficial
+        ? 'var(--navy, #0f172a)'
+        : match.status === 'WALKOVER' || match.status === 'ABANDONED_BOTH_ABSENT'
+          ? '#ef4444'
+          : 'transparent';
+
   return (
-    <li className="mc-fixture-item">
+    <li className="mc-fixture-item" style={{ borderLeft: `4px solid ${accentColor}` }}>
       <div className="mc-fixture-head">
         <div className="mc-matchup">
           {match.matchOrder != null && (
-            <span className="mc-meta-chip mc-mono" style={{ fontWeight: 800 }}>M{match.matchOrder}</span>
+            <span className="mc-mono muted" style={{ fontSize: '0.82rem', fontWeight: 800, minWidth: '2rem' }}>M{match.matchOrder}</span>
           )}
           <TeamBadge shortCode={initials(home)} logoUrl={match.homeTeam ? (teamLogos.get(match.homeTeam.teamId) ?? null) : null} size="sm" />
           <strong>{home}</strong>
@@ -210,19 +296,44 @@ function FixtureRow({ tid, match, allMatches, teamLogos, onSave, onWalkover }: {
         <div className="row" style={{ gap: '0.4rem' }}>
           {match.rescheduled && <span className="status-pill warn">Rescheduled</span>}
           <span className={`status-pill ${statusTone}`}>
-            {(match.status === 'LIVE' || match.status === 'SUPER_OVER') && <span className="live-dot" aria-hidden />}
+            {isLive && <span className="live-dot" aria-hidden />}
             {MATCH_STATUS_LABEL[match.status] ?? STATUS_LABEL[match.status] ?? match.status}
           </span>
         </div>
       </div>
 
-      <div className="mc-meta-row">
-        {match.date && <span className="mc-meta-chip mc-mono">{match.date}{match.time ? ` · ${match.time}` : ''}</span>}
-        {!match.date && match.time && <span className="mc-meta-chip mc-mono">{match.time}</span>}
-        {match.court && <span className="mc-meta-chip">{match.court}</span>}
-        {match.rescheduleReason && <span className="mc-meta-chip">Rescheduled: {match.rescheduleReason}</span>}
+      <div className="mc-meta-row" style={{ gap: '0.6rem' }}>
+        {match.date && <span className="mc-mono muted">{match.date}{match.time ? ` · ${match.time}` : ''}</span>}
+        {!match.date && match.time && <span className="mc-mono muted">{match.time}</span>}
+        {match.court && <span className="muted">· {match.court}</span>}
+        {match.rescheduleReason && <span className="muted">· Rescheduled: {match.rescheduleReason}</span>}
+        {match.walkoverReason && <span className="muted">· {match.walkoverReason}</span>}
         {match.winnerTeam && <span className="status-pill ok">Winner: {match.winnerTeam.name}</span>}
-        {match.walkoverReason && <span className="mc-meta-chip">{match.walkoverReason}</span>}
+        {match.status === 'OFFICIAL' && match.manOfTheMatch && (
+          <button
+            type="button"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              cursor: 'pointer',
+              padding: '0.18rem 0.55rem',
+              borderRadius: '999px',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              background: 'rgba(251, 191, 36, 0.16)',
+              border: '1px solid var(--gold, #fbbf24)',
+              color: 'inherit',
+            }}
+            title={`${match.manOfTheMatch.runs}r, ${match.manOfTheMatch.wickets}w, ${match.manOfTheMatch.dots}d (${match.manOfTheMatch.mvpPoints} pts)`}
+            onClick={onShowMom}
+          >
+            {match.manOfTheMatch.photoUrl && (
+              <img src={match.manOfTheMatch.photoUrl} alt="" width={18} height={18} style={{ width: 18, height: 18, borderRadius: '50%', objectFit: 'cover' }} />
+            )}
+            MoM: <strong>{match.manOfTheMatch.playerName}</strong>
+          </button>
+        )}
         {match.repeatBowlerTeam && <span className="status-pill warn">{match.repeatBowlerTeam.name} need a repeat bowler</span>}
       </div>
 

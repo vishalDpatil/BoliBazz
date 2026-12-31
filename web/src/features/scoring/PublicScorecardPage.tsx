@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import {
@@ -18,6 +18,7 @@ import {
   deliveryChipLabel,
   deliveryChipTone,
   deliveryCommentary,
+  formatDeliveryOver,
 } from './cricbuzzStats';
 import {
   BattingTable,
@@ -28,6 +29,7 @@ import {
   resolveInningsTeamIds,
 } from './ScorecardPanels';
 import { OfficialWinner } from './OfficialWinner';
+import { ManOfTheMatchModal, isMomPopupDismissed, markMomPopupDismissed } from './ManOfTheMatchModal';
 import './match-center.css';
 
 /**
@@ -38,6 +40,8 @@ export function PublicScorecardPage() {
   const { code, matchId } = useParams();
   const commentaryOnly = useLocation().pathname.endsWith("/commentary");
   const [inningsTab, setInningsTab] = useState<'all' | '1' | '2'>('all');
+  const [momPopupOpen, setMomPopupOpen] = useState(false);
+  const [showRunProgression, setShowRunProgression] = useState(false);
   const enc = encodeURIComponent(code ?? '');
   const base = `/api/v1/viewer/${enc}/matches/${matchId}/scoring`;
   const scoring = useQuery({
@@ -45,6 +49,12 @@ export function PublicScorecardPage() {
     queryFn: () => api<PublicMatchScoringView>(base),
     refetchInterval: 5_000,
   });
+  useEffect(() => {
+    const m = scoring.data;
+    if (m?.status === 'OFFICIAL' && m.topPerformer && matchId && !isMomPopupDismissed(matchId)) {
+      setMomPopupOpen(true);
+    }
+  }, [scoring.data?.status, scoring.data?.topPerformer, matchId]);
   const deliveries = useQuery({
     queryKey: ['public-deliveries', base],
     queryFn: () => api<DeliveryView[]>(`${base}/deliveries`),
@@ -123,32 +133,37 @@ export function PublicScorecardPage() {
   });
 
   const scorecardUrl = `/v/${enc}/matches/${matchId}`;
+  const commentaryList = allDeliveries
+    .filter((d) => inningsTab === 'all' || d.innings === inningsTab)
+    .slice()
+    .reverse();
   const commentary = (
     <section className="card">
-      <h2>Ball history</h2>
+      <div className="mc-section-head">
+        <h2>Ball history</h2>
+        {!commentaryOnly && (
+          <Link className="button secondary sm" to={scorecardUrl + '/commentary'}>Open match commentary</Link>
+        )}
+      </div>
       <ul className="teamlist">
-        {allDeliveries
-          .filter((d) => inningsTab === 'all' || d.innings === inningsTab)
-          .slice()
-          .reverse()
-          .map((d) => {
-            const tone = deliveryChipTone(d);
-            return (
-              <li key={d.id} style={d.voided ? { opacity: 0.55 } : undefined}>
-                <span className={`ball-chip${tone ? ` ${tone}` : ''}`} style={{ minWidth: 34, height: 34, fontSize: '0.8rem' }}>
-                  {deliveryChipLabel(d)}
-                </span>
-                <span className="flex-1">
-                  <span className="mc-mono" style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
-                    Inn {d.innings} · {d.overNumber}.{d.ballInOver}
-                  </span>{' '}
-                  <strong>{deliveryCommentary(d)}</strong>
-                  {d.voided && <span className="status-pill bad" style={{ marginLeft: '0.4rem' }}>VOIDED</span>}
-                </span>
-              </li>
-            );
-          })}
-        {allDeliveries.filter((d) => inningsTab === 'all' || d.innings === inningsTab).length === 0 && (
+        {commentaryList.map((d) => {
+          const tone = deliveryChipTone(d);
+          return (
+            <li key={d.id} style={d.voided ? { opacity: 0.55 } : undefined}>
+              <span className={`ball-chip${tone ? ` ${tone}` : ''}`} style={{ minWidth: 34, height: 34, fontSize: '0.8rem' }}>
+                {deliveryChipLabel(d)}
+              </span>
+              <span className="flex-1">
+                <span className="mc-mono" style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
+                  Inn {d.innings} · {formatDeliveryOver(d)}
+                </span>{' '}
+                <strong>{deliveryCommentary(d)}</strong>
+                {d.voided && <span className="status-pill bad" style={{ marginLeft: '0.4rem' }}>VOIDED</span>}
+              </span>
+            </li>
+          );
+        })}
+        {commentaryList.length === 0 && (
           <li className="muted">No balls recorded in this innings yet.</li>
         )}
       </ul>
@@ -169,33 +184,27 @@ export function PublicScorecardPage() {
 
   return (
     <div className="viewer-screen public-scorecard-screen">
-      <div className="mc-page-header">
-        <div>
-          <p className="mc-eyebrow">Match Center · Live Scorecard</p>
-          <h1 className="mc-display" style={{ margin: 0 }}>
-            {match.homeTeamName && match.awayTeamName
-              ? `${match.homeTeamName} v ${match.awayTeamName}`
-              : 'Live scorecard'}
-          </h1>
+      <section className="mc-scorebug mc-scorebug-unified">
+        <div className="mc-scorebug-header">
+          <div style={{ minWidth: 0 }}>
+            <p className="mc-eyebrow">Match Center · Live Scorecard</p>
+            <h1 className="mc-display mc-matchup-title">
+              {match.homeTeamName && match.awayTeamName
+                ? `${match.homeTeamName} v ${match.awayTeamName}`
+                : 'Live scorecard'}
+            </h1>
+          </div>
+          <Link className="button secondary sm mc-back-link" to={`/v/${enc}/fixtures`}>← Fixtures</Link>
         </div>
-        <div className="row" style={{ gap: '0.45rem' }}>
-          <Link className="button secondary sm" to={`/v/${enc}/fixtures`}>← Fixtures</Link>
-          <Link className="button secondary sm" to={`/v/${enc}/big-screen?matchId=${matchId}`}>Big screen</Link>
-        </div>
-      </div>
 
-      <section className="mc-scorebug">
         <div className="mc-scorebug-top">
-          <div className="row">
-            <span className={`status-pill ${isLive || match.status === 'OFFICIAL' ? 'ok' : 'warn'}`}>
+          <div className="mc-status-group">
+            <span className={`status-pill ${isLive ? 'live' : match.status === 'OFFICIAL' ? 'ok' : 'warn'}`}>
               {isLive && <span className="live-dot" aria-hidden />}
               {MATCH_STATUS_LABEL[match.status] ?? match.status}
             </span>
             {inningsLabel(match.currentInnings) && (
               <span className="mc-meta-chip">{inningsLabel(match.currentInnings)}</span>
-            )}
-            {match.battingTeamName && (
-              <span className="mc-meta-chip">{match.battingTeamName} batting</span>
             )}
           </div>
           <div className="mc-score-rates">
@@ -204,6 +213,14 @@ export function PublicScorecardPage() {
             {match.target != null && <span className="mc-rate-chip target">Target <strong>{match.target}</strong></span>}
           </div>
         </div>
+
+        {(match.battingTeamName || match.bowlingTeamName) && (
+          <p className="mc-innings-context">
+            {match.battingTeamName && <><strong>{match.battingTeamName}</strong> batting</>}
+            {match.battingTeamName && match.bowlingTeamName && ' · '}
+            {match.bowlingTeamName && <>{match.bowlingTeamName} bowling</>}
+          </p>
+        )}
 
         {match.status === 'OFFICIAL' && code && matchId && <OfficialWinner code={code} matchId={matchId} />}
         {match.statusMessage && <p className="alert warn">{match.statusMessage}</p>}
@@ -241,39 +258,35 @@ export function PublicScorecardPage() {
           <div className="mc-crease-strip" style={{ marginTop: '0.65rem' }}>
             <div className="mc-crease-item">
               <span className="mc-crease-label">Striker *</span>
-              <span className="mc-crease-val">
-                {match.strikerName || '—'}
+              <span className={`mc-crease-val${!match.strikerName ? ' is-pending' : ''}`}>
+                {match.strikerName || 'New batter due'}
                 {strikerLine && <span className="mc-mono muted" style={{ fontSize: '0.78rem', marginLeft: '0.3rem' }}>{strikerLine.runs} ({strikerLine.ballsFaced})</span>}
               </span>
             </div>
             <div className="mc-crease-item">
               <span className="mc-crease-label">Non-striker</span>
-              <span className="mc-crease-val">
-                {match.nonStrikerName || '—'}
+              <span className={`mc-crease-val${!match.nonStrikerName ? ' is-pending' : ''}`}>
+                {match.nonStrikerName || 'New batter due'}
                 {nonStrikerLine && <span className="mc-mono muted" style={{ fontSize: '0.78rem', marginLeft: '0.3rem' }}>{nonStrikerLine.runs} ({nonStrikerLine.ballsFaced})</span>}
               </span>
             </div>
             <div className="mc-crease-item">
               <span className="mc-crease-label">Bowler</span>
-              <span className="mc-crease-val">
-                {match.bowlerName || '—'}
+              <span className={`mc-crease-val${!match.bowlerName ? ' is-pending' : ''}`}>
+                {match.bowlerName || 'Next bowler due'}
                 {bowlerLine && <span className="mc-mono muted" style={{ fontSize: '0.78rem', marginLeft: '0.3rem' }}>{bowlerLine.wickets}-{bowlerLine.runsConceded} ({oversDisplay(bowlerLine.legalBalls)})</span>}
               </span>
             </div>
           </div>
         )}
         {allDeliveries.some((d) => !d.voided && d.innings === activeInn) && (
-          <div className="row" style={{ gap: '0.65rem', flexWrap: 'wrap', marginTop: '0.55rem', fontSize: '0.82rem' }}>
+          <div className="mc-meta-strip">
             <span className="mc-meta-chip mc-mono">P’ship: <strong>{partnership.runs} ({partnership.balls})</strong></span>
             {partnership.lastWicket && (
               <span className="mc-meta-chip">
-                Last wkt: <strong>{partnership.lastWicket.batterName}</strong> ({partnership.lastWicket.wicketNumber}-{partnership.lastWicket.score}, {partnership.lastWicket.overText} ov)
+                Last wkt: <strong>{partnership.lastWicket.batterName}</strong> ({partnership.lastWicket.score}-{partnership.lastWicket.wicketNumber}, {partnership.lastWicket.overText} ov)
               </span>
             )}
-          </div>
-        )}
-        {overSummaries.length > 0 && (
-          <div className="row" style={{ gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
             {overSummaries.map((ov) => (
               <span key={ov.overNumber} className="mc-meta-chip mc-mono" style={{ fontSize: '0.76rem' }}>
                 Ov {ov.overNumber}: <strong>{ov.runs}</strong>r{ov.wickets > 0 ? ` (${ov.wickets}w)` : ''}
@@ -282,20 +295,27 @@ export function PublicScorecardPage() {
           </div>
         )}
         {match.freeHitPending && <p className="alert warn" style={{ marginTop: '0.6rem', marginBottom: 0 }}>Free hit</p>}
-        {match.lastSixBalls.length > 0 && (
-          <div className="ball-strip" style={{ justifyContent: 'flex-start' }}>
-            {match.lastSixBalls.map((b, i) => (
-              <span key={i} className={`ball-chip${b === 'W' ? ' wicket' : (b.startsWith('NB') || b.startsWith('WD') ? ' extra' : '')}`}>
-                {b}
-              </span>
-            ))}
-          </div>
-        )}
+        {match.lastSixBalls.length > 0 && (() => {
+          const recentFive = match.lastSixBalls.slice(-5);
+          return (
+            <div className="ball-strip" style={{ justifyContent: 'flex-start' }} aria-label="Recent five deliveries">
+              {recentFive.map((b, i) => {
+                const isLatest = i === recentFive.length - 1;
+                return (
+                  <span
+                    key={i}
+                    className={`ball-chip${b === 'W' ? ' wicket' : (b.startsWith('NB') || b.startsWith('WD') ? ' extra' : '')}`}
+                    title={isLatest ? 'Latest delivery' : undefined}
+                    style={isLatest ? { outline: '2px solid var(--gold, #fbbf24)', outlineOffset: '2px', fontWeight: 800 } : undefined}
+                  >
+                    {b}
+                  </span>
+                );
+              })}
+            </div>
+          );
+        })()}
       </section>
-
-      {deliveries.data && deliveries.data.some((d) => !d.voided && (d.innings === '1' || d.innings === '2')) && (
-        <MomentumSparkline deliveries={deliveries.data} inn1Name={inn1TeamName} inn2Name={inn2TeamName} />
-      )}
 
       {match.topPerformer && (
         <section className="mc-cap-card gold" aria-label="Man of the Match">
@@ -338,70 +358,100 @@ export function PublicScorecardPage() {
             <div className="mc-cap-stat" style={{ color: 'var(--amber, #fbbf24)' }}>
               {match.topPerformer.mvpPoints} <span style={{ fontSize: '0.9rem', color: 'var(--muted)' }}>MVP pts</span>
             </div>
-            {match.status === 'OFFICIAL' && code && matchId && (
-              <a
-                className="button secondary sm"
-                style={{ marginTop: '0.4rem' }}
-                href={`/api/v1/viewer/${enc}/exports/cards/matches/${matchId}/mom.png`}
-                download="man-of-the-match.png"
-              >
-                Instagram card (PNG)
-              </a>
-            )}
+            <div className="row" style={{ justifyContent: 'flex-end', gap: '0.4rem', marginTop: '0.4rem', flexWrap: 'wrap' }}>
+              <button type="button" className="secondary sm" onClick={() => setMomPopupOpen(true)}>
+                View popup
+              </button>
+              {match.status === 'OFFICIAL' && code && matchId && (
+                <a
+                  className="button secondary sm"
+                  href={`/api/v1/viewer/${enc}/exports/cards/matches/${matchId}/mom.png`}
+                  download="man-of-the-match.png"
+                >
+                  Instagram card (PNG)
+                </a>
+              )}
+            </div>
           </div>
         </section>
+      )}
+      {momPopupOpen && match.status === 'OFFICIAL' && match.topPerformer && (
+        <ManOfTheMatchModal
+          mom={match.topPerformer}
+          matchTitle={match.homeTeamName && match.awayTeamName ? `${match.homeTeamName} v ${match.awayTeamName}` : null}
+          posterUrl={code && matchId ? `/api/v1/viewer/${enc}/exports/cards/matches/${matchId}/mom.png` : null}
+          onClose={() => {
+            if (matchId) markMomPopupDismissed(matchId);
+            setMomPopupOpen(false);
+          }}
+        />
       )}
 
       {hasAnyCard && canSplitInnings ? (
         <section aria-label="Innings scorecards">
-          <div className="mc-tab-bar" role="tablist" aria-label="Innings filter">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={inningsTab === 'all'}
-              className={`mc-tab-btn${inningsTab === 'all' ? ' active' : ''}`}
-              onClick={() => setInningsTab('all')}
-            >
-              All
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={inningsTab === '1'}
-              className={`mc-tab-btn${inningsTab === '1' ? ' active' : ''}`}
-              onClick={() => setInningsTab('1')}
-            >
-              1st Innings{inn1TeamName ? ` · ${inn1TeamName}` : ''}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={inningsTab === '2'}
-              className={`mc-tab-btn${inningsTab === '2' ? ' active' : ''}`}
-              onClick={() => setInningsTab('2')}
-              disabled={!hasInn2Data && match.currentInnings === '1'}
-            >
-              2nd Innings{inn2TeamName ? ` · ${inn2TeamName}` : ''}
-            </button>
+          <div className="mc-scorecard-toolbar">
+            <div className="mc-tab-bar" role="tablist" aria-label="Innings filter">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={inningsTab === 'all'}
+                className={`mc-tab-btn${inningsTab === 'all' ? ' active' : ''}`}
+                onClick={() => setInningsTab('all')}
+              >
+                All
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={inningsTab === '1'}
+                className={`mc-tab-btn${inningsTab === '1' ? ' active' : ''}`}
+                onClick={() => setInningsTab('1')}
+              >
+                1st Innings{inn1TeamName ? ` · ${inn1TeamName}` : ''}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={inningsTab === '2'}
+                className={`mc-tab-btn${inningsTab === '2' ? ' active' : ''}`}
+                onClick={() => setInningsTab('2')}
+                disabled={!hasInn2Data && match.currentInnings === '1'}
+              >
+                2nd Innings{inn2TeamName ? ` · ${inn2TeamName}` : ''}
+              </button>
+            </div>
+            {deliveries.data && deliveries.data.some((d) => !d.voided && (d.innings === '1' || d.innings === '2')) && (
+              <button
+                type="button"
+                className="secondary sm mc-progression-btn"
+                aria-expanded={showRunProgression}
+                onClick={() => setShowRunProgression((v) => !v)}
+              >
+                {showRunProgression ? 'Hide run progression ▴' : 'Show run progression ▾'}
+              </button>
+            )}
           </div>
+          {showRunProgression && deliveries.data && (
+            <div style={{ marginBottom: '0.75rem' }}>
+              <MomentumSparkline deliveries={deliveries.data} inn1Name={inn1TeamName} inn2Name={inn2TeamName} />
+            </div>
+          )}
 
           {(inningsTab === 'all' || inningsTab === '1') && (inn1Batting.length > 0 || inn1Bowling.length > 0) && (
-            <>
-              <InningsCard
-                inningsLabelText="1st Innings"
-                battingTeamName={inn1TeamName}
-                bowlingTeamName={inn2TeamName}
-                scoreText={
-                  hasInn1 && inn1Summary
-                    ? `${inn1Summary.totalRuns}/${inn1Summary.wickets} (${oversDisplay(inn1Summary.legalBalls)} ov)`
-                    : (match.currentInnings === '1' && match.score
-                      ? `${match.score.runs}/${match.score.wickets} (${oversDisplay(match.score.legalBalls)} ov)`
-                      : null)
-                }
-                batting={inn1Batting}
-                bowling={inn1Bowling}
-              />
-              <div className="card" style={{ padding: '0.65rem 0.9rem', marginTop: '-0.4rem' }}>
+            <InningsCard
+              inningsLabelText="1st Innings"
+              battingTeamName={inn1TeamName}
+              bowlingTeamName={inn2TeamName}
+              scoreText={
+                hasInn1 && inn1Summary
+                  ? `${inn1Summary.totalRuns}/${inn1Summary.wickets} (${oversDisplay(inn1Summary.legalBalls)} ov)`
+                  : (match.currentInnings === '1' && match.score
+                    ? `${match.score.runs}/${match.score.wickets} (${oversDisplay(match.score.legalBalls)} ov)`
+                    : null)
+              }
+              batting={inn1Batting}
+              bowling={inn1Bowling}
+              footer={
                 <p style={{ margin: 0, fontSize: '0.84rem' }}>
                   <strong>Extras:</strong> <span className="mc-mono">{inn1Extras.label}</span>
                   {inn1Fow.length > 0 && (
@@ -414,28 +464,26 @@ export function PublicScorecardPage() {
                     </>
                   )}
                 </p>
-              </div>
-            </>
+              }
+            />
           )}
 
           {(inningsTab === 'all' || inningsTab === '2') && (hasInn2Data || inningsTab === '2') && (
             hasInn2Data ? (
-              <>
-                <InningsCard
-                  inningsLabelText="2nd Innings"
-                  battingTeamName={inn2TeamName}
-                  bowlingTeamName={inn1TeamName}
-                  scoreText={
-                    match.currentInnings === '2' && match.score
-                      ? `${match.score.runs}/${match.score.wickets} (${oversDisplay(match.score.legalBalls)} ov)`
-                      : (inn2Summary && inn2Summary.points.length > 1
-                        ? `${inn2Summary.totalRuns}/${inn2Summary.wickets} (${oversDisplay(inn2Summary.legalBalls)} ov)`
-                        : null)
-                  }
-                  batting={inn2Batting}
-                  bowling={inn2Bowling}
-                />
-                <div className="card" style={{ padding: '0.65rem 0.9rem', marginTop: '-0.4rem' }}>
+              <InningsCard
+                inningsLabelText="2nd Innings"
+                battingTeamName={inn2TeamName}
+                bowlingTeamName={inn1TeamName}
+                scoreText={
+                  match.currentInnings === '2' && match.score
+                    ? `${match.score.runs}/${match.score.wickets} (${oversDisplay(match.score.legalBalls)} ov)`
+                    : (inn2Summary && inn2Summary.points.length > 1
+                      ? `${inn2Summary.totalRuns}/${inn2Summary.wickets} (${oversDisplay(inn2Summary.legalBalls)} ov)`
+                      : null)
+                }
+                batting={inn2Batting}
+                bowling={inn2Bowling}
+                footer={
                   <p style={{ margin: 0, fontSize: '0.84rem' }}>
                     <strong>Extras:</strong> <span className="mc-mono">{inn2Extras.label}</span>
                     {inn2Fow.length > 0 && (
@@ -448,8 +496,8 @@ export function PublicScorecardPage() {
                       </>
                     )}
                   </p>
-                </div>
-              </>
+                }
+              />
             ) : (
               <div className="mc-innings-card">
                 <p className="muted" style={{ margin: 0 }}>2nd innings hasn't started yet.</p>
@@ -459,6 +507,23 @@ export function PublicScorecardPage() {
         </section>
       ) : (
         <>
+          {deliveries.data && deliveries.data.some((d) => !d.voided && (d.innings === '1' || d.innings === '2')) && (
+            <div style={{ marginBottom: '0.75rem' }}>
+              <button
+                type="button"
+                className="secondary sm mc-progression-btn"
+                aria-expanded={showRunProgression}
+                onClick={() => setShowRunProgression((v) => !v)}
+              >
+                {showRunProgression ? 'Hide run progression ▴' : 'Show run progression ▾'}
+              </button>
+              {showRunProgression && (
+                <div style={{ marginTop: '0.5rem' }}>
+                  <MomentumSparkline deliveries={deliveries.data} inn1Name={inn1TeamName} inn2Name={inn2TeamName} />
+                </div>
+              )}
+            </div>
+          )}
           {match.battingCard.length > 0 && (
             <section className="card table-scroll">
               <h2 style={{ marginTop: 0 }}>Batting</h2>
@@ -474,7 +539,6 @@ export function PublicScorecardPage() {
         </>
       )}
 
-      <p><Link className="button secondary" to={scorecardUrl + "/commentary"}>Open match commentary</Link></p>
       {commentary}
 
       <h2>Standings</h2>

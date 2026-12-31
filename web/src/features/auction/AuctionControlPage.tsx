@@ -6,7 +6,7 @@ import { ApiError, api, newKey, submitMultipart, upload, type AuctionCloseResult
 import { QueryErrorNotice, TeamBadge } from '../../shared/ui/components';
 import { BLOCKED_LABEL, ROLE_LABEL } from './shared';
 import { PlayerHeroCard } from './PlayerHeroCard';
-import { CategoryPoolPanel, type PoolApplicant, type PoolPriceGroup } from './CategoryPoolPanel';
+import { CategoryPoolPanel, type PoolApplicant, type PoolPriceGroup, type SelectedPoolGroup } from './CategoryPoolPanel';
 import './auction.css';
 
 function formatTimer(totalSec: number): string {
@@ -44,6 +44,7 @@ export function AuctionControlPage() {
   const [confirmSold, setConfirmSold] = useState(false);
   const [confirmUnsold, setConfirmUnsold] = useState(false);
   const [selectedSquadTeamId, setSelectedSquadTeamId] = useState<string | null>(null);
+  const [selectedPoolGroup, setSelectedPoolGroup] = useState<SelectedPoolGroup | null>(null);
   const [lotSecondsLeft, setLotSecondsLeft] = useState(120);
   const squadsRef = useRef<HTMLDivElement | null>(null);
 
@@ -116,9 +117,14 @@ export function AuctionControlPage() {
   const version = String(state.version);
   const path = (suffix: string) => `/api/v1/tournaments/${tid}/auction${suffix}`;
 
-  const next = () => run(() => api<AuctionStateView>(path('/next'), {
-    method: 'POST', headers: { 'If-Match': version, 'Idempotency-Key': newKey() },
-  }));
+  const next = (overrideGroup?: SelectedPoolGroup | null) => run(() => {
+    const group = overrideGroup === undefined ? selectedPoolGroup : overrideGroup;
+    return api<AuctionStateView>(path('/next'), {
+      method: 'POST',
+      body: group ? { role: group.role, basePrice: group.basePrice } : undefined,
+      headers: { 'If-Match': version, 'Idempotency-Key': newKey() },
+    });
+  });
 
   const close = () => run(async () => {
     const closingLot = state.lot!;
@@ -334,10 +340,24 @@ export function AuctionControlPage() {
           <div className="card auction-idle-bar">
             <div className="auction-idle-copy">
               <h2 style={{ margin: '0 0 0.15rem' }}>Ready for next lot</h2>
-              <p className="muted" style={{ margin: 0 }}>Between players.</p>
+              <p className="muted" style={{ margin: 0 }}>
+                {selectedPoolGroup
+                  ? <>Drawing only from <strong>{selectedPoolGroup.label}</strong>.</>
+                  : 'Between players — finishes the current category & base price group before moving to the next.'}
+              </p>
             </div>
             <div className="auction-idle-actions">
-              <button onClick={next} disabled={busy || isPaused}>Next player</button>
+              {selectedPoolGroup && (
+                <button
+                  type="button"
+                  className="secondary sm"
+                  onClick={() => setSelectedPoolGroup(null)}
+                  disabled={busy}
+                >
+                  Clear filter
+                </button>
+              )}
+              <button onClick={() => next()} disabled={busy || isPaused}>Next player</button>
               <button
                 type="button"
                 className="secondary"
@@ -374,6 +394,13 @@ export function AuctionControlPage() {
         squads={Array.isArray(squadsQ.data) ? squadsQ.data : []}
         unsoldApplicantIds={state.unsoldApplicantIds ?? []}
         liveApplicantId={lot?.applicantId ?? null}
+        selectedPoolGroup={selectedPoolGroup}
+        onSelectPoolGroup={setSelectedPoolGroup}
+        canDrawNext={!lot && !busy && !isPaused}
+        onDrawNext={(group) => {
+          setSelectedPoolGroup(group);
+          next(group);
+        }}
       />
 
       <ResetAuctionCard tid={tid!} version={version} />

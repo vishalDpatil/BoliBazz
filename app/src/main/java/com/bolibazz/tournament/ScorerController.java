@@ -1,5 +1,6 @@
 package com.bolibazz.tournament;
 
+import com.bolibazz.fixtures.FixtureController;
 import com.bolibazz.fixtures.FixtureDtos.EligiblePlayerView;
 import com.bolibazz.fixtures.FixtureDtos.LineupSubmitRequest;
 import com.bolibazz.fixtures.FixtureDtos.LineupSubmitResult;
@@ -10,6 +11,7 @@ import com.bolibazz.identity.ScorerUser;
 import com.bolibazz.shared.ApiException;
 import com.bolibazz.shared.Audit;
 import com.bolibazz.shared.RequestHeaders;
+import com.bolibazz.standings.LeaderboardService;
 import com.bolibazz.tournament.rules.Rules;
 import java.util.List;
 import java.util.UUID;
@@ -37,13 +39,15 @@ public class ScorerController {
     private final FixtureService fixtures;
     private final LineupService lineups;
     private final RulesRepository rulesRepo;
+    private final LeaderboardService leaderboards;
 
     public ScorerController(ScorerService scorers, FixtureService fixtures, LineupService lineups,
-                            RulesRepository rulesRepo) {
+                            RulesRepository rulesRepo, LeaderboardService leaderboards) {
         this.scorers = scorers;
         this.fixtures = fixtures;
         this.lineups = lineups;
         this.rulesRepo = rulesRepo;
+        this.leaderboards = leaderboards;
     }
 
     @GetMapping("/me")
@@ -60,7 +64,8 @@ public class ScorerController {
 
     @GetMapping("/fixtures")
     public List<MatchView> fixtures(@AuthenticationPrincipal ScorerUser scorer) {
-        return fixtures.listForTournament(scorer.tournamentId());
+        UUID tid = scorer.tournamentId();
+        return FixtureController.attachManOfTheMatch(leaderboards, tid, fixtures.listForTournament(tid));
     }
 
     @GetMapping("/fixtures/{matchId}/lineups/{teamId}/eligible-players")

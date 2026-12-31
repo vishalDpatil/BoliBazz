@@ -100,6 +100,14 @@ public class AuctionLotRepository {
                 .param("s", status).param("tid", tid).param("id", id).update();
     }
 
+    /** Re-opens an UNSOLD lot in the same round so the active group sells all unsold players before advancing. */
+    public void reopen(UUID tid, UUID id, int drawSeq) {
+        jdbc.sql("""
+                UPDATE auction_lot SET status = 'OPEN', closed_at = NULL, draw_seq = :seq
+                WHERE tournament_id = :tid AND id = :id AND status = 'UNSOLD'""")
+                .param("seq", drawSeq).param("tid", tid).param("id", id).update();
+    }
+
     static LotRow map(ResultSet rs, int n) throws SQLException {
         return new LotRow((UUID) rs.getObject("id"), (UUID) rs.getObject("tournament_id"),
                 (UUID) rs.getObject("applicant_id"), rs.getInt("round"), rs.getString("role"),

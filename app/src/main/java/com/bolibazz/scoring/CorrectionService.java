@@ -95,6 +95,22 @@ public class CorrectionService {
         DeliveryRow delivery = deliveries.find(tid, deliveryId)
                 .filter(d -> matchId.equals(d.matchId()))
                 .orElseThrow(() -> ApiException.notFound("DELIVERY_NOT_FOUND", "Delivery not found."));
+        ScoringMatchRow match = matches.find(tid, matchId).orElseThrow(ScoringService::matchNotFound);
+        boolean normalLiveCorrection = !"UNDER_CORRECTION".equals(match.status())
+                && !"RETURNED".equals(match.status())
+                && !"OFFICIAL".equals(match.status());
+        if (normalLiveCorrection) {
+            List<DeliveryRow> active = deliveries.byMatch(tid, matchId).stream()
+                    .filter(d -> !d.voided())
+                    .toList();
+            int fromIndex = Math.max(0, active.size() - 5);
+            boolean withinLastFive = active.subList(fromIndex, active.size()).stream()
+                    .anyMatch(d -> d.id().equals(deliveryId));
+            if (!withinLastFive) {
+                throw ApiException.unprocessable("CORRECTION_WINDOW_EXPIRED",
+                        "Only the latest 5 deliveries can be corrected through the normal interface.");
+            }
+        }
         Map<String, Object> original = Map.of("control", delivery.outcome(), "runsBatter", delivery.runsBatter(),
                 "runsExtra", delivery.runsExtra(), "isLegal", delivery.isLegal(),
                 "dismissedSquadMemberId", String.valueOf(delivery.dismissedSquadMemberId()),
@@ -135,6 +151,25 @@ public class CorrectionService {
         List<Ball> originalBalls = rows.stream().map(ScoringService::toBall).toList();
         ScoringMatchRow matchRow = matches.find(tid, c.matchId()).orElseThrow();
         Rules rules = rulesRepo.find(tid).orElseThrow().rules();
+
+        Map<String, Object> proposedMap = c.proposedChange() == null || c.proposedChange().isBlank()
+                ? Map.of() : parseProposed(c.proposedChange());
+        boolean voidSingle = Boolean.TRUE.equals(proposedMap.get("void")) || Boolean.TRUE.equals(proposedMap.get("delete"));
+        if (voidSingle) {
+            deliveries.markVoided(tid, delivery.id());
+            if (matchRow.currentInnings() != null) {
+                boolean freeHitNow = CorrectionImpact.recalculate(
+                        deliveries.byMatchAndInnings(tid, c.matchId(), matchRow.currentInnings())
+                                .stream().map(ScoringService::toBall).toList()).freeHitPending();
+                matches.setFreeHitPending(tid, c.matchId(), freeHitNow);
+            }
+            corrections.decide(tid, correctionId, "APPROVED", true, actorId);
+            audit.record(tid, actor, actorId, "CORRECTION_APPROVED", "correction_request", correctionId, null,
+                    Map.of("classification", "DELIVERY_VOIDED", "deliveryId", delivery.id()));
+            events.publish(tid, "MATCH", c.matchId(), "CORRECTION_DECIDED", Map.of("approved", true));
+            return view(corrections.find(tid, correctionId).orElseThrow(), "DELIVERY_VOIDED");
+        }
+
         Ball correctedBall = correctedBall(delivery, c.proposedChange(), rows, matchRow, rules, tid);
         int oversLimit = delivery.innings().startsWith("SO") ? 1 : matchRow.oversLimit(rules);
         boolean lastBatterPlaysAlone = !delivery.innings().startsWith("SO") && Boolean.TRUE.equals(rules.lastBatterPlaysAlone());
@@ -261,6 +296,11 @@ public class CorrectionService {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> parseProposed(String proposedChangeJson) {
+        return json.readValue(proposedChangeJson, Map.class);
+    }
 
     /** The proposed change's wire shape mirrors {@code BallRequest}: control/runs/dismissal (with fallback to original). */
     @SuppressWarnings("unchecked")

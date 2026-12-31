@@ -1,10 +1,14 @@
 package com.bolibazz.fixtures;
 
 import com.bolibazz.fixtures.FixtureDtos.*;
+import com.bolibazz.fixtures.PublicFixtureDtos.PublicManOfTheMatch;
 import com.bolibazz.identity.SessionUser;
 import com.bolibazz.shared.ApiException;
 import com.bolibazz.shared.RequestHeaders;
+import com.bolibazz.standings.LeaderboardService;
+import com.bolibazz.standings.rules.LeaderboardCalculator.TopPerformer;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -16,15 +20,34 @@ public class FixtureController {
 
     private final FixtureService fixtures;
     private final LineupService lineups;
+    private final LeaderboardService leaderboards;
 
-    public FixtureController(FixtureService fixtures, LineupService lineups) {
+    public FixtureController(FixtureService fixtures, LineupService lineups, LeaderboardService leaderboards) {
         this.fixtures = fixtures;
         this.lineups = lineups;
+        this.leaderboards = leaderboards;
     }
 
     @GetMapping
     public List<MatchView> list(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid) {
-        return fixtures.list(user, tid);
+        return attachManOfTheMatch(leaderboards, tid, fixtures.list(user, tid));
+    }
+
+    public static List<MatchView> attachManOfTheMatch(LeaderboardService leaderboards, UUID tid, List<MatchView> views) {
+        boolean anyOfficial = views.stream().anyMatch(m -> "OFFICIAL".equals(m.status()));
+        if (!anyOfficial) {
+            return views;
+        }
+        Map<UUID, TopPerformer> momByMatch = leaderboards.manOfTheMatchByMatch(tid);
+        return views.stream().map(m -> {
+            TopPerformer mom = momByMatch.get(m.id());
+            if (mom == null) {
+                return m;
+            }
+            return m.withManOfTheMatch(new PublicManOfTheMatch(
+                    mom.playerName(), mom.teamName(), mom.mvpPoints(),
+                    mom.runs(), mom.wickets(), mom.dots(), mom.manual(), mom.photoUrl()));
+        }).toList();
     }
 
     @PostMapping("/regenerate")

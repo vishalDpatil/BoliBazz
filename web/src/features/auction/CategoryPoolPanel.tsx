@@ -16,6 +16,12 @@ export interface PoolPriceGroup {
   price: number;
 }
 
+export interface SelectedPoolGroup {
+  role: string;
+  basePrice: number;
+  label: string;
+}
+
 interface CategoryGroup {
   key: string;
   role: string;
@@ -46,6 +52,10 @@ export function CategoryPoolPanel({
   squads,
   unsoldApplicantIds = [],
   liveApplicantId,
+  selectedPoolGroup,
+  onSelectPoolGroup,
+  canDrawNext = false,
+  onDrawNext,
 }: {
   applicants: PoolApplicant[];
   priceGroups: PoolPriceGroup[];
@@ -53,6 +63,10 @@ export function CategoryPoolPanel({
   squads: SquadView[];
   unsoldApplicantIds?: string[];
   liveApplicantId?: string | null;
+  selectedPoolGroup?: SelectedPoolGroup | null;
+  onSelectPoolGroup?: (group: SelectedPoolGroup | null) => void;
+  canDrawNext?: boolean;
+  onDrawNext?: (group: SelectedPoolGroup) => void;
 }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
@@ -121,21 +135,50 @@ export function CategoryPoolPanel({
   if (groups.length === 0) return null;
 
   const showUnsoldTab = selectedKey === '__UNSOLD__';
-  const activeGroup = showUnsoldTab ? null : (groups.find((g) => g.key === selectedKey) ?? groups[0]);
+  const activeGroup = showUnsoldTab
+    ? null
+    : (groups.find((g) => g.key === selectedKey)
+      ?? (selectedPoolGroup ? groups.find((g) => g.role === selectedPoolGroup.role && g.basePrice === selectedPoolGroup.basePrice) : undefined)
+      ?? groups[0]);
   const remainingCount = activeGroup ? Math.max(0, activeGroup.players.length - activeGroup.soldCount - activeGroup.unsoldCount) : 0;
+  const activeUnsoldCount = activeGroup ? activeGroup.unsoldCount : 0;
+  const drawableCount = remainingCount + activeUnsoldCount;
+  const activeLabel = activeGroup ? `${activeGroup.roleLabel} (${activeGroup.basePrice.toLocaleString('en-IN')}\u00A0pts)` : '';
+  const activeSelection: SelectedPoolGroup | null = activeGroup
+    ? { role: activeGroup.role, basePrice: activeGroup.basePrice, label: `${activeGroup.roleLabel} (${activeGroup.basePrice.toLocaleString('en-IN')} pts)` }
+    : null;
+  const isDrawingFromActive = !!selectedPoolGroup && !!activeGroup
+    && selectedPoolGroup.role === activeGroup.role
+    && selectedPoolGroup.basePrice === activeGroup.basePrice;
 
   return (
     <div className="category-pool-layout">
       <section className="category-pool-card">
         <div className="category-pool-header">
-          <h2>Players by Category &amp; Base Price</h2>
-          <span className={`status-pill ${showUnsoldTab ? 'bad' : 'ok'}`}>
-            {showUnsoldTab
-              ? `${unsoldPlayers.length} unsold`
-              : activeGroup!.unsoldCount > 0
-                ? `${activeGroup!.soldCount} sold · ${activeGroup!.unsoldCount} unsold · ${remainingCount} left · ${activeGroup!.players.length} total`
-                : `${activeGroup!.soldCount} sold · ${remainingCount} left · ${activeGroup!.players.length} total`}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <h2>Players by Category &amp; Base Price</h2>
+            {isDrawingFromActive && (
+              <span className="status-pill ok" style={{ fontSize: '0.72rem' }}>Draw filter active</span>
+            )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <span className={`status-pill ${showUnsoldTab ? 'bad' : 'ok'}`}>
+              {showUnsoldTab
+                ? `${unsoldPlayers.length} unsold`
+                : activeGroup!.unsoldCount > 0
+                  ? `${activeGroup!.soldCount} sold · ${activeGroup!.unsoldCount} unsold · ${remainingCount} left · ${activeGroup!.players.length} total`
+                  : `${activeGroup!.soldCount} sold · ${remainingCount} left · ${activeGroup!.players.length} total`}
+            </span>
+            {canDrawNext && !showUnsoldTab && activeSelection && drawableCount > 0 && onDrawNext && (
+              <button
+                type="button"
+                className="sm"
+                onClick={() => onDrawNext(activeSelection)}
+              >
+                {remainingCount > 0 ? `Draw from ${activeLabel}` : `Restart unsold in ${activeLabel}`}
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="category-pool-tabs" role="tablist" aria-label="Player category and base price groups">
@@ -148,7 +191,14 @@ export function CategoryPoolPanel({
                 role="tab"
                 aria-selected={active}
                 className={`category-pool-tab${active ? ' active' : ''}`}
-                onClick={() => setSelectedKey(g.key)}
+                onClick={() => {
+                  setSelectedKey(g.key);
+                  onSelectPoolGroup?.({
+                    role: g.role,
+                    basePrice: g.basePrice,
+                    label: `${g.roleLabel} (${g.basePrice.toLocaleString('en-IN')} pts)`,
+                  });
+                }}
               >
                 <span>{g.roleLabel} ({g.basePrice.toLocaleString('en-IN')}&nbsp;pts)</span>
                 <span className="mono-num" style={{ opacity: 0.85, fontSize: '0.75rem' }}>

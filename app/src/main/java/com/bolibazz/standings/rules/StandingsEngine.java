@@ -127,26 +127,34 @@ public final class StandingsEngine {
                 codeA = "T";
                 codeB = "T";
             } else {
-                boolean aWon = r.winnerTeamId().equals(r.teamAId());
-                int[] winner = aWon ? a : b;
-                int[] loser = aWon ? b : a;
-                winner[1]++;
-                winner[5] += config.win();
-                loser[2]++;
-                loser[5] += config.loss();
-                if ("SUPER_OVER".equals(r.resultType())) {
-                    winner[6]++;
-                    loser[7]++;
-                    codeA = aWon ? "W (SO)" : "L (SO)";
-                    codeB = aWon ? "L (SO)" : "W (SO)";
-                } else if ("WALKOVER".equals(r.resultType())) {
-                    winner[8]++;
-                    loser[9]++;
-                    codeA = aWon ? "W (WO)" : "L (WO)";
-                    codeB = aWon ? "L (WO)" : "W (WO)";
+                if (r.winnerTeamId() == null) {
+                    // Defensive fallback for legacy/incomplete snapshots without a winner: treat as no result.
+                    a[4]++;
+                    b[4]++;
+                    codeA = "NR";
+                    codeB = "NR";
                 } else {
-                    codeA = aWon ? "W" : "L";
-                    codeB = aWon ? "L" : "W";
+                    boolean aWon = r.winnerTeamId().equals(r.teamAId());
+                    int[] winner = aWon ? a : b;
+                    int[] loser = aWon ? b : a;
+                    winner[1]++;
+                    winner[5] += config.win();
+                    loser[2]++;
+                    loser[5] += config.loss();
+                    if ("SUPER_OVER".equals(r.resultType())) {
+                        winner[6]++;
+                        loser[7]++;
+                        codeA = aWon ? "W (SO)" : "L (SO)";
+                        codeB = aWon ? "L (SO)" : "W (SO)";
+                    } else if ("WALKOVER".equals(r.resultType())) {
+                        winner[8]++;
+                        loser[9]++;
+                        codeA = aWon ? "W (WO)" : "L (WO)";
+                        codeB = aWon ? "L (WO)" : "W (WO)";
+                    } else {
+                        codeA = aWon ? "W" : "L";
+                        codeB = aWon ? "L" : "W";
+                    }
                 }
             }
 

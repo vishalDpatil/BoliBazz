@@ -206,10 +206,11 @@ main.auction-shell .big-screen .bid-amount { color: var(--highlight); font-style
 main.auction-shell .big-screen .match-chase-bar { background: #076346; color: white; border-radius: .6rem; }
 main.auction-shell .big-screen .lot-photo { width: clamp(140px, 20vh, 300px); height: clamp(140px, 20vh, 300px); }
 @media (max-width: 720px) {
-  .viewer-topbar .viewer-title, .viewer-topbar .brand-crest, .viewer-tabs > a:has(svg) { display: none; }
-  .viewer-topbar .status-pill { font-size: .68rem; padding: .2rem .35rem; }
-  .viewer-topbar .button, .viewer-topbar button.sm { padding-inline: .45rem; min-height: 44px; }
-  .viewer-tabs > a { flex: 1; text-align: center; padding-inline: .35rem; }
+  .viewer-topbar .brand-crest, .viewer-tabs > a:has(svg) { display: none; }
+  .viewer-topbar .viewer-title { font-size: 0.8rem; max-width: 44vw; }
+  .viewer-topbar .status-pill { font-size: .68rem; padding: .2rem .38rem; flex-shrink: 0; }
+  .viewer-topbar .button, .viewer-topbar button.sm { padding-inline: .45rem; min-height: 44px; flex-shrink: 0; }
+  .viewer-tabs > a { flex: 1; text-align: center; padding-inline: .35rem; font-size: 0.84rem; }
   .viewer-page .viewer-tabs { gap: .2rem; }
   .viewer-page .viewer-hero { padding: .85rem; }
   .auction-shell { padding: .65rem; }
@@ -253,8 +254,10 @@ main.auction-shell .big-screen .lot-photo { width: clamp(140px, 20vh, 300px); he
   button.bigscreen-fs-btn { position: static; display: block; margin: .5rem .75rem .25rem auto; opacity: 1; }
   .tabs[aria-label="Leaderboard category"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-button.mc-tab-btn:not(.active) { background: #edf2fa; color: #192e63; }
-button.mc-tab-btn:hover:not(:disabled), button.mc-tab-btn.active { background: #192e63; color: white; }
+button.mc-tab-btn:not(.active):not(:disabled) { background: transparent; color: #192e63; }
+button.mc-tab-btn:hover:not(:disabled) { background: #dce4f2; color: #101b38; }
+button.mc-tab-btn.active { background: #192e63; color: white; }
+button.mc-tab-btn:disabled { background: transparent; color: #7c8aa0; }
 
 @media (max-width: 520px) {
   .topbar:not(.viewer-topbar) .inner { flex-wrap: wrap; }

@@ -184,11 +184,17 @@
   margin: 0.25rem 0 0.5rem;
 }
 
-.mc-keypad-runs {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+.mc-keypad-card .mc-keypad-quick {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0.25rem 0 0.55rem;
 }
 
-.mc-keypad-events {
+.mc-keypad-card .mc-keypad-runs {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0 0 0.5rem;
+}
+
+.mc-keypad-card .mc-keypad-events {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
@@ -234,36 +240,36 @@
 }
 
 .mc-key.run {
-  border-color: rgba(34, 197, 94, 0.45);
-  background: rgba(16, 185, 129, 0.12);
-  color: #86efac;
+  border-color: rgba(52, 211, 153, 0.58);
+  background: rgba(16, 185, 129, 0.2);
+  color: #a7f3d0;
 }
 
 .mc-key.run:hover:not(:disabled) {
-  background: rgba(16, 185, 129, 0.22);
-  border-color: var(--green-2, #22c55e);
+  background: rgba(16, 185, 129, 0.3);
+  border-color: #34d399;
 }
 
 .mc-key.extra {
-  border-color: rgba(245, 158, 11, 0.45);
-  background: rgba(245, 158, 11, 0.12);
-  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.58);
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
 }
 
 .mc-key.extra:hover:not(:disabled) {
-  background: rgba(245, 158, 11, 0.22);
-  border-color: var(--amber, #f59e0b);
+  background: rgba(245, 158, 11, 0.3);
+  border-color: #fbbf24;
 }
 
 .mc-key.wicket {
-  border-color: rgba(239, 68, 68, 0.5);
-  background: rgba(239, 68, 68, 0.14);
-  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.62);
+  background: rgba(239, 68, 68, 0.22);
+  color: #fecaca;
 }
 
 .mc-key.wicket:hover:not(:disabled) {
-  background: rgba(239, 68, 68, 0.24);
-  border-color: var(--red, #ef4444);
+  background: rgba(239, 68, 68, 0.32);
+  border-color: #f87171;
 }
 
 .mc-key.active {
@@ -393,14 +399,14 @@
   height: 30px;
   padding: 0 0.4rem;
   border-radius: 999px;
-  border: 1px dashed rgba(148, 163, 184, 0.35);
+  border: 1px dashed rgba(199, 210, 234, 0.48);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
   font-size: 0.78rem;
   font-weight: 700;
-  color: var(--muted, #94a3b8);
+  color: rgba(199, 210, 234, 0.85);
 }
 
 .mc-over-slot.filled {
@@ -919,56 +925,94 @@
 }
 
 /* ── Split Innings Tabs & Cards ───────────────────────────────────────────── */
+.mc-scorecard-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+
 .mc-tab-bar {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.3rem;
+  gap: 0.25rem;
+  padding: 0.25rem;
   border-radius: 12px;
-  background: rgba(12, 18, 32, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  margin-bottom: 0.9rem;
-  flex-wrap: wrap;
+  background: #e6ebf4;
+  border: 1px solid var(--line, #dfe4ee);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mc-tab-bar::-webkit-scrollbar {
+  display: none;
 }
 
 .mc-tab-btn {
   appearance: none;
-  border: 1px solid transparent;
+  border: 0;
   background: transparent;
-  color: var(--muted, #94a3b8);
+  color: var(--navy-2, #192e63);
   font-size: 0.84rem;
   font-weight: 700;
-  padding: 0.42rem 0.85rem;
+  padding: 0.48rem 0.9rem;
+  min-height: 38px;
   border-radius: 9px;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  box-shadow: none;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
 .mc-tab-btn:hover:not(:disabled) {
-  color: var(--ink, #f8fafc);
-  background: rgba(30, 41, 59, 0.65);
+  color: var(--navy, #101b38);
+  background: #dce4f2;
+  box-shadow: none;
 }
 
 .mc-tab-btn.active {
-  background: linear-gradient(180deg, rgba(34, 211, 238, 0.18) 0%, rgba(16, 185, 129, 0.14) 100%);
-  border-color: rgba(34, 211, 238, 0.45);
-  color: var(--ink, #f8fafc);
-  box-shadow: 0 2px 10px rgba(34, 211, 238, 0.12);
+  background: var(--navy-2, #192e63);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(16, 27, 56, 0.16);
 }
 
 .mc-tab-btn:disabled {
-  opacity: 0.45;
+  background: transparent;
+  color: #7c8aa0;
+  opacity: 0.72;
   cursor: not-allowed;
+  box-shadow: none;
+}
+
+.mc-progression-btn {
+  min-height: 38px;
+  white-space: nowrap;
+}
+
+.mc-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.mc-section-head h2 {
+  margin: 0;
 }
 
 .mc-innings-card {
-  background:
-    radial-gradient(90% 100% at 100% 0%, rgba(34, 211, 238, 0.08) 0%, transparent 55%),
-    var(--card, #0c1220);
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: var(--card, #fff);
+  border: 1px solid var(--line, #dfe4ee);
   border-radius: 16px;
   padding: 1rem 1.15rem;
-  margin-bottom: 0.9rem;
+  margin-bottom: 1rem;
+  box-shadow: var(--surface-shadow, 0 4px 16px rgba(16, 27, 56, 0.05));
 }
 
 .mc-innings-head {
@@ -977,9 +1021,17 @@
   justify-content: space-between;
   gap: 0.65rem;
   flex-wrap: wrap;
-  padding-bottom: 0.7rem;
+  padding-bottom: 0.75rem;
   margin-bottom: 0.85rem;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  border-bottom: 1px solid var(--line, #dfe4ee);
+}
+
+.mc-innings-head-left {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 .mc-innings-title {
@@ -987,7 +1039,20 @@
   font-family: var(--font-display, 'Barlow Condensed', 'Inter', system-ui, sans-serif);
   font-size: 1.25rem;
   font-weight: 800;
-  color: var(--ink, #f8fafc);
+  color: var(--ink, #141e36);
+}
+
+.mc-innings-score {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.68rem;
+  border-radius: 8px;
+  background: #edf2fa;
+  border: 1px solid var(--line-strong, #b8c3d7);
+  color: var(--navy, #101b38);
+  font-size: 0.84rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .mc-innings-subhead {
@@ -996,11 +1061,128 @@
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--muted, #94a3b8);
+  color: var(--muted, #56637a);
 }
 
 .mc-innings-subhead:first-of-type {
   margin-top: 0;
+}
+
+.mc-innings-footer {
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line, #dfe4ee);
+  color: var(--ink, #141e36);
+}
+
+/* ── Unified Match Center Scorebug ────────────────────────────────────────── */
+.mc-scorebug-unified {
+  padding: 1.15rem 1.3rem 1.1rem;
+}
+
+.mc-scorebug-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.8rem;
+  margin-bottom: 0.85rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.mc-matchup-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 3vw, 1.85rem);
+  font-weight: 800;
+  line-height: 1.15;
+  color: #fff;
+}
+
+.mc-back-link {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.mc-status-group {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.mc-innings-context {
+  margin: 0 0 0.35rem;
+  font-size: 0.86rem;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.mc-innings-context strong {
+  color: #fff;
+}
+
+.mc-meta-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+}
+
+.mc-crease-val.is-pending {
+  color: rgba(199, 210, 234, 0.78);
+  font-style: italic;
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .mc-scorebug-unified {
+    padding: 0.95rem 0.95rem 0.9rem;
+  }
+
+  .mc-scorebug-header {
+    padding-bottom: 0.65rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .mc-scorebug-top {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .mc-scorebug-top .mc-meta-chip,
+  .mc-scorebug-top .mc-rate-chip {
+    font-size: 0.72rem;
+    padding: 0.18rem 0.45rem;
+  }
+
+  .mc-innings-card {
+    padding: 0.85rem 0.9rem;
+  }
+
+  .mc-innings-head {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+
+  .mc-innings-title {
+    font-size: 1.08rem;
+  }
+
+  .mc-innings-score {
+    font-size: 0.76rem;
+    padding: 0.22rem 0.5rem;
+  }
+
+  .mc-tab-bar {
+    width: 100%;
+  }
+
+  .mc-progression-btn {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 /* ── Playoff Bracket Tree ─────────────────────────────────────────────────── */
@@ -1336,10 +1518,12 @@ main .mc-viewer-hero {
 .free-hit { background: var(--green-2); color: var(--on-accent); padding: .25rem .6rem; border-radius: .4rem; }
 .fielding-line { display: flex; flex-wrap: wrap; gap: .4rem 1rem; padding-block: .5rem; font-size: .9rem; }
 @media (max-width: 640px) {
-  .mc-keypad-card .mc-keypad-runs { grid-template-columns: repeat(3, minmax(0,1fr)); gap: .5rem; }
-  .mc-keypad-card .mc-keypad-events { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .5rem; }
-  .mc-keypad-card .mc-keypad-runs > :last-child { grid-column: span 2; }
-  .mc-keypad-card .mc-key { min-height: 54px; padding: .5rem .15rem; touch-action: manipulation; }
+  .mc-keypad-card .mc-keypad-quick { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-bottom: .5rem; }
+  .mc-keypad-card .mc-keypad-runs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+  .mc-keypad-card .mc-keypad-events { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .mc-keypad-card .mc-keypad-runs > :nth-child(4) { grid-column: span 2; }
+  .mc-keypad-card .mc-keypad-runs > :last-child { grid-column: span 1; }
+  .mc-keypad-card .mc-key { min-height: 54px; padding: .5rem .35rem; font-size: .92rem; white-space: nowrap; touch-action: manipulation; }
   .viewer-overview-screen .mc-scorebug-top { flex-wrap: wrap; }
   .viewer-overview-screen .mc-crease-item { min-width: 0; }
 }

@@ -1196,14 +1196,25 @@ button.standings-team-btn:not(:disabled):hover {
   top: 0.75rem;
   left: 0.75rem;
   z-index: 100;
-  transform: translateY(-180%);
-  padding: 0.65rem 0.9rem;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  padding: 0;
   border-radius: 8px;
   background: var(--gold);
   color: var(--on-accent);
   font-weight: 700;
 }
-.skip-link:focus-visible { transform: translateY(0); color: var(--on-accent); }
+.skip-link:focus-visible {
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  padding: 0.65rem 0.9rem;
+  color: var(--on-accent);
+}
 #main-content { scroll-margin-top: 5rem; }
 
 .bigscreen-fs-btn {

@@ -30,8 +30,14 @@ export interface OverSummary {
   chips: string[];
 }
 
+export function formatDeliveryOver(d: Pick<DeliveryView, 'overNumber' | 'ballInOver'>): string {
+  return `${Math.max(0, d.overNumber - 1)}.${d.ballInOver}`;
+}
+
 export function deliveryChipLabel(d: Pick<DeliveryView, 'control' | 'dismissalType' | 'runsBatter' | 'runsExtra'>): string {
   if (d.control === 'RETIRED_HURT') return 'RH';
+  if (d.dismissalType && d.control === 'NO_BALL') return 'NB+W';
+  if (d.dismissalType && d.control === 'WIDE') return 'WD+W';
   if (d.dismissalType) return 'W';
   if (d.control === 'WIDE') return d.runsExtra > 1 ? `WD+${d.runsExtra - 1}` : 'WD';
   if (d.control === 'NO_BALL') return d.runsBatter > 0 ? `NB+${d.runsBatter}` : 'NB';

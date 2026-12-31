@@ -19,7 +19,23 @@ public final class FixtureDtos {
                             LocalDate date, LocalTime time, String court, String status, MatchTeamRef winnerTeam,
                             String walkoverReason, MatchTeamRef repeatBowlerTeam, int version,
                             Integer matchOrder, boolean rescheduled, String rescheduleReason,
-                            String pendingReason) {
+                            String pendingReason, PublicFixtureDtos.PublicManOfTheMatch manOfTheMatch) {
+        public MatchView(UUID id, String stage, Integer round, String slotLabel, MatchTeamRef homeTeam,
+                         String homePlaceholder, MatchTeamRef awayTeam, String awayPlaceholder, boolean bye,
+                         LocalDate date, LocalTime time, String court, String status, MatchTeamRef winnerTeam,
+                         String walkoverReason, MatchTeamRef repeatBowlerTeam, int version,
+                         Integer matchOrder, boolean rescheduled, String rescheduleReason,
+                         String pendingReason) {
+            this(id, stage, round, slotLabel, homeTeam, homePlaceholder, awayTeam, awayPlaceholder, bye,
+                    date, time, court, status, winnerTeam, walkoverReason, repeatBowlerTeam, version,
+                    matchOrder, rescheduled, rescheduleReason, pendingReason, null);
+        }
+
+        public MatchView withManOfTheMatch(PublicFixtureDtos.PublicManOfTheMatch mom) {
+            return new MatchView(id, stage, round, slotLabel, homeTeam, homePlaceholder, awayTeam, awayPlaceholder,
+                    bye, date, time, court, status, winnerTeam, walkoverReason, repeatBowlerTeam, version,
+                    matchOrder, rescheduled, rescheduleReason, pendingReason, mom);
+        }
     }
 
     public record RegenerateResult(List<MatchView> matches, int added, int removed) {

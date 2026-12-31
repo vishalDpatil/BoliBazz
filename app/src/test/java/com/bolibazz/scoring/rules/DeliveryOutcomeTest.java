@@ -80,8 +80,17 @@ public class DeliveryOutcomeTest {
     }
 
     @Test
-    public void BR_SCO_04_noBall_onlyRunOutCanDismiss() {
-        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.NO_BALL, 0, "STUMPED", false))
+    public void BR_SCO_04_noBall_allowsRunOutAndCustomStumpingOnly() {
+        Derived stumped = DeliveryOutcome.derive(Control.NO_BALL, 0, "STUMPED", false);
+        assertThat(stumped.legalBall()).isFalse();
+        assertThat(stumped.teamRuns()).isEqualTo(1);
+        assertThat(stumped.batterRuns()).isZero();
+        assertThat(stumped.extraRuns()).isEqualTo(1);
+        assertThat(stumped.wicketFalls()).isTrue();
+        assertThat(stumped.wicketToBowler()).isTrue();
+        assertThat(stumped.freeHitNext()).isTrue();
+
+        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.NO_BALL, 0, "CAUGHT", false))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

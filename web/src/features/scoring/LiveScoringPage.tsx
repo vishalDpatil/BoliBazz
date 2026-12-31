@@ -27,6 +27,8 @@ import { computeExtras, computeOverSummaries, computePartnership } from './cricb
 import { SuperOverDialog } from './SuperOverDialog';
 import { TossForm } from './TossForm';
 import { useTournamentStream } from '../viewer/useTournamentStream';
+import { ManOfTheMatchModal, isMomPopupDismissed, markMomPopupDismissed } from './ManOfTheMatchModal';
+import { BattingTable, BowlingTable } from './ScorecardPanels';
 import './match-center.css';
 
 /**
@@ -97,6 +99,25 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   const [showSuperOver, setShowSuperOver] = useState(false);
   const [superOverWinner, setSuperOverWinner] = useState('');
   const [superOverTied, setSuperOverTied] = useState(false);
+  const [momPopupOpen, setMomPopupOpen] = useState(false);
+  const [lastBallToast, setLastBallToast] = useState<string | null>(null);
+  const [showFullScorecard, setShowFullScorecard] = useState(false);
+
+  useEffect(() => {
+    const m = scoring.data;
+    if (m?.status === 'OFFICIAL' && m.topPerformer && matchId && !isMomPopupDismissed(matchId)) {
+      setMomPopupOpen(true);
+    }
+    if (m?.status === 'OFFICIAL') {
+      setShowFullScorecard(true);
+    }
+  }, [scoring.data?.status, scoring.data?.topPerformer, matchId]);
+
+  useEffect(() => {
+    if (!lastBallToast) return;
+    const t = window.setTimeout(() => setLastBallToast(null), 2200);
+    return () => window.clearTimeout(t);
+  }, [lastBallToast]);
 
   const setView = useCallback((v: MatchScoringView) => qc.setQueryData(['scoring', base], v), [qc, base]);
   const refreshDeliveries = useCallback(() => qc.invalidateQueries({ queryKey: ['deliveries', base] }), [qc, base]);
@@ -311,7 +332,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
     );
   }
 
-  async function submitBall(control: string, runValue: number, dismissal?: string, who?: 'striker' | 'nonStriker') {
+  async function submitBall(control: string, runValue: number, dismissal?: string, who?: 'striker' | 'nonStriker', keepStrike?: boolean) {
     if (!match || busy || syncBusy) return;
     const strikerId = effectiveStriker;
     const nonStrikerId = effectiveNonStriker;
@@ -327,6 +348,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
       strikerSquadMemberId: strikerId || null, nonStrikerSquadMemberId: nonStrikerId || null,
       bowlerSquadMemberId: bowlerId || null,
       ...(specialBowlerPermission ? { specialBowlerPermission: true } : {}),
+      ...(keepStrike ? { keepStrike: true } : {}),
     };
     if (needsDismissed) {
       body.dismissal = control === 'RETIRED_HURT' ? 'RETIRED_HURT' : (dismissal ?? dismissalType);
@@ -360,6 +382,14 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
       setPendingControl(null);
       setEditingCrease(false);
       setSyncNotice(null);
+      const label = control === 'NO_BALL'
+        ? (dismissal === 'STUMPED' ? 'NB + STUMPED' : dismissal === 'RUN_OUT' ? `NB +${runValue} + RO` : (runValue > 0 ? `NB +${runValue}${keepStrike ? ' (keep)' : ''}` : 'NO BALL'))
+        : control === 'WIDE'
+          ? (dismissal ? `WD + ${dismissal}` : (runValue > 0 ? `WD +${runValue}` : 'WIDE'))
+          : control === 'WICKET'
+            ? `WICKET (${dismissal ?? 'OUT'})`
+            : `${CONTROL_LABEL[control] ?? control}${control === 'RUNS' ? ` (${runValue})` : ''}`;
+      setLastBallToast(`Recorded: ${label}`);
       await refreshDeliveries();
     } catch (err) {
       if (isNetworkFailure(err)) {
@@ -403,6 +433,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
       control: change.control,
       runs: change.runs,
       dismissal: change.dismissal,
+      ...(change.void ? { void: true } : {}),
     };
     const r = await post<CorrectionRequestView>('/corrections', {
       deliveryId: delivery.id,
@@ -423,7 +454,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   const match = scoring.data;
   const blocked = Boolean(match.pendingCorrection);
   const isLive = match.status === 'LIVE' || match.status === 'SUPER_OVER';
-  const statusTone = isLive || match.status === 'OFFICIAL' ? 'ok' : 'warn';
+  const statusTone = isLive ? 'live' : match.status === 'OFFICIAL' ? 'ok' : 'warn';
   const crr = match.score && match.score.legalBalls > 0
     ? ((match.score.runs * 6) / match.score.legalBalls).toFixed(2)
     : null;
@@ -487,6 +518,18 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
 
         <div className="mc-scorebug-main">
           <div>
+            {currentFixture && (
+              <p className="muted" style={{ margin: '0 0 0.25rem', fontWeight: 700, fontSize: '0.92rem' }}>
+                {currentFixture.matchOrder != null ? `M${currentFixture.matchOrder} · ` : ''}
+                {currentFixture.homeTeam?.name ?? currentFixture.homePlaceholder ?? 'TBD'} v{' '}
+                {currentFixture.awayTeam?.name ?? currentFixture.awayPlaceholder ?? 'TBD'}
+                {currentFixture.winnerTeam && (
+                  <span className="status-pill ok" style={{ marginLeft: '0.5rem' }}>
+                    Winner: {currentFixture.winnerTeam.name}
+                  </span>
+                )}
+              </p>
+            )}
             <h2 className="mc-score-hero" style={{ margin: 0 }}>
               {match.score ? `${match.score.runs}/${match.score.wickets}` : '0/0'}
               {match.score && (
@@ -508,6 +551,27 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
           </div>
         </div>
 
+        {lastBallToast && (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              marginTop: '0.5rem',
+              padding: '0.35rem 0.7rem',
+              borderRadius: '999px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              background: 'rgba(34, 197, 94, 0.2)',
+              border: '1px solid rgba(34, 197, 94, 0.5)',
+              color: '#86efac',
+            }}
+          >
+            ✓ {lastBallToast}
+          </div>
+        )}
         {match.status === 'RETURNED' && (
           <div className="alert warn" style={{ marginTop: '0.7rem', marginBottom: 0 }}>
             <strong>Scorecard returned for correction.</strong> Review or propose ball corrections below, then re-submit.
@@ -547,14 +611,60 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
             )}
           </div>
         )}
+        {match.status === 'OFFICIAL' && match.topPerformer && (
+          <div
+            className="mc-cap-card gold"
+            style={{ marginTop: '0.7rem', marginBottom: 0, cursor: 'pointer' }}
+            role="button"
+            tabIndex={0}
+            aria-label="Man of the Match"
+            onClick={() => setMomPopupOpen(true)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMomPopupOpen(true); } }}
+          >
+            <div className="row" style={{ gap: '0.75rem', alignItems: 'center' }}>
+              {match.topPerformer.photoUrl && (
+                <img
+                  src={match.topPerformer.photoUrl}
+                  alt={match.topPerformer.playerName}
+                  width={48}
+                  height={48}
+                  style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--gold, #fbbf24)' }}
+                />
+              )}
+              <div>
+                <div className="row" style={{ gap: '0.4rem', flexWrap: 'wrap' }}>
+                  <span className="status-pill ok">Man of the Match</span>
+                  {match.topPerformer.manual && <span className="mc-meta-chip">Organizer pick</span>}
+                </div>
+                <p style={{ margin: '0.2rem 0 0' }}>
+                  <strong>{match.topPerformer.playerName}</strong> ({match.topPerformer.teamName})
+                  <span className="muted" style={{ marginLeft: '0.5rem', fontSize: '0.84rem' }}>
+                    {match.topPerformer.runs}r · {match.topPerformer.wickets}w · {match.topPerformer.dots}d · {match.topPerformer.mvpPoints} pts
+                  </span>
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="secondary sm"
+              onClick={(e) => { e.stopPropagation(); setMomPopupOpen(true); }}
+            >
+              View popup
+            </button>
+          </div>
+        )}
         {(match.status === 'AWAITING_CONFIRMATION' || match.status === 'OFFICIAL') && (() => {
           const allFixtures = fixturesList.data ?? [];
-          const nextUnplayed = allFixtures.find(
-            (f) => f.id !== matchId && !f.bye && f.homeTeam && f.awayTeam && (f.status === 'SCHEDULED' || f.status === 'LINEUPS_SET'),
-          );
+          const nextUnplayed =
+            allFixtures.find(
+              (f) => f.id !== matchId && !f.bye && f.homeTeam && f.awayTeam && (f.status === 'LIVE' || f.status === 'SUPER_OVER'),
+            ) ??
+            allFixtures.find(
+              (f) => f.id !== matchId && !f.bye && f.homeTeam && f.awayTeam && (f.status === 'SCHEDULED' || f.status === 'LINEUPS_SET'),
+            );
           const listPath = scope === 'scorer' ? '/scorer' : `/t/${tid}/fixtures`;
           const nextPath = nextUnplayed
-            ? (nextUnplayed.status === 'LINEUPS_SET'
+            ? (nextUnplayed.status === 'LINEUPS_SET' || nextUnplayed.status === 'LIVE' || nextUnplayed.status === 'SUPER_OVER'
                 ? (scope === 'scorer' ? `/scorer/matches/${nextUnplayed.id}/scoring` : `/t/${tid}/matches/${nextUnplayed.id}/scoring`)
                 : (scope === 'scorer' ? `/scorer/fixtures/${nextUnplayed.id}/lineup/${nextUnplayed.homeTeam!.teamId}` : `/t/${tid}/fixtures/${nextUnplayed.id}/lineup/${nextUnplayed.homeTeam!.teamId}`))
             : null;
@@ -576,50 +686,86 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
           );
         })()}
 
-        {(match.striker || match.nonStriker || match.bowler || effectiveStriker || effectiveNonStriker || effectiveBowler) && (
-          <div className="mc-crease-strip">
-            <div className="mc-crease-item">
-              <span className="mc-crease-label">Striker *</span>
-              <span className="mc-crease-val">{playerName(effectiveStriker || match.striker)}</span>
+        {(match.striker || match.nonStriker || match.bowler || effectiveStriker || effectiveNonStriker || effectiveBowler) && (() => {
+          const sId = effectiveStriker || match.striker;
+          const nsId = effectiveNonStriker || match.nonStriker;
+          const bId = effectiveBowler || match.bowler;
+          const sCard = sId ? match.battingCard?.find((b) => b.squadMemberId === sId) : undefined;
+          const nsCard = nsId ? match.battingCard?.find((b) => b.squadMemberId === nsId) : undefined;
+          const bCard = bId ? match.bowlingCard?.find((b) => b.squadMemberId === bId) : undefined;
+          const fmtBat = (c: typeof sCard) =>
+            c ? `${c.runs} (${c.ballsFaced})${c.ballsFaced > 0 ? ` · SR ${((c.runs * 100) / c.ballsFaced).toFixed(0)}` : ''}` : null;
+          const bStat = bCard
+            ? `${bCard.wickets}-${bCard.runsConceded} (${oversDisplay(bCard.legalBalls)})`
+            : bowlerMiniStat(bId);
+          return (
+            <div className="mc-crease-strip">
+              <div className="mc-crease-item">
+                <span className="mc-crease-label">Striker *</span>
+                <span className="mc-crease-val">{playerName(sId)}</span>
+                {fmtBat(sCard) && <span className="mc-crease-stat mc-mono">{fmtBat(sCard)}</span>}
+              </div>
+              <div className="mc-crease-item">
+                <span className="mc-crease-label">Non-striker</span>
+                <span className="mc-crease-val">{playerName(nsId)}</span>
+                {fmtBat(nsCard) && <span className="mc-crease-stat mc-mono">{fmtBat(nsCard)}</span>}
+              </div>
+              <div className="mc-crease-item">
+                <span className="mc-crease-label">Bowler</span>
+                <span className="mc-crease-val">{playerName(bId)}</span>
+                {bStat && <span className="mc-crease-stat mc-mono">{bStat}</span>}
+              </div>
             </div>
-            <div className="mc-crease-item">
-              <span className="mc-crease-label">Non-striker</span>
-              <span className="mc-crease-val">{playerName(effectiveNonStriker || match.nonStriker)}</span>
-            </div>
-            <div className="mc-crease-item">
-              <span className="mc-crease-label">Bowler</span>
-              <span className="mc-crease-val">{playerName(effectiveBowler || match.bowler)}</span>
-              {bowlerMiniStat(effectiveBowler || match.bowler) && (
-                <span className="mc-crease-stat">{bowlerMiniStat(effectiveBowler || match.bowler)}</span>
-              )}
-            </div>
-          </div>
-        )}
+          );
+        })()}
         {match.currentInnings && activeInningsDeliveries.length > 0 && (() => {
           const ps = computePartnership(deliveries.data ?? [], match.currentInnings, playerName);
           const ex = computeExtras(deliveries.data ?? [], match.currentInnings);
           const ovs = computeOverSummaries(deliveries.data ?? [], match.currentInnings);
           return (
-            <>
-              <div className="row" style={{ gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.55rem', fontSize: '0.8rem' }}>
-                <span className="mc-meta-chip mc-mono">P’ship: <strong>{ps.runs} ({ps.balls})</strong></span>
-                <span className="mc-meta-chip mc-mono">Extras: <strong>{ex.label}</strong></span>
-                {ps.lastWicket && (
-                  <span className="mc-meta-chip">
-                    Last wkt: <strong>{ps.lastWicket.batterName}</strong> ({ps.lastWicket.wicketNumber}-{ps.lastWicket.score}, {ps.lastWicket.overText})
-                  </span>
-                )}
-              </div>
-              {ovs.length > 0 && (
-                <div className="row" style={{ gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.45rem' }}>
-                  {ovs.map((ov) => (
-                    <span key={ov.overNumber} className="mc-meta-chip mc-mono" style={{ fontSize: '0.75rem' }}>
-                      Ov {ov.overNumber}: <strong>{ov.runs}</strong>r{ov.wickets > 0 ? ` (${ov.wickets}w)` : ''}
-                    </span>
-                  ))}
-                </div>
+            <div className="mc-meta-strip">
+              <span className="mc-meta-chip mc-mono">P’ship: <strong>{ps.runs} ({ps.balls})</strong></span>
+              <span className="mc-meta-chip mc-mono">Extras: <strong>{ex.label}</strong></span>
+              {ps.lastWicket && (
+                <span className="mc-meta-chip">
+                  Last wkt: <strong>{ps.lastWicket.batterName}</strong> ({ps.lastWicket.score}-{ps.lastWicket.wicketNumber}, {ps.lastWicket.overText})
+                </span>
               )}
-            </>
+              {ovs.map((ov) => (
+                <span key={ov.overNumber} className="mc-meta-chip mc-mono" style={{ fontSize: '0.75rem' }}>
+                  Ov {ov.overNumber}: <strong>{ov.runs}</strong>r{ov.wickets > 0 ? ` (${ov.wickets}w)` : ''}
+                </span>
+              ))}
+            </div>
+          );
+        })()}
+        {activeInningsDeliveries.length > 0 && (() => {
+          const recentFive = activeInningsDeliveries.slice(-5);
+          return (
+            <div className="ball-strip" style={{ justifyContent: 'flex-start', marginTop: '0.55rem' }} aria-label="Recent five deliveries">
+              {recentFive.map((d, idx) => {
+                const isLatest = idx === recentFive.length - 1;
+                const label = d.control === 'RETIRED_HURT' ? 'RH'
+                  : d.dismissalType && d.control === 'NO_BALL' ? 'NB+W'
+                    : d.dismissalType && d.control === 'WIDE' ? 'WD+W'
+                      : d.dismissalType ? 'W'
+                        : d.control === 'WIDE' ? (d.runsExtra > 1 ? `WD+${d.runsExtra - 1}` : 'WD')
+                          : d.control === 'NO_BALL' ? (d.runsBatter > 0 ? `NB+${d.runsBatter}` : 'NB')
+                            : d.control === 'DOT' ? '•'
+                              : String(d.runsBatter + d.runsExtra);
+                const tone = d.dismissalType ? 'wicket' : (d.control === 'WIDE' || d.control === 'NO_BALL' || d.control === 'RETIRED_HURT') ? 'extra' : '';
+                return (
+                  <span
+                    key={d.id}
+                    className={tone ? `ball-chip ${tone}` : 'ball-chip'}
+                    title={`Over ${d.overNumber}.${d.ballInOver}${isLatest ? ' (latest)' : ''}`}
+                    style={isLatest ? { outline: '2px solid var(--gold, #fbbf24)', outlineOffset: '2px', fontWeight: 800 } : undefined}
+                  >
+                    {label}
+                  </span>
+                );
+              })}
+            </div>
           );
         })()}
       </section>
@@ -913,7 +1059,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
 
           <div className="mc-keypad-section">
             <div className="mc-keypad-label" role="status">{sendingBall ? 'Saving delivery…' : 'Runs (1-tap)'}</div>
-            <div className="mc-keypad" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginBottom: '.5rem' }}>
+            <div className="mc-keypad mc-keypad-quick">
               {[1, 2, 3].map(n => (
                 <button key={n} className="mc-key" aria-label={'Run ' + n}
                   onClick={() => void submitBall('RUNS', n)}
@@ -976,7 +1122,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
               effectiveNonStriker={effectiveNonStriker}
               playerName={playerName}
               fielderSelect={fielderSelect}
-              onSubmitBall={(c, r, d, w) => void submitBall(c, r, d, w)}
+              onSubmitBall={(c, r, d, w, k) => void submitBall(c, r, d, w, k)}
               onConfirmBall={() => void confirmBall()}
               onClose={() => setPendingControl(null)}
             />
@@ -1037,7 +1183,47 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
         </div>
       )}
 
+      {momPopupOpen && match.status === 'OFFICIAL' && match.topPerformer && (
+        <ManOfTheMatchModal
+          mom={match.topPerformer}
+          matchTitle={currentFixture
+            ? `${currentFixture.homeTeam?.name ?? currentFixture.homePlaceholder ?? 'TBD'} v ${currentFixture.awayTeam?.name ?? currentFixture.awayPlaceholder ?? 'TBD'}`
+            : null}
+          winnerName={currentFixture?.winnerTeam?.name ?? null}
+          posterUrl={scope === 'organizer' && tid && matchId
+            ? `/api/v1/tournaments/${tid}/exports/cards/matches/${matchId}/mom.png`
+            : (scope === 'scorer' && scorerMe.data?.viewerCode && matchId
+                ? `/api/v1/viewer/${encodeURIComponent(scorerMe.data.viewerCode)}/exports/cards/matches/${matchId}/mom.png`
+                : null)}
+          onClose={() => {
+            if (matchId) markMomPopupDismissed(matchId);
+            setMomPopupOpen(false);
+          }}
+        />
+      )}
+
       <FieldingCard deliveries={deliveries.data ?? []} name={playerName} />
+      {((match.battingCard?.length ?? 0) > 0 || (match.bowlingCard?.length ?? 0) > 0) && (
+        <section className="card" aria-label="Match scorecard">
+          <div className="row spread" style={{ marginBottom: showFullScorecard ? '0.65rem' : 0 }}>
+            <h3 style={{ margin: 0 }}>Scorecard</h3>
+            <button
+              type="button"
+              className="secondary sm"
+              aria-expanded={showFullScorecard}
+              onClick={() => setShowFullScorecard((v) => !v)}
+            >
+              {showFullScorecard ? 'Hide scorecard ▴' : 'Show scorecard ▾'}
+            </button>
+          </div>
+          {showFullScorecard && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              {(match.battingCard?.length ?? 0) > 0 && <BattingTable rows={match.battingCard!} />}
+              {(match.bowlingCard?.length ?? 0) > 0 && <BowlingTable rows={match.bowlingCard!} />}
+            </div>
+          )}
+        </section>
+      )}
       <BallHistoryList
         playerName={playerName}
         deliveries={deliveries.data ?? []}

@@ -190,10 +190,11 @@ export type SquadAlreadyRecorded = Schemas['SquadAlreadyRecorded'];
 export type SquadReplaceResult = Schemas['SquadReplaceResult'];
 
 // ---- module 4: fixtures and lineups ----
-export type MatchView = Schemas['MatchView'] & {
+export type MatchView = Omit<Schemas['MatchView'], 'manOfTheMatch'> & {
   matchOrder?: number | null;
   rescheduled?: boolean;
   rescheduleReason?: string | null;
+  manOfTheMatch?: PublicManOfTheMatch | null;
 };
 export type RegenerateResult = Schemas['RegenerateResult'];
 export type EligiblePlayerView = Schemas['EligiblePlayerView'];
@@ -217,8 +218,11 @@ export type PublicFixturesView = Omit<Schemas['PublicFixturesView'], 'matches'> 
 
 // ---- module 5: scoring and corrections ----
 export type TopPerformer = Schemas['TopPerformer'] & { manual?: boolean; photoUrl?: string | null };
-export type MatchScoringView = Schemas['MatchScoringView'] & {
+export type MatchScoringView = Omit<Schemas['MatchScoringView'], 'topPerformer' | 'battingCard' | 'bowlingCard'> & {
   manOfTheMatchOverrideId?: string | null;
+  topPerformer?: TopPerformer | null;
+  battingCard?: PublicMatchScoringView['battingCard'];
+  bowlingCard?: PublicMatchScoringView['bowlingCard'];
 };
 export type PublicMatchScoringView = Omit<Schemas['PublicMatchScoringView'], 'topPerformer'> & {
   topPerformer?: TopPerformer | null;

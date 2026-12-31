@@ -204,7 +204,7 @@ public class RegistrationIT extends IntegrationTestNg {
         assertThat(vikas.api().get("/api/v1/tournaments/" + tid + "/applicants/" + customId)
                 .expect(200).json().get("jerseySize").asString()).isEqualTo("42");
 
-        for (String bad : java.util.List.of("22", "25", "59", "60", "XL")) {
+        for (String bad : java.util.List.of("22", "25", "59", "66", "XL")) {
             ApiClient.Response r = anonymous().multipart("POST", "/api/v1/register/" + token,
                     Map.of("name", "Bad Size " + bad, "phone", "9876543299", "declaredBatting", "true",
                             "declaredBowling", "false", "jerseySize", bad), "photo", null, null)

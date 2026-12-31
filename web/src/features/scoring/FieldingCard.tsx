@@ -22,18 +22,18 @@ export function FieldingCard({ deliveries, name }: {
   name: (id: string) => string;
 }) {
   const rows = fieldingFigures(deliveries);
+  if (rows.length === 0) return null;
   return (
     <section className="card" aria-label="Fielding">
       <h3>Fielding</h3>
-      {rows.length === 0 ? <p className="muted">No catches or stumpings credited yet.</p> :
-        <table style={{ width: '100%' }}>
-          <thead><tr><th>Fielder</th><th>Ct</th><th>C &amp; B</th><th>St</th><th>Total</th></tr></thead>
-          <tbody>{rows.map(row => <tr key={row.id}>
-            <th scope="row">{name(row.id)}</th><td>{row.catches}</td><td>{row.caughtAndBowled}</td>
-            <td>{row.stumpings}</td><td>{row.total}</td>
-          </tr>)}</tbody>
-          <caption style={{ captionSide: 'bottom' }}>Catches include caught and bowled. Total counts catches and stumpings.</caption>
-        </table>}
+      <table style={{ width: '100%' }}>
+        <thead><tr><th>Fielder</th><th>Ct</th><th>C &amp; B</th><th>St</th><th>Total</th></tr></thead>
+        <tbody>{rows.map(row => <tr key={row.id}>
+          <th scope="row">{name(row.id)}</th><td>{row.catches}</td><td>{row.caughtAndBowled}</td>
+          <td>{row.stumpings}</td><td>{row.total}</td>
+        </tr>)}</tbody>
+        <caption style={{ captionSide: 'bottom' }}>Catches include caught and bowled. Total counts catches and stumpings.</caption>
+      </table>
     </section>
   );
 }

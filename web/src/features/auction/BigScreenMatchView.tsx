@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, type PublicMatchScoringView } from '../../api';
 import { inningsLabel, MATCH_STATUS_LABEL, oversDisplay } from '../scoring/shared';
 import { OfficialWinner } from '../scoring/OfficialWinner';
+import { ManOfTheMatchModal, isMomPopupDismissed, markMomPopupDismissed } from '../scoring/ManOfTheMatchModal';
 import './auction.css';
 
 /** P-15 / BR-DSP-05: 1080p-readable match scoreboard Big Screen mode with zero controls. */
@@ -12,6 +14,14 @@ export function BigScreenMatchView({ code, matchId, reconnecting }: { code: stri
     queryFn: () => api<PublicMatchScoringView>(base),
     refetchInterval: reconnecting ? 3_000 : 30_000,
   });
+  const [momPopupOpen, setMomPopupOpen] = useState(false);
+
+  useEffect(() => {
+    const m = q.data;
+    if (m?.status === 'OFFICIAL' && m.topPerformer && !isMomPopupDismissed(matchId)) {
+      setMomPopupOpen(true);
+    }
+  }, [q.data?.status, q.data?.topPerformer, matchId]);
 
   if (!q.data) {
     return (
@@ -129,7 +139,12 @@ export function BigScreenMatchView({ code, matchId, reconnecting }: { code: stri
       </div>
 
       {m.status === 'OFFICIAL' && m.topPerformer && (
-        <section className="card match-player-card" style={{ marginTop: '1rem', borderColor: 'var(--gold, #fbbf24)' }} aria-label="Man of the Match">
+        <section
+          className="card match-player-card"
+          style={{ marginTop: '1rem', borderColor: 'var(--gold, #fbbf24)', cursor: 'pointer' }}
+          aria-label="Man of the Match"
+          onClick={() => setMomPopupOpen(true)}
+        >
           <div className="row spread" style={{ alignItems: 'center', gap: '1rem' }}>
             <div className="row" style={{ alignItems: 'center', gap: '1.25rem' }}>
               {m.topPerformer.photoUrl ? (
@@ -173,6 +188,17 @@ export function BigScreenMatchView({ code, matchId, reconnecting }: { code: stri
             </div>
           </div>
         </section>
+      )}
+      {momPopupOpen && m.status === 'OFFICIAL' && m.topPerformer && (
+        <ManOfTheMatchModal
+          mom={m.topPerformer}
+          matchTitle={m.homeTeamName && m.awayTeamName ? `${m.homeTeamName} v ${m.awayTeamName}` : null}
+          posterUrl={`/api/v1/viewer/${encodeURIComponent(code)}/exports/cards/matches/${matchId}/mom.png`}
+          onClose={() => {
+            markMomPopupDismissed(matchId);
+            setMomPopupOpen(false);
+          }}
+        />
       )}
     </main>
   );

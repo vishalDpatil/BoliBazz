@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate } from 'react-router-dom';
 import { api, type MatchView, type PublicSummary } from '../../api';
@@ -6,6 +7,7 @@ import { useMe } from '../auth/useMe';
 import { ChampionsWall } from '../fixtures/ChampionsWall';
 import { PlayoffBracket } from '../fixtures/PlayoffBracket';
 import { STAGE_LABEL, STATUS_LABEL } from '../fixtures/shared';
+import { ManOfTheMatchModal, markMomPopupDismissed } from './ManOfTheMatchModal';
 import { MATCH_STATUS_LABEL } from './shared';
 import { useTournamentStream } from '../viewer/useTournamentStream';
 import './match-center.css';
@@ -52,6 +54,8 @@ export function ScorerHomePage() {
     enabled: Boolean(encCode),
   });
   const logoByName = new Map((viewerSummary.data?.teams ?? []).map((t) => [t.name, t.logoUrl ?? null]));
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'LIVE' | 'UPCOMING' | 'OFFICIAL'>('ALL');
+  const [momMatch, setMomMatch] = useState<MatchView | null>(null);
 
   if (me.isLoading) return <p className="page muted">Loading…</p>;
   if (me.isError) {
@@ -69,17 +73,28 @@ export function ScorerHomePage() {
   if (!me.data.roles.includes('SCORER')) return <Navigate to="/" replace />;
 
   const matches = fixtures.data ?? [];
+  const liveMatches = matches.filter((m) => m.status === 'LIVE' || m.status === 'SUPER_OVER' || m.status === 'SUSPENDED' || m.status === 'INNINGS2_SUSPENDED');
+  const awaitingMatches = matches.filter((m) => m.status === 'AWAITING_CONFIRMATION' || m.status === 'RETURNED');
+  const upcomingMatches = matches.filter((m) => m.status === 'SCHEDULED' || m.status === 'LINEUPS_SET');
+  const officialMatches = matches.filter((m) => m.status === 'OFFICIAL' || m.status === 'WALKOVER' || m.status === 'ABANDONED_BOTH_ABSENT' || m.status === 'UNDER_CORRECTION');
+  const filteredMatches = statusFilter === 'LIVE'
+    ? [...liveMatches, ...awaitingMatches]
+    : statusFilter === 'UPCOMING'
+      ? upcomingMatches
+      : statusFilter === 'OFFICIAL'
+        ? officialMatches
+        : matches;
   const order = ['LEAGUE', 'KNOCKOUT', 'PLAYOFF'];
   const byStage = new Map<string, MatchView[]>();
-  for (const m of matches) {
+  for (const m of filteredMatches) {
     if (!byStage.has(m.stage)) byStage.set(m.stage, []);
     byStage.get(m.stage)!.push(m);
   }
   const stages = [...byStage.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
   const reconnecting = streamStatus === 'reconnecting';
-  const nextMatch = matches.find(
-    (m) => !m.bye && m.homeTeam && m.awayTeam && (m.status === 'SCHEDULED' || m.status === 'LINEUPS_SET'),
-  );
+  const nextMatch =
+    matches.find((m) => !m.bye && m.homeTeam && m.awayTeam && (m.status === 'LIVE' || m.status === 'SUPER_OVER'))
+    ?? matches.find((m) => !m.bye && m.homeTeam && m.awayTeam && (m.status === 'SCHEDULED' || m.status === 'LINEUPS_SET'));
 
   return (
     <>
@@ -173,7 +188,28 @@ export function ScorerHomePage() {
         {scorerMe.error && <QueryErrorNotice error={scorerMe.error} fallback="Could not load your tournament." retry={scorerMe.refetch} />}
         {fixtures.error && <QueryErrorNotice error={fixtures.error} fallback="Could not load fixtures." retry={fixtures.refetch} />}
         {fixtures.isLoading && <p className="muted">Loading fixtures…</p>}
-        {!fixtures.isLoading && !fixtures.isError && stages.length === 0 && (
+        {!fixtures.isLoading && !fixtures.isError && matches.length > 0 && (
+          <div className="mc-tab-bar" role="tablist" aria-label="Filter fixtures by status" style={{ marginBottom: '0.85rem', flexWrap: 'wrap' }}>
+            {([
+              ['ALL', `All (${matches.length})`],
+              ['LIVE', `Live / Review (${liveMatches.length + awaitingMatches.length})`],
+              ['UPCOMING', `Upcoming (${upcomingMatches.length})`],
+              ['OFFICIAL', `Official (${officialMatches.length})`],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={statusFilter === key}
+                className={`mc-tab-btn${statusFilter === key ? ' active' : ''}`}
+                onClick={() => setStatusFilter(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {!fixtures.isLoading && !fixtures.isError && matches.length === 0 && (
           <div className="card">
             <p className="muted" style={{ margin: 0 }}>
               No fixtures yet. Once the organizer generates fixtures, matches will appear here for lineups, pre-match setup, and live scoring.
@@ -207,8 +243,20 @@ export function ScorerHomePage() {
                     && m.status !== 'ABANDONED_BOTH_ABSENT',
                   );
 
+                  const isLive = m.status === 'LIVE' || m.status === 'SUPER_OVER';
+                  const isAwaiting = m.status === 'AWAITING_CONFIRMATION' || m.status === 'RETURNED';
+                  const accentColor = isLive
+                    ? '#22c55e'
+                    : isAwaiting
+                      ? '#f59e0b'
+                      : m.status === 'OFFICIAL'
+                        ? 'var(--navy, #0f172a)'
+                        : m.status === 'WALKOVER' || m.status === 'ABANDONED_BOTH_ABSENT'
+                          ? '#ef4444'
+                          : 'transparent';
+
                   return (
-                    <li key={m.id} className="mc-fixture-item">
+                    <li key={m.id} className="mc-fixture-item" style={{ borderLeft: `4px solid ${accentColor}` }}>
                       <div className="mc-fixture-head">
                         <div className="mc-matchup">
                           {m.matchOrder != null && (
@@ -245,6 +293,31 @@ export function ScorerHomePage() {
                         {!m.date && m.time && <span className="mc-meta-chip mc-mono">{m.time}</span>}
                         {m.court && <span className="mc-meta-chip">{m.court}</span>}
                         {m.winnerTeam && <span className="status-pill ok">Winner: {m.winnerTeam.name}</span>}
+                        {m.status === 'OFFICIAL' && m.manOfTheMatch && (
+                          <button
+                            type="button"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.35rem',
+                              cursor: 'pointer',
+                              padding: '0.18rem 0.55rem',
+                              borderRadius: '999px',
+                              fontSize: '0.78rem',
+                              fontWeight: 700,
+                              background: 'rgba(251, 191, 36, 0.16)',
+                              border: '1px solid var(--gold, #fbbf24)',
+                              color: 'inherit',
+                            }}
+                            title={`${m.manOfTheMatch.runs}r, ${m.manOfTheMatch.wickets}w, ${m.manOfTheMatch.dots}d (${m.manOfTheMatch.mvpPoints} pts)`}
+                            onClick={() => setMomMatch(m)}
+                          >
+                            {m.manOfTheMatch.photoUrl && (
+                              <img src={m.manOfTheMatch.photoUrl} alt="" width={18} height={18} style={{ width: 18, height: 18, borderRadius: '50%', objectFit: 'cover' }} />
+                            )}
+                            MoM: <strong>{m.manOfTheMatch.playerName}</strong>
+                          </button>
+                        )}
                         {m.walkoverReason && <span className="mc-meta-chip">{m.walkoverReason}</span>}
                       </div>
 
@@ -298,6 +371,18 @@ export function ScorerHomePage() {
           </section>
         ))}
       </main>
+      {momMatch && momMatch.manOfTheMatch && (
+        <ManOfTheMatchModal
+          mom={momMatch.manOfTheMatch}
+          matchTitle={`${momMatch.homeTeam?.name ?? momMatch.homePlaceholder ?? 'TBD'} v ${momMatch.awayTeam?.name ?? momMatch.awayPlaceholder ?? 'TBD'}`}
+          winnerName={momMatch.winnerTeam?.name ?? null}
+          posterUrl={encCode ? `/api/v1/viewer/${encCode}/exports/cards/matches/${momMatch.id}/mom.png` : null}
+          onClose={() => {
+            markMomPopupDismissed(momMatch.id);
+            setMomMatch(null);
+          }}
+        />
+      )}
     </>
   );
 }

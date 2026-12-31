@@ -7,6 +7,7 @@ export interface ProposedDeliveryCorrection {
   control: string;
   runs: number;
   dismissal: string | null;
+  void?: boolean;
 }
 
 const QUICK_REASONS = ['Missed stumping', 'Run-out added', 'Wrong call', 'Runs miscounted'];
@@ -23,6 +24,7 @@ function validDismissalsFor(control: string): { value: string; label: string }[]
       return [
         { value: '', label: 'None (not out)' },
         { value: 'RUN_OUT', label: 'Run out' },
+        { value: 'STUMPED', label: 'Stumped' },
       ];
     case 'WICKET':
       return [
@@ -80,14 +82,44 @@ export function BallHistoryList({
   const [correctedRuns, setCorrectedRuns] = useState('0');
   const [correctedDismissal, setCorrectedDismissal] = useState<string>('');
   const [correctionReason, setCorrectionReason] = useState('');
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteReason, setDeleteReason] = useState('');
 
   function openCorrection(d: DeliveryView) {
     setCorrectingId(d.id);
+    setDeletingId(null);
+    setConfirmingId(null);
     setCorrectedControl(d.control);
     const initialRuns = d.control === 'WIDE' ? Math.max(0, d.runsExtra - 1) : d.runsBatter;
     setCorrectedRuns(String(initialRuns));
     setCorrectedDismissal(d.dismissalType ?? '');
     setCorrectionReason('');
+  }
+
+  function openDelete(d: DeliveryView) {
+    setDeletingId(d.id);
+    setCorrectingId(null);
+    setConfirmingId(null);
+    setDeleteReason('');
+  }
+
+  async function submitDelete(delivery: DeliveryView) {
+    const runs = delivery.control === 'WIDE' ? Math.max(0, delivery.runsExtra - 1) : delivery.runsBatter;
+    const ok = await onProposeCorrection(
+      delivery,
+      {
+        control: delivery.control,
+        runs,
+        dismissal: delivery.dismissalType ?? null,
+        void: true,
+      },
+      deleteReason,
+    );
+    if (ok) {
+      setDeletingId(null);
+      setDeleteReason('');
+    }
   }
 
   async function submit(delivery: DeliveryView) {
@@ -102,6 +134,7 @@ export function BallHistoryList({
     );
     if (ok) {
       setCorrectingId(null);
+      setConfirmingId(null);
       setCorrectionReason('');
     }
   }
@@ -126,7 +159,10 @@ export function BallHistoryList({
   const visibleDeliveries = selectedInnings === 'all'
     ? deliveries
     : deliveries.filter((d) => d.innings === selectedInnings);
-  const recentActive = visibleDeliveries.filter((d) => !d.voided).slice(-12);
+  const recentActive = visibleDeliveries.filter((d) => !d.voided).slice(-5);
+  const allActive = deliveries.filter((d) => !d.voided);
+  const editableIds = new Set(allActive.slice(-5).map((d) => d.id));
+  const hasMixedEnteredBy = new Set(deliveries.map((d) => d.enteredBy).filter(Boolean)).size > 1;
   const canHaveDismissal = correctedControl === 'WIDE' || correctedControl === 'NO_BALL'
     || correctedControl === 'WICKET' || correctedControl === 'BOX_OUT' || correctedControl === 'RETIRED_HURT';
 
@@ -162,12 +198,20 @@ export function BallHistoryList({
         </div>
       )}
       {recentActive.length > 0 && (
-        <div className="ball-strip" style={{ justifyContent: 'flex-start', marginBottom: '0.85rem' }}>
-          {recentActive.map((d) => (
-            <span key={`chip-${d.id}`} className={chipClass(d)} title={`Over ${d.overNumber}.${d.ballInOver}`}>
-              {chipLabel(d)}
-            </span>
-          ))}
+        <div className="ball-strip" style={{ justifyContent: 'flex-start', marginBottom: '0.85rem' }} aria-label="Recent five deliveries">
+          {recentActive.map((d, idx) => {
+            const isLatest = idx === recentActive.length - 1;
+            return (
+              <span
+                key={`chip-${d.id}`}
+                className={chipClass(d)}
+                title={`Over ${d.overNumber}.${d.ballInOver}${isLatest ? ' (latest)' : ''}`}
+                style={isLatest ? { outline: '2px solid var(--gold, #fbbf24)', outlineOffset: '2px', fontWeight: 800 } : undefined}
+              >
+                {chipLabel(d)}
+              </span>
+            );
+          })}
         </div>
       )}
       <ul className="teamlist">
@@ -184,13 +228,45 @@ export function BallHistoryList({
               {' '}· {deliverySummary(d)}
               {d.dismissalType && d.control !== 'RETIRED_HURT' && ` · ${DISMISSAL_LABEL[d.dismissalType] ?? d.dismissalType}`}
               {dismissalCredit(d, playerName)}
-              {d.enteredBy === 'ORGANIZER' && <span className="status-pill warn" style={{ marginLeft: '0.4rem' }}>Organizer-entered</span>}
+              {hasMixedEnteredBy && d.enteredBy === 'ORGANIZER' && <span className="status-pill warn" style={{ marginLeft: '0.4rem' }}>Organizer-entered</span>}
               {d.voided && <span className="status-pill bad" style={{ marginLeft: '0.4rem' }}>VOIDED</span>}
             </span>
-            {!blocked && !d.voided && correctingId !== d.id && (
-              <button className="secondary sm" onClick={() => openCorrection(d)}>
-                Correct
-              </button>
+            {!blocked && !d.voided && correctingId !== d.id && deletingId !== d.id && editableIds.has(d.id) && (
+              <div className="row" style={{ gap: '0.35rem' }}>
+                <button className="secondary sm" onClick={() => openCorrection(d)}>
+                  Correct
+                </button>
+                <button className="secondary sm danger" onClick={() => openDelete(d)}>
+                  Delete
+                </button>
+              </div>
+            )}
+            {!blocked && !d.voided && deletingId === d.id && (
+              <div className="mc-ball-drawer" style={{ width: '100%', marginTop: '0.35rem' }}>
+                <div className="field">
+                  <label htmlFor={`del-reason-${d.id}`}>Reason for deleting {d.overNumber}.{d.ballInOver} (required)</label>
+                  <input
+                    id={`del-reason-${d.id}`}
+                    value={deleteReason}
+                    onChange={(e) => setDeleteReason(e.target.value)}
+                    placeholder="e.g. Accidental duplicate tap"
+                    aria-label="Delete reason"
+                  />
+                </div>
+                <div className="row" style={{ flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.45rem' }}>
+                  <button className="danger" onClick={() => submitDelete(d)} disabled={busy || !deleteReason.trim()}>
+                    Confirm delete
+                  </button>
+                  <button className="secondary" onClick={() => setDeletingId(null)} disabled={busy}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+            {!blocked && !d.voided && !editableIds.has(d.id) && (
+              <span className="mc-meta-chip" style={{ opacity: 0.6 }} title="Only the latest 5 deliveries can be corrected here.">
+                Locked
+              </span>
             )}
             {!blocked && !d.voided && correctingId === d.id && (
               <div className="mc-ball-drawer" style={{ width: '100%', marginTop: '0.35rem' }}>
@@ -274,9 +350,21 @@ export function BallHistoryList({
                     </button>
                   ))}
                 </div>
-                <div className="row">
-                  <button onClick={() => submit(d)} disabled={busy || !correctionReason.trim()}>Submit correction</button>
-                  <button className="secondary" onClick={() => setCorrectingId(null)} disabled={busy}>Cancel</button>
+                <div className="row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+                  {confirmingId === d.id ? (
+                    <>
+                      <span className="muted" style={{ fontSize: '0.82rem' }}>
+                        Apply this correction to {d.overNumber}.{d.ballInOver}?
+                      </span>
+                      <button onClick={() => submit(d)} disabled={busy || !correctionReason.trim()}>Confirm correction</button>
+                      <button className="secondary" onClick={() => setConfirmingId(null)} disabled={busy}>Back</button>
+                    </>
+                  ) : (
+                    <>
+                      <button onClick={() => setConfirmingId(d.id)} disabled={busy || !correctionReason.trim()}>Submit correction</button>
+                      <button className="secondary" onClick={() => setCorrectingId(null)} disabled={busy}>Cancel</button>
+                    </>
+                  )}
                 </div>
               </div>
             )}

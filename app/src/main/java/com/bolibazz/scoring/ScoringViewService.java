@@ -30,6 +30,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Read models for the scorer/organizer screen and the public viewer (LLD §B.4). Both share the same shape minus
@@ -79,11 +80,13 @@ public class ScoringViewService {
         UUID[] ends = nextEnds(last, isSoloBatterAtCrease(rulesRepo.find(tid).orElseThrow().rules(), innings,
                 rows, m, tid));
         int oversLimit = (innings != null && innings.startsWith("SO")) ? 1 : m.oversLimit(rulesRepo.find(tid).orElseThrow().rules());
+        MatchPlayerCards cards = leaderboards.matchCards(tid, m);
         return new MatchScoringView(matchId, m.status(), innings, battingTeamId(m, innings),
                 new ScoreView(figures.runs(), figures.wickets(), figures.legalBalls()), target(tid, matchId, innings),
                 ends[0], ends[1], last == null ? null : last.bowlerSquadMemberId(), figures.freeHitPending(),
                 repeatBowlerNeeded, pending == null ? null : correctionView(pending), m.version(), oversLimit,
-                m.manOfTheMatchSquadMemberId());
+                m.manOfTheMatchSquadMemberId(), cards == null ? null : cards.topPerformer(),
+                cards == null ? List.of() : cards.batters(), cards == null ? List.of() : cards.bowlers());
     }
 
     @Transactional(readOnly = true)
@@ -115,7 +118,7 @@ public class ScoringViewService {
             case "WIDE" -> last.runsExtra() - 1;
             default -> 0;
         };
-        boolean swap = running % 2 == 1;
+        boolean swap = !last.keepStrike() && running % 2 == 1;
         if (last.isLegal() && last.ballInOver() >= 6) {
             swap = !swap;
         }
@@ -207,6 +210,12 @@ public class ScoringViewService {
     private static String shortBallBadge(DeliveryRow d) {
         if ("RETIRED_HURT".equals(d.outcome())) {
             return "RH";
+        }
+        if (d.dismissedSquadMemberId() != null && "NO_BALL".equals(d.outcome())) {
+            return "NB+W";
+        }
+        if (d.dismissedSquadMemberId() != null && "WIDE".equals(d.outcome())) {
+            return "WD+W";
         }
         if (d.dismissedSquadMemberId() != null || "BOX_OUT".equals(d.outcome()) || "WICKET".equals(d.outcome())) {
             return "W";
@@ -319,8 +328,24 @@ public class ScoringViewService {
         return last.isLegal() && last.ballInOver() >= 6 ? last.overNumber() + 1 : last.overNumber();
     }
 
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
     private CorrectionRequestView correctionView(CorrectionRow c) {
-        return new CorrectionRequestView(c.id(), c.deliveryId(), Map.of(), Map.of(), c.reason(), c.proposedBy(),
+        return new CorrectionRequestView(c.id(), c.deliveryId(), parseJsonMap(c.originalSnapshot()),
+                parseJsonMap(c.proposedChange()), c.reason(), c.proposedBy(),
                 c.status(), c.requiresVoidApproval(), null);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> parseJsonMap(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Map.of();
+        }
+        try {
+            Map<String, Object> parsed = JSON.readValue(raw, Map.class);
+            return parsed == null ? Map.of() : parsed;
+        } catch (Exception e) {
+            return Map.of();
+        }
     }
 }

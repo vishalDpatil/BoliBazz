@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { DeliveryView, PublicMatchScoringView, StandingsRow } from '../../api';
 import { oversDisplay } from './shared';
 
@@ -261,6 +262,7 @@ export function InningsCard({
   scoreText,
   batting,
   bowling,
+  footer,
 }: {
   inningsLabelText: string;
   battingTeamName?: string | null;
@@ -268,15 +270,16 @@ export function InningsCard({
   scoreText: string | null;
   batting: MatchBatterLine[];
   bowling: MatchBowlerLine[];
+  footer?: ReactNode;
 }) {
   return (
     <div className="mc-innings-card">
       <div className="mc-innings-head">
-        <div className="row" style={{ gap: '0.5rem', alignItems: 'center' }}>
+        <div className="mc-innings-head-left">
           <span className="mc-meta-chip">{inningsLabelText}</span>
           <h2 className="mc-innings-title">{battingTeamName ?? inningsLabelText}</h2>
         </div>
-        {scoreText && <span className="mc-rate-chip mc-mono"><strong>{scoreText}</strong></span>}
+        {scoreText && <span className="mc-innings-score mc-mono"><strong>{scoreText}</strong></span>}
       </div>
 
       {batting.length > 0 && (
@@ -292,6 +295,8 @@ export function InningsCard({
           <BowlingTable rows={bowling} />
         </div>
       )}
+
+      {footer && <div className="mc-innings-footer">{footer}</div>}
     </div>
   );
 }

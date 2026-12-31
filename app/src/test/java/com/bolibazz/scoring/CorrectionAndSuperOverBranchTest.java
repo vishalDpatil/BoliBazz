@@ -84,6 +84,23 @@ class CorrectionAndSuperOverBranchTest {
         assertThatThrownBy(() -> svc.propose(tid, mid, key, did, Map.of(), "reason", "SCORER", Audit.Actor.SCORER, actorId))
                 .isInstanceOf(ApiException.class);
 
+        // Last-5 correction window: 6th-oldest delivery is rejected during normal live scoring
+        DeliveryRow oldest = new DeliveryRow(did, tid, mid, "1", 1, 1, 1, b1, p1, p2, "DOT", 0, 0, true, false, null, null, false, false, Instant.now(), "SCORER");
+        List<DeliveryRow> sixBalls = List.of(
+                oldest,
+                new DeliveryRow(UUID.randomUUID(), tid, mid, "1", 1, 2, 2, b1, p1, p2, "DOT", 0, 0, true, false, null, null, false, false, Instant.now(), "SCORER"),
+                new DeliveryRow(UUID.randomUUID(), tid, mid, "1", 1, 3, 3, b1, p1, p2, "DOT", 0, 0, true, false, null, null, false, false, Instant.now(), "SCORER"),
+                new DeliveryRow(UUID.randomUUID(), tid, mid, "1", 1, 4, 4, b1, p1, p2, "DOT", 0, 0, true, false, null, null, false, false, Instant.now(), "SCORER"),
+                new DeliveryRow(UUID.randomUUID(), tid, mid, "1", 1, 5, 5, b1, p1, p2, "DOT", 0, 0, true, false, null, null, false, false, Instant.now(), "SCORER"),
+                new DeliveryRow(UUID.randomUUID(), tid, mid, "1", 1, 6, 6, b1, p1, p2, "DOT", 0, 0, true, false, null, null, false, false, Instant.now(), "SCORER"));
+        when(deliveries.find(tid, did)).thenReturn(Optional.of(oldest));
+        when(deliveries.byMatch(tid, mid)).thenReturn(sixBalls);
+        when(matches.find(tid, mid)).thenReturn(Optional.of(
+                new ScoringMatchRow(mid, tid, "LEAGUE", "M1", t1, t2, "LIVE", null, null, t1, "BAT", "1", false, null, null, null, 0, null, null, null, null)));
+        assertThatThrownBy(() -> svc.propose(tid, mid, key, did, Map.of("control", "ONE"), "wrong call", "SCORER", Audit.Actor.SCORER, actorId))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("Only the latest 5 deliveries can be corrected");
+
         // decide: not found, already decided
         when(corrections.findForUpdate(tid, cid)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> svc.decide(tid, cid, true, null, Audit.Actor.ORGANIZER, actorId))

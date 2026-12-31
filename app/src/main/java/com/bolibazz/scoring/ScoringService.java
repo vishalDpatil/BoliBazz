@@ -355,10 +355,11 @@ public class ScoringService {
         int sequence = deliveries.nextSequence(tid, matchId, innings);
         boolean confirmedThisOver = m.repeatBowlerConfirmedOver() != null && m.repeatBowlerConfirmedOver() == overNumber;
         boolean freeHitNext = derived.freeHitNext() && !Boolean.FALSE.equals(rules.freeHit());
+        boolean keepStrike = Boolean.TRUE.equals(body.keepStrike()) && control == Control.NO_BALL;
         deliveries.insert(Ids.newId(), tid, matchId, innings, overNumber, ballInOver, sequence,
                 body.bowlerSquadMemberId(), striker, nonStriker,
                 control.name(), derived.batterRuns(), derived.extraRuns(), derived.legalBall(), freeHitNext,
-                dismissedId, dismissal, confirmedThisOver, actor.name(), fielder);
+                dismissedId, dismissal, confirmedThisOver, actor.name(), fielder, keepStrike);
         claim(tid, matchId, device);
         matches.setFreeHitPending(tid, matchId, freeHitNext);
         advanceInningsIfComplete(tid, m, innings, rules, actor, actorId);
@@ -548,9 +549,15 @@ public class ScoringService {
             }
             expectedVersion = m.version();
         }
-        if (isKnockoutOrPlayoff(m.stage()) && m.winnerTeamId() == null && !allowsNoWinner(m.resultType(), m.tieResolution())) {
-            throw new ApiException(HttpStatus.CONFLICT, "WINNER_REQUIRED",
-                    "A knockout or playoff match must have a winner before submitting the scorecard.");
+        if (m.winnerTeamId() == null && !allowsNoWinner(m.resultType(), m.tieResolution())) {
+            if (isKnockoutOrPlayoff(m.stage())) {
+                throw new ApiException(HttpStatus.CONFLICT, "WINNER_REQUIRED",
+                        "A knockout or playoff match must have a winner before submitting the scorecard.");
+            }
+            if (!"2".equals(m.currentInnings())) {
+                throw new ApiException(HttpStatus.CONFLICT, "WINNER_REQUIRED",
+                        "Complete innings 2 (or abandon/walkover the match) before submitting the scorecard.");
+            }
         }
         boolean requireApproval = !Boolean.FALSE.equals(rules.requireOrganizerResultApproval());
         if (!requireApproval) {
@@ -612,13 +619,17 @@ public class ScoringService {
                 expectedVersion++;
             }
         }
-        if (isKnockoutOrPlayoff(m.stage()) && winner == null && !allowsNoWinner(resultType, tieResolution)) {
+        if (winner == null && !allowsNoWinner(resultType, tieResolution)) {
             if ("SUPER_OVER".equals(m.status()) || (m.currentInnings() != null && m.currentInnings().startsWith("SO"))) {
                 throw new ApiException(HttpStatus.CONFLICT, "SUPER_OVER_OUTCOME_REQUIRED",
                         "Record the Super Over outcome before confirming the official result.");
             }
+            if (isKnockoutOrPlayoff(m.stage())) {
+                throw new ApiException(HttpStatus.CONFLICT, "WINNER_REQUIRED",
+                        "A knockout or playoff match must have a winner before confirming the official result.");
+            }
             throw new ApiException(HttpStatus.CONFLICT, "WINNER_REQUIRED",
-                    "A knockout or playoff match must have a winner before confirming the official result.");
+                    "A match result needs a winner before confirming it as Official. Use Abandon, Walkover, or complete innings 2.");
         }
         if (!matches.setStatusAndResult(tid, matchId, "OFFICIAL", resultType, winner, expectedVersion)) {
             throw staleMatch(tid, matchId);
@@ -819,6 +830,7 @@ public class ScoringService {
     private static boolean allowsNoWinner(String resultType, String tieResolution) {
         return "ABANDONED".equals(resultType)
                 || "ABANDONED_BOTH_ABSENT".equals(resultType)
+                || "SHARED_POINT".equals(resultType)
                 || "WALKOVER".equals(resultType)
                 || "HIGHER_SEED".equals(tieResolution)
                 || "RANDOM_DRAW".equals(tieResolution);

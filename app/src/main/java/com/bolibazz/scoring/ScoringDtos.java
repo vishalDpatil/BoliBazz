@@ -22,13 +22,38 @@ public final class ScoringDtos {
                                    ScoreView score, Integer target, UUID striker, UUID nonStriker, UUID bowler,
                                    boolean freeHitPending, boolean repeatBowlerConfirmationNeeded,
                                    CorrectionRequestView pendingCorrection, int version, int oversLimit,
-                                   UUID manOfTheMatchOverrideId) {
+                                   UUID manOfTheMatchOverrideId,
+                                   com.bolibazz.standings.rules.LeaderboardCalculator.TopPerformer topPerformer,
+                                   List<com.bolibazz.standings.rules.LeaderboardCalculator.MatchBatterLine> battingCard,
+                                   List<com.bolibazz.standings.rules.LeaderboardCalculator.MatchBowlerLine> bowlingCard) {
+        public MatchScoringView(UUID matchId, String status, String currentInnings, UUID battingTeamId,
+                                ScoreView score, Integer target, UUID striker, UUID nonStriker, UUID bowler,
+                                boolean freeHitPending, boolean repeatBowlerConfirmationNeeded,
+                                CorrectionRequestView pendingCorrection, int version, int oversLimit,
+                                UUID manOfTheMatchOverrideId,
+                                com.bolibazz.standings.rules.LeaderboardCalculator.TopPerformer topPerformer) {
+            this(matchId, status, currentInnings, battingTeamId, score, target, striker, nonStriker, bowler,
+                    freeHitPending, repeatBowlerConfirmationNeeded, pendingCorrection, version, oversLimit,
+                    manOfTheMatchOverrideId, topPerformer, List.of(), List.of());
+        }
+
+        public MatchScoringView(UUID matchId, String status, String currentInnings, UUID battingTeamId,
+                                ScoreView score, Integer target, UUID striker, UUID nonStriker, UUID bowler,
+                                boolean freeHitPending, boolean repeatBowlerConfirmationNeeded,
+                                CorrectionRequestView pendingCorrection, int version, int oversLimit,
+                                UUID manOfTheMatchOverrideId) {
+            this(matchId, status, currentInnings, battingTeamId, score, target, striker, nonStriker, bowler,
+                    freeHitPending, repeatBowlerConfirmationNeeded, pendingCorrection, version, oversLimit,
+                    manOfTheMatchOverrideId, null, List.of(), List.of());
+        }
+
         public MatchScoringView(UUID matchId, String status, String currentInnings, UUID battingTeamId,
                                 ScoreView score, Integer target, UUID striker, UUID nonStriker, UUID bowler,
                                 boolean freeHitPending, boolean repeatBowlerConfirmationNeeded,
                                 CorrectionRequestView pendingCorrection, int version, int oversLimit) {
             this(matchId, status, currentInnings, battingTeamId, score, target, striker, nonStriker, bowler,
-                    freeHitPending, repeatBowlerConfirmationNeeded, pendingCorrection, version, oversLimit, null);
+                    freeHitPending, repeatBowlerConfirmationNeeded, pendingCorrection, version, oversLimit, null, null,
+                    List.of(), List.of());
         }
     }
 
@@ -48,20 +73,29 @@ public final class ScoringDtos {
     public record BallRequest(int ballNumber, String control, Integer runs, String dismissal,
                               UUID dismissedSquadMemberId, UUID strikerAfter, UUID nonStrikerAfter,
                               UUID bowlerSquadMemberId, UUID strikerSquadMemberId, UUID nonStrikerSquadMemberId,
-                              Boolean specialBowlerPermission, UUID fielderSquadMemberId) {
+                              Boolean specialBowlerPermission, UUID fielderSquadMemberId, Boolean keepStrike) {
+        public BallRequest(int ballNumber, String control, Integer runs, String dismissal,
+                           UUID dismissedSquadMemberId, UUID strikerAfter, UUID nonStrikerAfter,
+                           UUID bowlerSquadMemberId, UUID strikerSquadMemberId, UUID nonStrikerSquadMemberId,
+                           Boolean specialBowlerPermission, UUID fielderSquadMemberId) {
+            this(ballNumber, control, runs, dismissal, dismissedSquadMemberId, strikerAfter, nonStrikerAfter,
+                    bowlerSquadMemberId, strikerSquadMemberId, nonStrikerSquadMemberId, specialBowlerPermission,
+                    fielderSquadMemberId, null);
+        }
+
         public BallRequest(int ballNumber, String control, Integer runs, String dismissal,
                            UUID dismissedSquadMemberId, UUID strikerAfter, UUID nonStrikerAfter,
                            UUID bowlerSquadMemberId, UUID strikerSquadMemberId, UUID nonStrikerSquadMemberId,
                            Boolean specialBowlerPermission) {
             this(ballNumber, control, runs, dismissal, dismissedSquadMemberId, strikerAfter, nonStrikerAfter,
-                    bowlerSquadMemberId, strikerSquadMemberId, nonStrikerSquadMemberId, specialBowlerPermission, null);
+                    bowlerSquadMemberId, strikerSquadMemberId, nonStrikerSquadMemberId, specialBowlerPermission, null, null);
         }
 
         public BallRequest(int ballNumber, String control, Integer runs, String dismissal,
                            UUID dismissedSquadMemberId, UUID strikerAfter, UUID nonStrikerAfter,
                            UUID bowlerSquadMemberId, UUID strikerSquadMemberId, UUID nonStrikerSquadMemberId) {
             this(ballNumber, control, runs, dismissal, dismissedSquadMemberId, strikerAfter, nonStrikerAfter,
-                    bowlerSquadMemberId, strikerSquadMemberId, nonStrikerSquadMemberId, null);
+                    bowlerSquadMemberId, strikerSquadMemberId, nonStrikerSquadMemberId, null, null, null);
         }
     }
 
