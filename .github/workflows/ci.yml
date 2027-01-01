@@ -22,7 +22,7 @@ jobs:
       - run: ./mvnw -B verify
       - name: Upload backend test evidence
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-test-evidence
           path: |
@@ -47,7 +47,7 @@ jobs:
         run: npm run test
       - name: Upload frontend coverage
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: frontend-coverage
           path: web/coverage/
