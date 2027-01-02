@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, api, newKey, type RulesView, type SquadReplaceResult, type SquadReplacementCandidate } from '../../api';
+import { Modal } from '../../shared/ui/Modal';
 import { ROLE_LABEL } from './shared';
 import './auction.css';
 
@@ -39,11 +40,11 @@ export function ReplacementDialog({ tid, memberId, refundAmount, onDone, onCance
   const basePrice = rules.data?.rules.basePrice ?? 0;
 
   return (
-    <div className="auction-dialog-backdrop">
-      <div className="card auction-dialog-card" role="dialog" aria-label="Find a replacement">
+    <Modal title="Find a replacement" busy={busy} onClose={onCancel} className="app-modal-plain">
+      <div className="card auction-dialog-card">
         <div className="squad-card-header">
           <h3 style={{ margin: 0 }}>Find a replacement</h3>
-          <button className="secondary sm" onClick={onCancel}>Cancel</button>
+          <button autoFocus className="secondary sm" onClick={onCancel} disabled={busy}>Cancel</button>
         </div>
         {error && <div className="alert error" role="alert">{error}</div>}
 
@@ -68,7 +69,7 @@ export function ReplacementDialog({ tid, memberId, refundAmount, onDone, onCance
           </ul>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }
 

@@ -205,7 +205,7 @@ class ScoringAndCorrectionDeepTest {
         when(deliveries.nextSequence(tid, mid, "1")).thenReturn(1);
         svc.recordBall(tid, mid, ikey, dotReq, actor, actorId, null);
         verify(deliveries).insert(any(), eq(tid), eq(mid), eq("1"), eq(1), eq(1), eq(1), eq(bowler1), eq(bat1), eq(bat2),
-                eq("DOT"), eq(0), eq(0), eq(true), eq(false), eq(null), eq(null), eq(false), any());
+                eq("DOT"), eq(0), eq(0), eq(true), eq(false), eq(null), eq(null), eq(false), any(), eq(null), eq(false));
 
         // closeInnings1Again
         assertThatThrownBy(() -> svc.closeInnings1Again(tid, mid, 0, actor, actorId)).isInstanceOf(ApiException.class);
@@ -336,6 +336,9 @@ class ScoringAndCorrectionDeepTest {
                 .isInstanceOf(ApiException.class);
         CorrectionRow pending = new CorrectionRow(cid, tid, mid, did, "{}", "{\"control\":\"FOUR\"}", "typo", "SCORER",
                 "PENDING", false, null, null, null, Instant.now());
+        ScoringMatchRow liveForPropose = match(tid, mid, t1, t2, "LEAGUE", "LIVE", "1", t1, "BAT", null, null, false, null, null, 0);
+        when(matches.find(tid, mid)).thenReturn(Optional.of(liveForPropose));
+        when(deliveries.byMatch(tid, mid)).thenReturn(List.of(d1));
         when(corrections.find(eq(tid), any())).thenReturn(Optional.of(pending));
         svc.propose(tid, mid, ikey, did, Map.of("control", "FOUR"), "typo", "SCORER", actor, actorId);
 

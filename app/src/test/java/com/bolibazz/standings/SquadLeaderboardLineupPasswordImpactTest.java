@@ -54,8 +54,9 @@ class SquadLeaderboardLineupPasswordImpactTest {
         TeamRepository teams = mock(TeamRepository.class);
         RulesRepository rulesRepo = mock(RulesRepository.class);
         StandingsService standings = mock(StandingsService.class);
+        com.bolibazz.tournament.TournamentRepository tournaments = mock(com.bolibazz.tournament.TournamentRepository.class);
 
-        LeaderboardService svc = new LeaderboardService(matches, deliveries, squadMembers, applicants, teams, rulesRepo, standings);
+        LeaderboardService svc = new LeaderboardService(matches, deliveries, squadMembers, applicants, teams, rulesRepo, standings, tournaments);
 
         UUID tid = UUID.randomUUID();
         UUID t1 = UUID.randomUUID();

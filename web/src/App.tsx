@@ -1,3 +1,6 @@
+import { PublicAwardsPage } from './features/viewer/PublicAwardsPage';
+import { PublicSquadDetailPage } from './features/viewer/PublicSquadDetailPage';
+import { OwnerDrawPage } from './features/auction/OwnerDrawPage';
 import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useMe } from './features/auth/useMe';
@@ -20,6 +23,7 @@ const TeamsPage = lazyNamed(() => import('./features/teams/TeamsPage'), 'TeamsPa
 const AccessPage = lazyNamed(() => import('./features/access/AccessPage'), 'AccessPage');
 const ApplicantsPage = lazyNamed(() => import('./features/applicants/ApplicantsPage'), 'ApplicantsPage');
 const RegistrationFormPage = lazyNamed(() => import('./features/applicants/RegistrationFormPage'), 'RegistrationFormPage');
+const RegistrationStatusPage = lazyNamed(() => import('./features/applicants/RegistrationStatusPage'), 'RegistrationStatusPage');
 const ScorerHomePage = lazyNamed(() => import('./features/scoring/ScorerHomePage'), 'ScorerHomePage');
 const AuctionControlPage = lazyNamed(() => import('./features/auction/AuctionControlPage'), 'AuctionControlPage');
 const AuctionHistoryPage = lazyNamed(() => import('./features/auction/AuctionHistoryPage'), 'AuctionHistoryPage');
@@ -143,6 +147,7 @@ export function App() {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/set-password" element={<SetPasswordPage />} />
             <Route path="/change-password" element={<ChangePasswordPage />} />
+            <Route path="/owner-draw/:tid" element={<OwnerDrawPage />} />
             <Route path="/v" element={<ViewerEntryPage />} />
             {import.meta.env.DEV && <Route path="/preview/champions-wall" element={<ChampionsWallPreviewPage />} />}
             <Route path="/v/:code/big-screen" element={<BigScreenPage />} />
@@ -150,13 +155,18 @@ export function App() {
               <Route index element={<ViewerOverviewPage />} />
               <Route path="auction" element={<ViewerAuctionPage />} />
               <Route path="squads" element={<PublicSquadsPage />} />
+              <Route path="squads/:teamName" element={<PublicSquadDetailPage />} />
+              <Route path="squads/:teamName/players/:memberCard" element={<PublicSquadDetailPage />} />
               <Route path="fixtures" element={<PublicFixturesPage />} />
               <Route path="standings" element={<PublicStandingsPage />} />
               <Route path="leaderboards" element={<PublicLeaderboardsPage />} />
+              <Route path="awards" element={<PublicAwardsPage />} />
               <Route path="exports" element={<PublicExportsPage />} />
               <Route path="matches/:matchId" element={<PublicScorecardPage />} />
+              <Route path="matches/:matchId/commentary" element={<PublicScorecardPage />} />
             </Route>
             <Route path="/r/:token" element={<RegistrationFormPage />} />
+            <Route path="/r/:token/status" element={<RegistrationStatusPage />} />
             <Route path="/" element={<RequireOrganizer><TournamentsPage /></RequireOrganizer>} />
             <Route path="/admin" element={<RequireAdmin><AdminPage /></RequireAdmin>} />
             <Route path="/templates" element={<RequireOrganizer><TemplatesPage /></RequireOrganizer>} />

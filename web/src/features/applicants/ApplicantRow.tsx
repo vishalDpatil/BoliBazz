@@ -110,18 +110,20 @@ export function ApplicantRow({ tid, applicant, groups, expanded, onToggle }: {
       </button>
       {a.photoUrl ? <img src={a.photoUrl} alt="" width={44} height={44} className="badge" />
                  : <span className="badge" aria-hidden>{a.name.charAt(0).toUpperCase()}</span>}
-      <div className="flex-1" style={{ minWidth: 160 }}>
-        <strong style={{ fontSize: '1.02rem' }}>{a.name}</strong>
+      <div className="flex-1" style={{ minWidth: 0 }}>
+        <strong style={{ fontSize: '1.02rem', overflowWrap: 'anywhere' }}>{a.name}</strong>
         <p className="muted" style={{ margin: '0.1rem 0 0', fontSize: '0.85rem' }}>
-          {[a.declaredBatting && 'Batting', a.declaredBowling && 'Bowling'].filter(Boolean).join(' + ')}
+          {[a.declaredBatting && 'Batting', a.declaredBowling && 'Bowling'].filter(Boolean).join(' + ') || 'Fielding'}
           {a.approvedRole && ` · Approved as ${ROLE_LABEL[a.approvedRole] ?? a.approvedRole}`}
           {` · Jersey: ${a.jerseySize ?? '38'}`}
         </p>
       </div>
-      <span className="status-pill" style={{ fontSize: '0.78rem' }} title="Jersey size">
-        {a.jerseySize ?? 'M'}
-      </span>
-      <span className={`status-pill ${pillKind}`} aria-hidden={false}>{STATUS_LABEL[a.status] ?? a.status}</span>
+      <div className="applicant-row-meta">
+        <span className="status-pill" style={{ fontSize: '0.78rem' }} title="Jersey size">
+          {a.jerseySize ?? 'M'}
+        </span>
+        <span className={`status-pill ${pillKind}`} aria-hidden={false}>{STATUS_LABEL[a.status] ?? a.status}</span>
+      </div>
 
       {expanded && (
         <div

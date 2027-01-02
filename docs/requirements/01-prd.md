@@ -135,7 +135,7 @@ These fill gaps the discovery questions didn't cover. Each one is a reasonable d
 | A-03 | Organizer login uses mobile number or email with a password (or one-time code); the method is chosen in architecture. The scorer login is a username and password created by the organizer, scoped to one tournament. |
 | A-04 | **Confirmed (C-37).** The organizer may score a match; organizer-entered balls are labelled, and corrections to them use the same proposal-and-approval record. |
 | A-05 | The toss (winner and choice) is recorded by the scorer or organizer before the first ball. Walkovers and reduced overs must be set before the toss is recorded. |
-| A-06 | The MVP needs a mobile data connection during scoring. If the connection drops, the scorer screen shows that the last ball isn't saved and retries safely without creating a duplicate. Full offline scoring is future scope. |
+| A-06 | The MVP needs a mobile data connection during scoring. If the connection drops, the scorer screen queues the unsent delivery locally in a small FIFO retry queue (`localStorage`), shows that it isn't saved yet, pauses further ball entries until synced, and retries safely without creating a duplicate. Full offline-first scoring and multi-device sync remain future scope (see C-73, BR-SCO-13a). |
 | A-07 | Player match figures shown: runs, balls, 1D/2D counts, dismissal for batters; overs, runs conceded, wickets, wides, no-balls for bowlers. |
 | A-08 | Registration closes when the organizer closes it or when the auction starts. Pending paid applicants stay on the replacement list until the organizer releases them (C-30). |
 | A-09 | Viewers need only the viewer code; there's no viewer account. |

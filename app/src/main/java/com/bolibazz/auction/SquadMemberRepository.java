@@ -75,7 +75,11 @@ public class SquadMemberRepository {
     }
 
     public boolean alreadyReplaced(UUID tid, UUID memberId) {
-        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM squad_member WHERE tournament_id = :tid AND replaces_member_id = :id)")
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM squad_member WHERE tournament_id = :tid AND replaces_member_id = :id)
+                    OR EXISTS (SELECT 1 FROM purse_entry WHERE tournament_id = :tid AND squad_member_id = :id
+                               AND kind = 'REPLACEMENT_REFUND')
+                """)
                 .param("tid", tid).param("id", memberId).query(Boolean.class).single();
     }
 

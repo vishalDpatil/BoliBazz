@@ -1,13 +1,13 @@
 import { useMemo, useState, type CSSProperties } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router-dom';
 import { api, type PublicSquadView } from '../../api';
 import { QueryErrorNotice } from '../../shared/ui/components';
 import '../scoring/match-center.css';
 import './squads.css';
 
-const ROLE_ORDER: Record<string, number> = { BATSMAN: 0, ALL_ROUNDER: 1, BOWLER: 2 };
-const SHORT_ROLE: Record<string, string> = { BATSMAN: 'Bat', BOWLER: 'Bowl', ALL_ROUNDER: 'AR' };
+const ROLE_ORDER: Record<string, number> = { BATSMAN: 0, ALL_ROUNDER: 1, BOWLER: 2, FIELDER: 3 };
+const SHORT_ROLE: Record<string, string> = { BATSMAN: 'Bat', BOWLER: 'Bowl', ALL_ROUNDER: 'AR', FIELDER: 'Fld' };
 
 const TEAM_PALETTE = [
   { accent: '#10b981', glow: 'rgba(16, 185, 129, 0.16)' },
@@ -30,7 +30,6 @@ export function PublicSquadsPage() {
     queryKey: ['public-squads', code],
     queryFn: () => api<PublicSquadView[]>(`/api/v1/viewer/${enc}/squads`),
     staleTime: 60_000,
-    placeholderData: keepPreviousData,
   });
 
   const [selectedTeam, setSelectedTeam] = useState<string>('ALL');
@@ -95,6 +94,7 @@ export function PublicSquadsPage() {
         BATSMAN: active.filter((m) => m.role === 'BATSMAN').length,
         ALL_ROUNDER: active.filter((m) => m.role === 'ALL_ROUNDER').length,
         BOWLER: active.filter((m) => m.role === 'BOWLER').length,
+        FIELDER: active.filter((m) => m.role === 'FIELDER').length,
       };
       return { team, originalIndex, filteredMembers, activeCount: active.length, spent, counts };
     });
@@ -145,7 +145,7 @@ export function PublicSquadsPage() {
             onChange={(e) => setSearch(e.target.value)}
           />
           <div className="sq-role-pills" role="group" aria-label="Filter by role">
-            {(['ALL', 'BATSMAN', 'ALL_ROUNDER', 'BOWLER'] as const).map((r) => (
+            {(['ALL', 'BATSMAN', 'ALL_ROUNDER', 'BOWLER', 'FIELDER'] as const).map((r) => (
               <button
                 key={r}
                 type="button"
@@ -215,7 +215,7 @@ export function PublicSquadsPage() {
                     </span>
                   )}
                   <div style={{ minWidth: 0 }}>
-                    <h2 className="sq-team-name">{team.teamName}</h2>
+                    <h2 className="sq-team-name"><Link to={`/v/${enc}/squads/${encodeURIComponent(team.teamName)}`}>{team.teamName}</Link></h2>
                     <div className="sq-team-sub">
                       {activeCount} {activeCount === 1 ? 'player' : 'players'} ·{' '}
                       <strong>{spent.toLocaleString('en-IN')} pts</strong>
@@ -249,6 +249,7 @@ export function PublicSquadsPage() {
                 <span className="sq-role-chip bat">Bat {counts.BATSMAN}</span>
                 <span className="sq-role-chip ar">AR {counts.ALL_ROUNDER}</span>
                 <span className="sq-role-chip bowl">Bowl {counts.BOWLER}</span>
+                {counts.FIELDER > 0 && <span className="sq-role-chip fld">Fld {counts.FIELDER}</span>}
               </div>
 
               {open && (

@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
-import { api, upload, type Applicant, type BulkApproveResult, type PoolStatus, type PriceGroup } from '../../api';
+import { api, upload, type Applicant, type BulkApproveResult, type PoolStatus, type PriceGroup, type TournamentDetail } from '../../api';
 import { copyText } from '../../shared/copyText';
 import { ROLE_LABEL } from '../../shared/labels';
 import { useAction } from '../../shared/useAction';
 import { QueryErrorNotice } from '../../shared/ui/components';
+import { Modal } from '../../shared/ui/Modal';
 import { ReplacementList, RefundsLedger } from './ApplicantLedgers';
 import { ApplicantRow } from './ApplicantRow';
 import { STATUSES, STATUS_LABEL } from './shared';
 
-const STANDARD_JERSEY_SIZES = Array.from({ length: 18 }, (_, i) => String(24 + i * 2));
+const STANDARD_JERSEY_SIZES = Array.from({ length: 21 }, (_, i) => String(24 + i * 2));
 
 type ImportRowError = { row: number; name: string; message: string };
 type ImportApplicantsResult = { importedCount: number; skippedCount: number; errors: ImportRowError[] };
@@ -21,8 +22,10 @@ export function ApplicantsPage() {
   const qc = useQueryClient();
   const [filter, setFilter] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
+  const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [copiedCsv, setCopiedCsv] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [newName, setNewName] = useState('');
@@ -32,10 +35,13 @@ export function ApplicantsPage() {
   const [newJerseySize, setNewJerseySize] = useState('38');
   const [newPhoto, setNewPhoto] = useState<File | null>(null);
   const [importResult, setImportResult] = useState<ImportApplicantsResult | null>(null);
+  const [confirmRemoveAll, setConfirmRemoveAll] = useState(false);
   const { busy: bulkBusy, error: bulkError, run: runBulk } = useAction();
   const { busy: addBusy, error: addError, run: runAdd } = useAction();
   const { busy: importBusy, error: importError, run: runImport } = useAction();
+  const { busy: removeAllBusy, error: removeAllError, run: runRemoveAll } = useAction();
 
+  const tournament = useQuery({ queryKey: ['tournament', tid], queryFn: () => api<TournamentDetail>(`/api/v1/tournaments/${tid}`) });
   const pool = useQuery({ queryKey: ['pool', tid], queryFn: () => api<PoolStatus>(`/api/v1/tournaments/${tid}/applicants/pool`) });
   const groups = useQuery({ queryKey: ['price-groups', tid], queryFn: () => api<PriceGroup[]>(`/api/v1/tournaments/${tid}/price-groups`) });
   const applicants = useQuery({
@@ -51,11 +57,28 @@ export function ApplicantsPage() {
   const pct = pool.data.requiredPool > 0 ? Math.min(100, Math.round((pool.data.approvedCount / pool.data.requiredPool) * 100)) : 0;
 
   const pendingCount = applicants.data.filter((a) => a.status === 'SUBMITTED' || a.status === 'PAYMENT_VERIFIED').length;
+  const canRemoveAll = !tournament.data?.milestones?.auctionStartedAt && tournament.data?.status !== 'ARCHIVED';
   const jerseyCounts = applicants.data.reduce<Record<string, number>>((acc, a) => {
     const size = a.jerseySize ?? '38';
     acc[size] = (acc[size] ?? 0) + 1;
     return acc;
   }, {});
+
+  const handleRemoveAll = () => {
+    setBulkNotice(null);
+    runRemoveAll(
+      () => api<{ removedCount: number }>(`/api/v1/tournaments/${tid}/applicants`, { method: 'DELETE' }),
+      (r) => {
+        setConfirmRemoveAll(false);
+        setExpanded(null);
+        setBulkNotice(`Removed ${r.removedCount} player${r.removedCount === 1 ? '' : 's'}.`);
+        qc.invalidateQueries({ queryKey: ['applicants', tid] });
+        qc.invalidateQueries({ queryKey: ['pool', tid] });
+        qc.invalidateQueries({ queryKey: ['replacement-list', tid] });
+        qc.invalidateQueries({ queryKey: ['refunds', tid] });
+      },
+    );
+  };
 
   const handleBulkApprove = () => {
     setBulkNotice(null);
@@ -73,14 +96,15 @@ export function ApplicantsPage() {
   const copyJerseyCsv = async () => {
     const header = 'Name,Status,Role,JerseySize';
     const rows = applicants.data!.map((a) => {
-      const role = a.approvedRole ?? (a.declaredBatting && a.declaredBowling ? 'ALL_ROUNDER' : a.declaredBatting ? 'BATSMAN' : 'BOWLER');
+      const role = a.approvedRole ?? (a.declaredBatting && a.declaredBowling ? 'ALL_ROUNDER' : a.declaredBatting ? 'BATSMAN' : a.declaredBowling ? 'BOWLER' : 'FIELDER');
       return `"${a.name.replace(/"/g, '""')}",${a.status},${role},${a.jerseySize ?? '38'}`;
     });
     const ok = await copyText([header, ...rows].join('\n'));
     if (!ok) {
-      setBulkNotice('Could not copy jersey sizes to clipboard.');
+      setCopyError('Could not copy jersey sizes to clipboard.');
       return;
     }
+    setCopyError(null);
     setCopiedCsv(true);
     setTimeout(() => setCopiedCsv(false), 2000);
   };
@@ -148,7 +172,7 @@ export function ApplicantsPage() {
           <a className="button secondary sm" href={`/api/v1/tournaments/${tid}/applicants/import-template`} download="players-template.xlsx">
             Excel Template
           </a>
-          <label className="button secondary sm" style={{ margin: 0, fontWeight: 500 }}>
+          <label className="button secondary sm" style={{ margin: 0, fontWeight: 700 }}>
             {importBusy ? 'Importing…' : 'Upload Excel'}
             <input
               type="file"
@@ -168,11 +192,42 @@ export function ApplicantsPage() {
           <button onClick={handleBulkApprove} disabled={bulkBusy || pendingCount === 0}>
             {bulkBusy ? 'Approving…' : `Verify & Approve All${pendingCount > 0 ? ` (${pendingCount})` : ''}`}
           </button>
+          {canRemoveAll && applicants.data.length > 0 && (
+            <button type="button" className="danger sm" onClick={() => setConfirmRemoveAll(true)} disabled={removeAllBusy}>
+              Remove all players
+            </button>
+          )}
         </div>
       </div>
 
-      {(bulkError || importError) && <div className="alert error" role="alert">{bulkError || importError}</div>}
+      {(bulkError || importError || copyError || removeAllError) && (
+        <div className="alert error" role="alert">{bulkError || importError || copyError || removeAllError}</div>
+      )}
       {bulkNotice && <p className="tick">✓ {bulkNotice}</p>}
+
+      {confirmRemoveAll && (
+        <Modal
+          title="Remove all players?"
+          busy={removeAllBusy}
+          onClose={() => setConfirmRemoveAll(false)}
+        >
+          <div className="modal-card">
+            <h2>Remove all players?</h2>
+            <p className="muted">
+              This will permanently remove all registered players, their uploaded photos, any refund records, and any pre-auction captain or Chitthi draw assignments for this tournament.
+              You can only do this before the auction starts.
+            </p>
+            <div className="btn-row" style={{ justifyContent: 'flex-end', marginTop: '1rem' }}>
+              <button type="button" className="secondary sm" disabled={removeAllBusy} onClick={() => setConfirmRemoveAll(false)}>
+                Cancel
+              </button>
+              <button type="button" className="danger sm" disabled={removeAllBusy} onClick={handleRemoveAll}>
+                {removeAllBusy ? 'Removing…' : 'Remove all players'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {importResult && importResult.errors.length > 0 && (
         <div className="alert warn" role="status" style={{ marginBottom: '0.85rem' }}>
@@ -270,6 +325,25 @@ export function ApplicantsPage() {
         </dl>
       </aside>
 
+      <div className="field" style={{ marginBottom: '0.65rem' }}>
+        <label htmlFor="applicant-search" className="sr-only">Search players</label>
+        <div className="row" style={{ gap: '0.5rem' }}>
+          <input
+            id="applicant-search"
+            type="search"
+            placeholder="Search by name, phone, role, or jersey size…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ flex: 1 }}
+          />
+          {search && (
+            <button type="button" className="secondary sm" onClick={() => setSearch('')}>
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+
       <nav className="tabs applicant-filters" aria-label="Filter by status">
         <button className={filter === '' ? 'active' : ''} onClick={() => setFilter('')}>All</button>
         {STATUSES.map((s) => (
@@ -279,7 +353,7 @@ export function ApplicantsPage() {
 
       <nav className="tabs applicant-filters" aria-label="Filter by role" style={{ marginTop: '0.45rem' }}>
         <button className={roleFilter === '' ? 'active' : ''} onClick={() => setRoleFilter('')}>All roles</button>
-        {(['BATSMAN', 'BOWLER', 'ALL_ROUNDER'] as const).map((r) => (
+        {(['BATSMAN', 'BOWLER', 'ALL_ROUNDER', 'FIELDER'] as const).map((r) => (
           <button key={r} className={roleFilter === r ? 'active' : ''} onClick={() => setRoleFilter(r)}>
             {ROLE_LABEL[r] ?? r}
           </button>
@@ -287,15 +361,30 @@ export function ApplicantsPage() {
       </nav>
 
       {(() => {
+        const q = search.trim().toLowerCase();
         const filtered = applicants.data.filter((a) => {
-          if (!roleFilter) return true;
-          const role = a.approvedRole ?? (a.declaredBatting && a.declaredBowling ? 'ALL_ROUNDER' : a.declaredBatting ? 'BATSMAN' : 'BOWLER');
-          return role === roleFilter;
+          const role = a.approvedRole ?? (a.declaredBatting && a.declaredBowling ? 'ALL_ROUNDER' : a.declaredBatting ? 'BATSMAN' : a.declaredBowling ? 'BOWLER' : 'FIELDER');
+          if (roleFilter && role !== roleFilter) return false;
+          if (!q) return true;
+          const roleText = (ROLE_LABEL[role] ?? role).toLowerCase();
+          return (
+            a.name.toLowerCase().includes(q)
+            || a.phone.toLowerCase().includes(q)
+            || roleText.includes(q)
+            || (a.jerseySize ?? '').toLowerCase().includes(q)
+          );
         });
         return (
           <>
+            {q && (
+              <p className="muted" style={{ margin: '0.5rem 0 0', fontSize: '0.85rem' }}>
+                Showing {filtered.length} of {applicants.data.length} players
+              </p>
+            )}
             {filtered.length === 0 && (
-              <div className="empty-state">No applicants in this view yet.</div>
+              <div className="empty-state">
+                {q ? `No applicants match "${search.trim()}".` : 'No applicants in this view yet.'}
+              </div>
             )}
             <ul className="teamlist applicant-list">
               {filtered.map((a) => (

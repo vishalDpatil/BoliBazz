@@ -67,7 +67,22 @@ export async function api<T>(
   return data as T;
 }
 
-export const newKey = (): string => crypto.randomUUID();
+export const newKey = (): string => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+};
 
 /** Multipart upload with the CSRF header (used for logos, applicant photos, and Excel imports). */
 export async function upload<T>(path: string, file: File, method: 'PUT' | 'POST' = 'PUT'): Promise<T> {
@@ -124,7 +139,7 @@ export type Impact = Schemas['Impact'];
 export type Lock = Schemas['Lock'];
 export type RulesView = Schemas['RulesView'];
 export type Preview = Schemas['Preview'];
-export type Team = Schemas['TeamView'];
+export type Team = Schemas['TeamView'] & { ownerName?: string | null; ownerPhotoUrl?: string | null };
 export type PriceGroup = Schemas['PriceGroup'];
 export type TemplateSummary = Schemas['TemplateSummary'];
 export type Credentials = Schemas['Credentials'];
@@ -138,7 +153,20 @@ export type AdminTournament = Schemas['AdminTournament'];
 
 // ---- module 2: registration and payments ----
 export type RegistrationInfo = Schemas['RegistrationInfo'];
-export type RegisterResult = Schemas['RegisterResult'];
+export type RegisterResult = Schemas['RegisterResult'] & { statusToken?: string };
+export type RegistrationStatus = {
+  playerName: string;
+  status: string;
+  statusLabel: string;
+  message: string;
+  registrationFeeInr: number;
+  declaredBatting: boolean;
+  declaredBowling: boolean;
+  jerseySize: string;
+  submittedAt: string;
+  paymentVerifiedAt?: string | null;
+  approvedAt?: string | null;
+};
 export type Applicant = Schemas['ApplicantView'];
 export type BulkApproveResult = Schemas['BulkApproveResult'];
 export type AlreadyRecorded = Schemas['AlreadyRecorded'];
@@ -147,36 +175,67 @@ export type ReplacementCandidate = Schemas['ReplacementCandidate'];
 export type RefundView = Schemas['RefundView'];
 
 // ---- module 3: auction and squads ----
-export type AuctionStateView = Schemas['AuctionStateView'];
+export type AuctionStateView = Schemas['AuctionStateView'] & { unsoldApplicantIds?: string[] };
 export type AuctionTeamView = Schemas['AuctionTeamView'];
 export type AuctionEventView = Schemas['AuctionEventView'];
 export type AuctionCloseResult = Schemas['AuctionCloseResult'];
 export type PublicAuctionView = Schemas['PublicAuctionView'];
-export type PublicSquadView = Schemas['PublicSquadView'];
-export type SquadView = Schemas['SquadView'];
-export type SquadMemberView = Schemas['SquadMemberView'];
+export type PublicSquadMemberView = Schemas['PublicSquadMemberView'] & { photoUrl?: string | null };
+export type PublicSquadView = Omit<Schemas['PublicSquadView'], 'members'> & { members: PublicSquadMemberView[] };
+export type SquadMemberView = Schemas['SquadMemberView'] & { photoUrl?: string | null };
+export type SquadView = Omit<Schemas['SquadView'], 'members'> & { members: SquadMemberView[] };
 export type SquadPurseEntryView = Schemas['SquadPurseEntryView'];
 export type SquadReplacementCandidate = Schemas['SquadReplacementCandidate'];
 export type SquadAlreadyRecorded = Schemas['SquadAlreadyRecorded'];
 export type SquadReplaceResult = Schemas['SquadReplaceResult'];
 
 // ---- module 4: fixtures and lineups ----
-export type MatchView = Schemas['MatchView'] & {
+export type MatchView = Omit<Schemas['MatchView'], 'manOfTheMatch'> & {
   matchOrder?: number | null;
   rescheduled?: boolean;
   rescheduleReason?: string | null;
+  manOfTheMatch?: PublicManOfTheMatch | null;
 };
 export type RegenerateResult = Schemas['RegenerateResult'];
 export type EligiblePlayerView = Schemas['EligiblePlayerView'];
 export type LineupSubmitResult = Schemas['LineupSubmitResult'];
-export type PublicMatchView = Schemas['PublicMatchView'];
-export type PublicFixturesView = Schemas['PublicFixturesView'];
+export type PublicManOfTheMatch = {
+  playerName: string;
+  teamName: string;
+  mvpPoints: number;
+  runs: number;
+  wickets: number;
+  dots: number;
+  manual?: boolean;
+  photoUrl?: string | null;
+};
+export type PublicMatchView = Schemas['PublicMatchView'] & {
+  manOfTheMatch?: PublicManOfTheMatch | null;
+};
+export type PublicFixturesView = Omit<Schemas['PublicFixturesView'], 'matches'> & {
+  matches: PublicMatchView[];
+};
 
 // ---- module 5: scoring and corrections ----
-export type MatchScoringView = Schemas['MatchScoringView'];
-export type PublicMatchScoringView = Schemas['PublicMatchScoringView'];
+export type TopPerformer = Schemas['TopPerformer'] & { manual?: boolean; photoUrl?: string | null };
+export type MatchScoringView = Omit<Schemas['MatchScoringView'], 'topPerformer' | 'battingCard' | 'bowlingCard'> & {
+  manOfTheMatchOverrideId?: string | null;
+  topPerformer?: TopPerformer | null;
+  battingCard?: PublicMatchScoringView['battingCard'];
+  bowlingCard?: PublicMatchScoringView['bowlingCard'];
+  tossWonByTeamName?: string | null;
+  tossDecision?: string | null;
+};
+export type PublicMatchScoringView = Omit<Schemas['PublicMatchScoringView'], 'topPerformer'> & {
+  topPerformer?: TopPerformer | null;
+  tossWonByTeamName?: string | null;
+  tossDecision?: string | null;
+};
 export type CorrectionRequestView = Schemas['CorrectionRequestView'];
-export type DeliveryView = Schemas['DeliveryView'];
+export type DeliveryView = Omit<Schemas['DeliveryView'], 'fielderSquadMemberId' | 'strikerSquadMemberId'> & {
+  fielderSquadMemberId?: string | null;
+  strikerSquadMemberId?: string | null;
+};
 export type StandingsRow = Schemas['StandingsRow'];
 
 // ---- module 6: viewer portal, standings, outlook, leaderboards ----
@@ -185,6 +244,37 @@ export type StandingsDetailedRowView = Schemas['StandingsDetailedRowView'];
 export type StandingsTiedGroupView = Schemas['StandingsTiedGroupView'];
 export type QualificationOutlookView = Schemas['QualificationOutlookView'];
 export type TeamOutlookView = Schemas['TeamOutlookView'];
-export type LeaderboardsView = Schemas['LeaderboardsView'];
+export type LeaderboardsView = Omit<Schemas['LeaderboardsView'], 'fielding' | 'mostRuns' | 'mostWickets' | 'mvp'> & {
+  mostRuns: Array<Omit<Schemas['LeaderboardsView']['mostRuns'][number], 'photoUrl'> & { fours?: number; runningFours?: number; photoUrl?: string | null }>;
+  mostWickets: Array<Omit<Schemas['LeaderboardsView']['mostWickets'][number], 'photoUrl'> & { photoUrl?: string | null }>;
+  mvp: Array<Omit<Schemas['LeaderboardsView']['mvp'][number], 'photoUrl'> & { photoUrl?: string | null }>;
+  fielding?: Array<{ playerName: string; teamName: string; catches: number; stumpings: number; caughtAndBowled: number; dismissals: number; photoUrl?: string | null }>;
+};
 export type PlayerMatchLine = Schemas['PlayerMatchLine'];
-export type TopPerformer = Schemas['TopPerformer'];
+
+export type TournamentOwner = {
+  id: string;
+  name: string;
+  photoUrl: string | null;
+};
+
+export type PublicCaptainDrawPick = {
+  owner: string;
+  ownerPhotoUrl?: string | null;
+  teamName: string | null;
+  shortCode: string | null;
+  logoUrl: string | null;
+  captainName: string | null;
+  captainPhotoUrl: string | null;
+};
+
+export type PublicCaptainDraw = {
+  version: number;
+  stage: 'SETUP' | 'OWNER' | 'TEAM' | 'CAPTAIN' | 'REVEAL' | 'COMPLETE';
+  manual: boolean;
+  remainingOwners: number;
+  remainingTeams: number;
+  remainingCaptains: number;
+  current: PublicCaptainDrawPick | null;
+  saved: PublicCaptainDrawPick[];
+};

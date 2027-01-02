@@ -27,11 +27,12 @@ public class SquadController {
 
     @PostMapping("/assign-captain")
     public SquadView assignCaptain(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid,
+                                   @RequestHeader("Idempotency-Key") String key,
                                    @RequestBody AssignCaptainRequest body) {
         if (body == null || body.teamId() == null || body.applicantId() == null) {
             throw ApiException.unprocessable("CAPTAIN_INVALID", "Choose both a team and a player.");
         }
-        return service.assignCaptain(user, tid, body.teamId(), body.applicantId());
+        return service.assignCaptain(user, tid, body.teamId(), body.applicantId(), RequestHeaders.parseIdempotencyKey(key));
     }
 
     @GetMapping("/teams/{teamId}/purse-history")

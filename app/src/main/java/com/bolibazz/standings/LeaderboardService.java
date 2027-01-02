@@ -8,7 +8,7 @@ import com.bolibazz.scoring.DeliveryRepository;
 import com.bolibazz.scoring.DeliveryRepository.DeliveryRow;
 import com.bolibazz.scoring.ScoringMatchRepository;
 import com.bolibazz.scoring.ScoringMatchRepository.ScoringMatchRow;
-import com.bolibazz.standings.StandingsService;
+import com.bolibazz.standings.StandingsDtos.FieldingLeaderView;
 import com.bolibazz.scoring.rules.Ball;
 import com.bolibazz.scoring.rules.Control;
 import com.bolibazz.standings.StandingsDtos.BattingLeaderView;
@@ -24,6 +24,7 @@ import com.bolibazz.standings.rules.LeaderboardCalculator.PlayerIdentity;
 import com.bolibazz.tournament.RulesRepository;
 import com.bolibazz.tournament.TeamRepository;
 import com.bolibazz.tournament.TeamRepository.TeamRow;
+import com.bolibazz.tournament.TournamentRepository;
 import com.bolibazz.tournament.rules.Rules;
 import java.util.HashMap;
 import java.util.List;
@@ -47,10 +48,12 @@ public class LeaderboardService {
     private final TeamRepository teams;
     private final RulesRepository rulesRepo;
     private final StandingsService standings;
+    private final TournamentRepository tournaments;
 
     public LeaderboardService(ScoringMatchRepository matches, DeliveryRepository deliveries,
                               SquadMemberRepository squadMembers, ApplicantRepository applicants,
-                              TeamRepository teams, RulesRepository rulesRepo, StandingsService standings) {
+                              TeamRepository teams, RulesRepository rulesRepo, StandingsService standings,
+                              TournamentRepository tournaments) {
         this.matches = matches;
         this.deliveries = deliveries;
         this.squadMembers = squadMembers;
@@ -58,6 +61,7 @@ public class LeaderboardService {
         this.teams = teams;
         this.rulesRepo = rulesRepo;
         this.standings = standings;
+        this.tournaments = tournaments;
     }
 
     @Transactional(readOnly = true)
@@ -72,7 +76,7 @@ public class LeaderboardService {
                     String label = matchLabel(m, teamById);
                     String resultType = effectiveResultType(m);
                     List<Ball> balls;
-                    if ("UNDER_CORRECTION".equals(m.status()) && m.officialSnapshotJson() != null) {
+                    if (m.officialSnapshotJson() != null) {
                         balls = standings.readSnapshot(m).toBalls();
                     } else {
                         balls = toBalls(deliveries.byMatch(tid, m.id()));
@@ -84,14 +88,18 @@ public class LeaderboardService {
         Leaderboards lb = LeaderboardCalculator.calculate(inputs, players, mvp);
         return new LeaderboardsView(
                 lb.mostRuns().stream().map(r -> new BattingLeaderView(r.rank(), r.squadMemberId(), r.playerName(),
-                        r.teamName(), r.matches(), r.runs(), r.ballsFaced(), r.ones(), r.twos(), r.strikeRate(),
-                        r.matchLines())).toList(),
+                        r.teamName(), r.matches(), r.runs(), r.ballsFaced(), r.ones(), r.twos(),
+                        r.fours(), r.runningFours(), r.strikeRate(),
+                        r.matchLines(), r.photoUrl())).toList(),
                 lb.mostWickets().stream().map(r -> new BowlingLeaderView(r.rank(), r.squadMemberId(), r.playerName(),
                         r.teamName(), r.matches(), r.wickets(), r.legalBalls(), r.runsConceded(), r.dots(),
-                        r.wides(), r.noBalls(), r.economy(), r.matchLines())).toList(),
+                        r.wides(), r.noBalls(), r.economy(), r.matchLines(), r.photoUrl())).toList(),
                 lb.mvp().stream().map(r -> new MvpLeaderView(r.rank(), r.squadMemberId(), r.playerName(),
                         r.teamName(), r.matches(), r.mvpPoints(), r.runs(), r.wickets(), r.dots(),
-                        r.matchLines())).toList());
+                        r.matchLines(), r.photoUrl())).toList(),
+                LeaderboardCalculator.fielding(inputs, players).stream()
+                        .map(r -> new FieldingLeaderView(r.player().name(), r.player().teamName(), r.catches(),
+                                r.stumpings(), r.caughtAndBowled(), r.dismissals(), r.player().photoUrl())).toList());
     }
 
     @Transactional(readOnly = true)
@@ -101,17 +109,48 @@ public class LeaderboardService {
         Map<UUID, PlayerIdentity> players = playerIdentities(tid, teamById);
         boolean isOfficial = "OFFICIAL".equals(m.status());
         List<Ball> balls = toBalls(deliveries.byMatch(tid, m.id()));
-        return LeaderboardCalculator.matchCards(balls, players, mvpConfig(rules), isOfficial);
+        return LeaderboardCalculator.matchCards(balls, players, mvpConfig(rules), isOfficial,
+                m.manOfTheMatchSquadMemberId());
+    }
+
+    /** Batch-computes Man of the Match for all Official matches (no N+1 team/player lookups). */
+    @Transactional(readOnly = true)
+    public Map<UUID, LeaderboardCalculator.TopPerformer> manOfTheMatchByMatch(UUID tid) {
+        Rules rules = rulesRepo.find(tid).orElseThrow().rules();
+        MvpConfig mvp = mvpConfig(rules);
+        Map<UUID, TeamRow> teamById = teams.list(tid).stream().collect(Collectors.toMap(TeamRow::id, t -> t));
+        Map<UUID, PlayerIdentity> players = playerIdentities(tid, teamById);
+        Map<UUID, LeaderboardCalculator.TopPerformer> out = new HashMap<>();
+        for (ScoringMatchRow m : matches.listOfficial(tid)) {
+            if (!"OFFICIAL".equals(m.status())) {
+                continue;
+            }
+            List<Ball> balls = m.officialSnapshotJson() != null
+                    ? standings.readSnapshot(m).toBalls()
+                    : toBalls(deliveries.byMatch(tid, m.id()));
+            LeaderboardCalculator.TopPerformer mom = LeaderboardCalculator.matchCards(
+                    balls, players, mvp, true, m.manOfTheMatchSquadMemberId()).topPerformer();
+            if (mom != null) {
+                out.put(m.id(), mom);
+            }
+        }
+        return out;
     }
 
     private Map<UUID, PlayerIdentity> playerIdentities(UUID tid, Map<UUID, TeamRow> teamById) {
-        Map<UUID, String> applicantNames = applicants.list(tid, null).stream()
-                .collect(Collectors.toMap(ApplicantRow::id, ApplicantRow::name, (a, b) -> a));
+        String viewerCode = tournaments.findById(tid).map(t -> t.viewerCode()).orElse(null);
+        Map<UUID, ApplicantRow> applicantById = applicants.list(tid, null).stream()
+                .collect(Collectors.toMap(ApplicantRow::id, a -> a, (a, b) -> a));
         Map<UUID, PlayerIdentity> out = new HashMap<>();
         for (MemberRow m : squadMembers.listByTournament(tid)) {
-            String pName = applicantNames.getOrDefault(m.applicantId(), "");
+            ApplicantRow app = applicantById.get(m.applicantId());
+            String pName = app == null ? "" : app.name();
+            String photoUrl = (viewerCode != null && app != null
+                    && "APPROVED".equals(app.status()) && app.photoImageId() != null)
+                    ? "/api/v1/viewer/" + viewerCode + "/applicants/" + app.id() + "/photo"
+                    : null;
             String tName = teamById.containsKey(m.teamId()) ? teamById.get(m.teamId()).name() : "";
-            out.put(m.id(), new PlayerIdentity(m.id(), pName, m.teamId(), tName));
+            out.put(m.id(), new PlayerIdentity(m.id(), pName, m.teamId(), tName, photoUrl));
         }
         return out;
     }
@@ -146,6 +185,6 @@ public class LeaderboardService {
         return rows.stream().map(r -> new Ball(r.id(), r.innings(), r.overNumber(), r.ballInOver(), r.sequence(),
                 r.bowlerSquadMemberId(), r.strikerSquadMemberId(), r.nonStrikerSquadMemberId(),
                 Control.valueOf(r.outcome()), r.runsBatter(), r.runsExtra(), r.isLegal(), r.freeHit(),
-                r.dismissedSquadMemberId(), r.dismissalType(), r.repeatBowlerConfirmed(), r.voided())).toList();
+                r.dismissedSquadMemberId(), r.dismissalType(), r.repeatBowlerConfirmed(), r.voided(), r.fielderSquadMemberId())).toList();
     }
 }

@@ -1,6 +1,8 @@
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, api, type PublicFixturesView, type PublicMatchView } from '../../api';
+import { ManOfTheMatchModal, markMomPopupDismissed } from '../scoring/ManOfTheMatchModal';
 import { MATCH_STATUS_LABEL } from '../scoring/shared';
 import { PlayoffBracket } from './PlayoffBracket';
 import { STAGE_LABEL, STATUS_LABEL } from './shared';
@@ -18,6 +20,27 @@ export function PublicFixturesPage() {
     queryFn: () => api<PublicFixturesView>(`/api/v1/viewer/${enc}/fixtures`),
     refetchInterval: 10_000,
   });
+  const [momMatch, setMomMatch] = useState<PublicMatchView | null>(null);
+  const seenStatusesRef = useRef<Map<string, string> | null>(null);
+
+  useEffect(() => {
+    const list = q.data?.matches;
+    if (!list) return;
+    if (seenStatusesRef.current === null) {
+      seenStatusesRef.current = new Map(list.filter((m) => m.id).map((m) => [m.id!, m.status]));
+      return;
+    }
+    const prev = seenStatusesRef.current;
+    for (const m of list) {
+      if (!m.id) continue;
+      const prevStatus = prev.get(m.id);
+      if (prevStatus && prevStatus !== 'OFFICIAL' && m.status === 'OFFICIAL' && m.manOfTheMatch) {
+        setMomMatch(m);
+        break;
+      }
+    }
+    seenStatusesRef.current = new Map(list.filter((m) => m.id).map((m) => [m.id!, m.status]));
+  }, [q.data]);
 
   if (q.isError) {
     return (
@@ -98,6 +121,20 @@ export function PublicFixturesPage() {
                     {!m.date && m.time && <span className="mc-meta-chip mc-mono">{m.time}</span>}
                     {m.court && <span className="mc-meta-chip">{m.court}</span>}
                     {m.winnerTeam && <span className="status-pill ok">Winner: {m.winnerTeam.name}</span>}
+                    {m.status === 'OFFICIAL' && m.manOfTheMatch && (
+                      <button
+                        type="button"
+                        className="mc-meta-chip"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', cursor: 'pointer', borderColor: 'var(--gold, #fbbf24)' }}
+                        title={`${m.manOfTheMatch.runs}r, ${m.manOfTheMatch.wickets}w, ${m.manOfTheMatch.dots}d (${m.manOfTheMatch.mvpPoints} pts)`}
+                        onClick={() => setMomMatch(m)}
+                      >
+                        {m.manOfTheMatch.photoUrl && (
+                          <img src={m.manOfTheMatch.photoUrl} alt="" width={18} height={18} style={{ width: 18, height: 18, borderRadius: '50%', objectFit: 'cover' }} />
+                        )}
+                        MoM: <strong>{m.manOfTheMatch.playerName}</strong>
+                      </button>
+                    )}
                   </div>
 
                   {!m.bye && m.id && (
@@ -119,6 +156,18 @@ export function PublicFixturesPage() {
           )}
         </section>
       ))}
+      {momMatch && momMatch.manOfTheMatch && (
+        <ManOfTheMatchModal
+          mom={momMatch.manOfTheMatch}
+          matchTitle={`${momMatch.homeTeam?.name ?? momMatch.homePlaceholder ?? 'TBD'} v ${momMatch.awayTeam?.name ?? momMatch.awayPlaceholder ?? 'TBD'}`}
+          winnerName={momMatch.winnerTeam?.name ?? null}
+          posterUrl={code && momMatch.id ? `/api/v1/viewer/${enc}/exports/cards/matches/${momMatch.id}/mom.png` : null}
+          onClose={() => {
+            if (momMatch.id) markMomPopupDismissed(momMatch.id);
+            setMomMatch(null);
+          }}
+        />
+      )}
     </div>
   );
 }

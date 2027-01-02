@@ -279,12 +279,17 @@ public class TournamentService {
         }
         String name = body == null || body.name() == null ? "" : body.name().trim().replaceAll("\\s+", " ");
         String code = body == null || body.shortCode() == null ? "" : body.shortCode().trim().toUpperCase(Locale.ROOT);
+        String rawOwner = body == null || body.ownerName() == null ? null : body.ownerName().trim().replaceAll("\\s+", " ");
+        String ownerName = (rawOwner == null || rawOwner.isEmpty()) ? null : rawOwner;
         List<Violation> v = new ArrayList<>();
         if (name.isEmpty() || name.length() > 30) {
             v.add(Violation.of("name", "TEAM_NAME_INVALID", "Team names must be 1 to 30 characters."));
         }
         if (!code.matches("^[A-Z]{2,4}$")) {
             v.add(Violation.of("shortCode", "SHORT_CODE_INVALID", "Short codes are 2 to 4 capital letters, like KNG."));
+        }
+        if (ownerName != null && ownerName.length() > 80) {
+            v.add(Violation.of("ownerName", "OWNER_NAME_INVALID", "Owner names must be 80 characters or fewer."));
         }
         for (TeamRow other : all) {
             if (other.id().equals(teamId)) {
@@ -300,11 +305,15 @@ public class TournamentService {
         if (!v.isEmpty()) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "TEAM_INVALID", v.get(0).message(), v, Map.of());
         }
-        if (!teams.rename(tid, teamId, name, code, expectedVersion)) {
+        boolean updated = (body != null && body.ownerName() != null)
+                ? teams.update(tid, teamId, name, code, ownerName, expectedVersion)
+                : teams.rename(tid, teamId, name, code, expectedVersion);
+        if (!updated) {
             throw new ApiException(HttpStatus.CONFLICT, "STALE_VERSION", "Someone saved changes in another tab. Reload to see them.");
         }
         audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "TEAM_UPDATED", "team", teamId,
-                Map.of("name", team.name(), "shortCode", team.shortCode()), Map.of("name", name, "shortCode", code));
+                Map.of("name", team.name(), "shortCode", team.shortCode()),
+                Map.of("name", name, "shortCode", code, "ownerName", ownerName == null ? "" : ownerName));
         return teamView(teams.find(tid, teamId).orElseThrow());
     }
 
@@ -489,8 +498,11 @@ public class TournamentService {
     }
 
     static TeamView teamView(TeamRow t) {
-        return new TeamView(t.id(), t.position(), t.name(), t.shortCode(), t.version(),
-                t.logoSha() == null ? null : "/api/v1/tournaments/" + t.tournamentId() + "/teams/" + t.id() + "/logo?v=" + t.logoSha().substring(0, 12));
+        String logoUrl = t.logoSha() == null ? null
+                : "/api/v1/tournaments/" + t.tournamentId() + "/teams/" + t.id() + "/logo?v=" + t.logoSha().substring(0, 12);
+        String ownerPhotoUrl = t.ownerPhotoSha() == null ? null
+                : "/api/v1/tournaments/" + t.tournamentId() + "/teams/" + t.id() + "/owner-photo?v=" + t.ownerPhotoSha().substring(0, 12);
+        return new TeamView(t.id(), t.position(), t.name(), t.shortCode(), t.version(), logoUrl, t.ownerName(), ownerPhotoUrl);
     }
 
     public static void requireNotArchived(TournamentRow t) {

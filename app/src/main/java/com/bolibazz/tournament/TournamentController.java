@@ -189,6 +189,24 @@ public class TournamentController {
         return ImageResponses.privateCached(extras.logo(user, tid, teamId));
     }
 
+    // ---- owner photos
+
+    @PutMapping(value = "/{tid}/teams/{teamId}/owner-photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public TeamView setOwnerPhoto(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid, @PathVariable UUID teamId,
+                                  @RequestParam("file") MultipartFile file) throws IOException {
+        return extras.setOwnerPhoto(user, tid, teamId, file.getBytes());
+    }
+
+    @DeleteMapping("/{tid}/teams/{teamId}/owner-photo")
+    public TeamView removeOwnerPhoto(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid, @PathVariable UUID teamId) {
+        return extras.removeOwnerPhoto(user, tid, teamId);
+    }
+
+    @GetMapping("/{tid}/teams/{teamId}/owner-photo")
+    public ResponseEntity<byte[]> ownerPhoto(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid, @PathVariable UUID teamId) {
+        return ImageResponses.privateCached(extras.ownerPhoto(user, tid, teamId));
+    }
+
     // ---- scorer login (BR-ACC-03, C-39)
 
     public record ScorerCreateRequest(String username) {

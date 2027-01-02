@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { ApiError, api, submitMultipart, type RegisterResult, type RegistrationInfo } from '../../api';
 
-const JERSEY_SIZES = Array.from({ length: 18 }, (_, i) => String(24 + i * 2));
+import { QueryErrorNotice } from '../../shared/ui/components';
+
+const JERSEY_SIZES = Array.from({ length: 21 }, (_, i) => String(24 + i * 2));
 
 /** S11/S12: the public registration form (BR-REG-01, 02, 06). No sign-in; the link token is the only key. */
 export function RegistrationFormPage() {
@@ -24,6 +26,7 @@ export function RegistrationFormPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<RegisterResult | null>(null);
+  const [copied, setCopied] = useState(false);
 
   if (info.error instanceof ApiError && info.error.status === 404) {
     return (
@@ -33,9 +36,17 @@ export function RegistrationFormPage() {
       </main>
     );
   }
+  if (!info.data && info.error) return <main className="page narrow"><QueryErrorNotice error={info.error}
+    fallback="Could not load registration. Check your connection and try again." retry={info.refetch} /></main>;
   if (!info.data) return <p className="page muted">Loading…</p>;
 
   if (result) {
+    const statusUrl = result.statusToken
+      ? `/r/${encodeURIComponent(token ?? '')}/status#${result.statusToken}`
+      : null;
+    const fullStatusUrl = statusUrl && typeof window !== 'undefined'
+      ? `${window.location.origin}${statusUrl}`
+      : statusUrl;
     return (
       <main className="page narrow public-form-screen registration-screen">
         <div className="hero-banner" style={{ marginBottom: '1rem' }}>
@@ -43,10 +54,35 @@ export function RegistrationFormPage() {
           <h1 style={{ margin: '0.15rem 0 0' }}>{info.data.tournamentName}</h1>
         </div>
         <div className="card card-elevated">
+          <h2>Registration status</h2>
           <p className="tick" style={{ fontSize: '1.1rem', marginTop: 0 }}>✓ {result.message}</p>
-          <p className="muted" style={{ marginBottom: 0 }}>
+          {info.data.registrationFeeInr > 0 && (
+            <p><strong>Payment verification pending.</strong> Pay the organizer ₹{info.data.registrationFeeInr.toLocaleString('en-IN')} in cash.</p>
+          )}
+          <p className="muted" style={{ marginBottom: statusUrl ? '0.85rem' : 0 }}>
             The organizer will confirm your payment and let you know once you're approved.
           </p>
+          {statusUrl && (
+            <div style={{ borderTop: '1px solid var(--line)', paddingTop: '0.85rem' }}>
+              <p style={{ margin: '0 0 0.5rem', fontSize: '0.9rem' }}>
+                <strong>Save your private status link</strong> to check payment confirmation and approval anytime:
+              </p>
+              <div className="btn-row">
+                <Link className="button" to={statusUrl}>Check payment status</Link>
+                {fullStatusUrl && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(fullStatusUrl).then(() => setCopied(true)).catch(() => {});
+                    }}
+                  >
+                    {copied ? 'Link copied' : 'Copy private link'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </main>
     );
@@ -55,10 +91,6 @@ export function RegistrationFormPage() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!declaredBatting && !declaredBowling) {
-      setError('Declare batting, bowling, or both.');
-      return;
-    }
     if (info.data!.photoRequired && !photo) {
       setError('Add a photo to submit your application.');
       return;
@@ -100,7 +132,7 @@ export function RegistrationFormPage() {
                  inputMode="numeric" autoComplete="tel" placeholder="10-digit mobile number" />
         </div>
         <fieldset className="field" style={{ border: '1px solid var(--line-strong)', borderRadius: 12, padding: '0.85rem 0.95rem', background: 'rgba(19, 28, 49, 0.45)' }}>
-          <legend style={{ fontWeight: 700, padding: '0 0.4rem', fontSize: '0.88rem', color: 'var(--cyan)' }}>Playing Role &amp; Skills (choose at least one)</legend>
+          <legend style={{ fontWeight: 700, padding: '0 0.4rem', fontSize: '0.88rem', color: 'var(--cyan)' }}>Playing Role &amp; Skills (leave both unchecked for Fielder)</legend>
           <div className="row" style={{ gap: '0.75rem' }}>
             <label className="row" style={{
               flex: 1, fontWeight: 600, marginBottom: 0, padding: '0.55rem 0.75rem', borderRadius: 10, cursor: 'pointer',
@@ -121,7 +153,7 @@ export function RegistrationFormPage() {
           </div>
           <p className="muted" style={{ fontSize: '0.8rem', margin: '0.45rem 0 0' }}>
             Role preview: <strong style={{ color: 'var(--ink)' }}>
-              {declaredBatting && declaredBowling ? 'All-Rounder' : declaredBatting ? 'Batsman' : declaredBowling ? 'Bowler' : 'Select skill(s)'}
+              {declaredBatting && declaredBowling ? 'All-Rounder' : declaredBatting ? 'Batsman' : declaredBowling ? 'Bowler' : 'Fielder'}
             </strong>
           </p>
         </fieldset>
@@ -163,6 +195,9 @@ export function RegistrationFormPage() {
         <button type="submit" disabled={submitting} style={{ width: '100%' }}>
           {submitting ? 'Submitting…' : 'Submit application'}
         </button>
+        <p className="muted" style={{ fontSize: '0.85rem', margin: '0.75rem 0 0', textAlign: 'center' }}>
+          Already registered? <Link to={`/r/${encodeURIComponent(token ?? '')}/status`}>Check payment status</Link>
+        </p>
       </form>
     </main>
   );

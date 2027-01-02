@@ -182,7 +182,8 @@ public class ScoringService {
         String innings = m.currentInnings();
         boolean restoringInnings1 = "INNINGS2_SUSPENDED".equals(m.status());
         String legacyHash = idempotencyKey + "|" + body.ballNumber() + "|" + body.control() + "|" + body.runs()
-                + "|" + body.dismissal() + "|" + body.dismissedSquadMemberId();
+                + "|" + body.dismissal() + "|" + body.dismissedSquadMemberId()
+                + (body.fielderSquadMemberId() == null ? "" : "|" + body.fielderSquadMemberId());
         String requestHash = "ball|" + legacyHash + "|" + body.bowlerSquadMemberId()
                 + "|" + body.strikerSquadMemberId() + "|" + body.nonStrikerSquadMemberId()
                 + "|" + body.strikerAfter() + "|" + body.nonStrikerAfter() + "|" + body.specialBowlerPermission();
@@ -324,8 +325,8 @@ public class ScoringService {
                 throw ApiException.unprocessable("DISMISSED_BATTER_REQUIRED", "Choose which batter was dismissed.");
             }
             boolean isStrikerOnly = control == Control.BOX_OUT
-                    || "BOWLED".equals(dismissal) || "STUMPED".equals(dismissal) || "BOX_OUT".equals(dismissal);
-            if (isStrikerOnly && nonStriker != null && dismissedId.equals(nonStriker)) {
+                    || "CAUGHT".equals(dismissal) || "BOWLED".equals(dismissal) || "STUMPED".equals(dismissal) || "BOX_OUT".equals(dismissal);
+            if (isStrikerOnly && !dismissedId.equals(striker)) {
                 throw ApiException.unprocessable("NON_STRIKER_NOT_ELIGIBLE",
                         "A non-striker can't be " + dismissal.toLowerCase().replace('_', ' ') + ". Only the striker can.");
             }
@@ -335,15 +336,32 @@ public class ScoringService {
             dismissedId = null;
             dismissal = null;
         }
+        UUID fielder = body.fielderSquadMemberId();
+        if ("CAUGHT".equals(dismissal) || "STUMPED".equals(dismissal)) {
+            if (fielder == null || ("STUMPED".equals(dismissal) && fielder.equals(body.bowlerSquadMemberId()))) {
+                throw ApiException.unprocessable("FIELDER_REQUIRED", "CAUGHT".equals(dismissal)
+                        ? "Choose the catcher." : "Choose a wicketkeeper other than the bowler.");
+            }
+            UUID fieldingTeam = ScoringViewService.bowlingTeamId(m, innings);
+            var lineup = lineups.byMatchAndTeam(tid, matchId, fieldingTeam);
+            if (lineup.stream().noneMatch(row -> fielder.equals(row.squadMemberId()))
+                    || lineup.stream().noneMatch(row -> row.squadMemberId().equals(body.bowlerSquadMemberId()))) {
+                throw ApiException.notFound("FIELDER_NOT_FOUND", "Choose players from the fielding lineup.");
+            }
+        } else if (fielder != null) {
+            throw ApiException.unprocessable("FIELDER_INVALID", "Only catches and stumpings need a fielder.");
+        }
         int ballInOver = currentBallInOver(rows, derived.legalBall());
         int sequence = deliveries.nextSequence(tid, matchId, innings);
         boolean confirmedThisOver = m.repeatBowlerConfirmedOver() != null && m.repeatBowlerConfirmedOver() == overNumber;
+        boolean freeHitNext = derived.freeHitNext() && !Boolean.FALSE.equals(rules.freeHit());
+        boolean keepStrike = Boolean.TRUE.equals(body.keepStrike()) && control == Control.NO_BALL;
         deliveries.insert(Ids.newId(), tid, matchId, innings, overNumber, ballInOver, sequence,
                 body.bowlerSquadMemberId(), striker, nonStriker,
-                control.name(), derived.batterRuns(), derived.extraRuns(), derived.legalBall(), derived.freeHitNext(),
-                dismissedId, dismissal, confirmedThisOver, actor.name());
+                control.name(), derived.batterRuns(), derived.extraRuns(), derived.legalBall(), freeHitNext,
+                dismissedId, dismissal, confirmedThisOver, actor.name(), fielder, keepStrike);
         claim(tid, matchId, device);
-        matches.setFreeHitPending(tid, matchId, derived.freeHitNext());
+        matches.setFreeHitPending(tid, matchId, freeHitNext);
         advanceInningsIfComplete(tid, m, innings, rules, actor, actorId);
         idempotency.complete(actorId, idempotencyKey, matchId, 200);
         events.publish(tid, "MATCH", matchId, "BALL_RECORDED", Map.of("innings", innings));
@@ -531,9 +549,15 @@ public class ScoringService {
             }
             expectedVersion = m.version();
         }
-        if (isKnockoutOrPlayoff(m.stage()) && m.winnerTeamId() == null && !allowsNoWinner(m.resultType(), m.tieResolution())) {
-            throw new ApiException(HttpStatus.CONFLICT, "WINNER_REQUIRED",
-                    "A knockout or playoff match must have a winner before submitting the scorecard.");
+        if (m.winnerTeamId() == null && !allowsNoWinner(m.resultType(), m.tieResolution())) {
+            if (isKnockoutOrPlayoff(m.stage())) {
+                throw new ApiException(HttpStatus.CONFLICT, "WINNER_REQUIRED",
+                        "A knockout or playoff match must have a winner before submitting the scorecard.");
+            }
+            if (!"2".equals(m.currentInnings())) {
+                throw new ApiException(HttpStatus.CONFLICT, "WINNER_REQUIRED",
+                        "Complete innings 2 (or abandon/walkover the match) before submitting the scorecard.");
+            }
         }
         boolean requireApproval = !Boolean.FALSE.equals(rules.requireOrganizerResultApproval());
         if (!requireApproval) {
@@ -595,13 +619,17 @@ public class ScoringService {
                 expectedVersion++;
             }
         }
-        if (isKnockoutOrPlayoff(m.stage()) && winner == null && !allowsNoWinner(resultType, tieResolution)) {
+        if (winner == null && !allowsNoWinner(resultType, tieResolution)) {
             if ("SUPER_OVER".equals(m.status()) || (m.currentInnings() != null && m.currentInnings().startsWith("SO"))) {
                 throw new ApiException(HttpStatus.CONFLICT, "SUPER_OVER_OUTCOME_REQUIRED",
                         "Record the Super Over outcome before confirming the official result.");
             }
+            if (isKnockoutOrPlayoff(m.stage())) {
+                throw new ApiException(HttpStatus.CONFLICT, "WINNER_REQUIRED",
+                        "A knockout or playoff match must have a winner before confirming the official result.");
+            }
             throw new ApiException(HttpStatus.CONFLICT, "WINNER_REQUIRED",
-                    "A knockout or playoff match must have a winner before confirming the official result.");
+                    "A match result needs a winner before confirming it as Official. Use Abandon, Walkover, or complete innings 2.");
         }
         if (!matches.setStatusAndResult(tid, matchId, "OFFICIAL", resultType, winner, expectedVersion)) {
             throw staleMatch(tid, matchId);
@@ -611,6 +639,36 @@ public class ScoringService {
         }
         audit.record(tid, actor, actorId, "MATCH_RESULT_CONFIRMED", "match", matchId, null, null);
         standings.onResultOfficial(tid, matchId);
+        return matches.find(tid, matchId).orElseThrow();
+    }
+
+    /** C-79: organizer sets or clears (null) a manual Man of the Match override for an awaiting/Official match. */
+    @Transactional
+    public ScoringMatchRow setManOfTheMatch(UUID tid, UUID matchId, int expectedVersion, UUID squadMemberId,
+                                            Audit.Actor actor, UUID actorId) {
+        ScoringMatchRow m = matches.findForUpdate(tid, matchId).orElseThrow(ScoringService::matchNotFound);
+        requireVersion(m, expectedVersion);
+        if (!"OFFICIAL".equals(m.status()) && !"AWAITING_CONFIRMATION".equals(m.status())) {
+            throw new ApiException(HttpStatus.CONFLICT, "MOM_NOT_ALLOWED",
+                    "Man of the Match can only be set once the match is awaiting confirmation or Official.");
+        }
+        if (squadMemberId != null) {
+            SquadMemberRepository.MemberRow member = squadMembers.find(tid, squadMemberId)
+                    .orElseThrow(() -> ApiException.notFound("SQUAD_MEMBER_NOT_FOUND", "Player not found."));
+            boolean playsInMatch = member.teamId().equals(m.homeTeamId()) || member.teamId().equals(m.awayTeamId());
+            if (!playsInMatch) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_MOM_PLAYER",
+                        "Choose a player from one of the two teams playing in this match.");
+            }
+        }
+        if (!matches.setManOfTheMatch(tid, matchId, squadMemberId, expectedVersion)) {
+            throw staleMatch(tid, matchId);
+        }
+        audit.record(tid, actor, actorId,
+                squadMemberId == null ? "MAN_OF_THE_MATCH_CLEARED" : "MAN_OF_THE_MATCH_SET",
+                "match", matchId, null,
+                squadMemberId == null ? Map.of() : Map.of("squadMemberId", squadMemberId.toString()));
+        events.publish(tid, "MATCH", matchId, "SCORING_UPDATED", Map.of());
         return matches.find(tid, matchId).orElseThrow();
     }
 
@@ -725,7 +783,7 @@ public class ScoringService {
         return new Ball(r.id(), r.innings(), r.overNumber(), r.ballInOver(), r.sequence(), r.bowlerSquadMemberId(),
                 r.strikerSquadMemberId(), r.nonStrikerSquadMemberId(), Control.valueOf(r.outcome()), r.runsBatter(),
                 r.runsExtra(), r.isLegal(), r.freeHit(), r.dismissedSquadMemberId(), r.dismissalType(),
-                r.repeatBowlerConfirmed(), r.voided());
+                r.repeatBowlerConfirmed(), r.voided(), r.fielderSquadMemberId());
     }
 
     private static DeliveryRow lastActive(List<DeliveryRow> rows) {
@@ -772,6 +830,7 @@ public class ScoringService {
     private static boolean allowsNoWinner(String resultType, String tieResolution) {
         return "ABANDONED".equals(resultType)
                 || "ABANDONED_BOTH_ABSENT".equals(resultType)
+                || "SHARED_POINT".equals(resultType)
                 || "WALKOVER".equals(resultType)
                 || "HIGHER_SEED".equals(tieResolution)
                 || "RANDOM_DRAW".equals(tieResolution);

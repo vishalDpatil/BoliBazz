@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -143,7 +143,7 @@ describe('SetupPage and setup components', () => {
       { route: '/t/t1/setup' },
     );
 
-    expect(await screen.findByText('Diwali Cup')).toBeInTheDocument();
+    expect(await screen.findByText(/Diwali Cup/)).toBeInTheDocument();
     expect(screen.getByText('Check overs')).toBeInTheDocument();
 
     // Switch template
@@ -152,10 +152,12 @@ describe('SetupPage and setup components', () => {
 
     // Open Match rules and change bowling pattern
     await userEvent.click(screen.getByText('Match rules'));
+    await userEvent.selectOptions(screen.getByLabelText('Bowling'), 'CUSTOM');
     const patternInput = screen.getByLabelText(/Custom pattern/i);
     fireEvent.change(patternInput, { target: { value: '2-2-1' } });
 
     // Save settings
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save settings' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     expect((await screen.findAllByText(/Settings saved/i)).length).toBeGreaterThan(0);
 
@@ -207,6 +209,9 @@ describe('SetupPage and setup components', () => {
       if (url === '/api/v1/tournaments/t1/progress') return new Response(JSON.stringify({ nextStep: { label: 'Teams', link: '/t/t1/teams' } }), { status: 200 });
       if (url === '/api/v1/tournaments/t1/access') return new Response(JSON.stringify({ viewerCode: 'V1', scorer: { username: 'sc1', status: 'ACTIVE' } }), { status: 200 });
       if (url === '/api/v1/tournaments/t1/price-groups') return new Response(JSON.stringify([]), { status: 200 });
+      if (url === '/api/v1/tournaments/t1/rules/preview' && init?.method === 'POST') {
+        return new Response(JSON.stringify({ violations: [], warnings: [], changes: [], impact: {} }), { status: 200 });
+      }
       if (url.startsWith('/api/v1/tournaments/t1/rules') && init?.method === 'PUT') {
         calls++;
         if (calls === 1) {
@@ -228,11 +233,14 @@ describe('SetupPage and setup components', () => {
       { route: '/t/t1/setup' },
     );
 
-    expect(await screen.findByText('Cup')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(await screen.findByText(/Cup/)).toBeInTheDocument();
+    const saveBtn = screen.getByRole('button', { name: 'Save settings' });
+    await waitFor(() => expect(saveBtn).toBeEnabled());
+    await userEvent.click(saveBtn);
     expect(await screen.findByRole('button', { name: 'Reload' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
 
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save settings' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     expect((await screen.findAllByText(/Settings saved/i)).length).toBeGreaterThan(0);
 

@@ -52,20 +52,33 @@ public class AuctionLoad800PlayersIT extends AuctionTestSupport {
         assertThat(teamIds).hasSize(TEAM_COUNT);
 
         // Seed 800 approved applicants (320 BATSMAN, 320 BOWLER, 160 ALL_ROUNDER) directly in DB for fast setup.
+        // Seed 10 price groups so each (role, basePrice) has <= 32 players across 32 teams (C-78).
+        UUID[] pgIds = new UUID[10];
+        for (int g = 0; g < 10; g++) {
+            pgIds[g] = UUID.randomUUID();
+            jdbc.sql("INSERT INTO price_group (id, tournament_id, name, price) VALUES (:id, :tid, :name, :price)")
+                    .param("id", pgIds[g])
+                    .param("tid", tid)
+                    .param("name", "Tier " + (g + 1))
+                    .param("price", 300 + g * 100)
+                    .update();
+        }
         long seedStart = System.nanoTime();
         for (int i = 0; i < TOTAL_PLAYERS; i++) {
             String role = i < 320 ? "BATSMAN" : (i < 640 ? "BOWLER" : "ALL_ROUNDER");
+            int roleIdx = i < 320 ? i : (i < 640 ? i - 320 : i - 640);
+            UUID pgId = pgIds[roleIdx / 32];
             boolean bat = !"BOWLER".equals(role);
             boolean bowl = !"BATSMAN".equals(role);
             jdbc.sql("""
                     INSERT INTO applicant (
                         id, tournament_id, name, phone, declared_batting, declared_bowling,
                         submitted_by, status, payment_verified_at, payment_verified_by,
-                        approved_role, approved_at, approved_by
+                        approved_role, price_group_id, approved_at, approved_by
                     ) VALUES (
                         :id, :tid, :name, '9000000000', :bat, :bowl,
                         'SELF', 'APPROVED', now(), :by,
-                        :role, now(), :by
+                        :role, :pgId, now(), :by
                     )""")
                     .param("id", UUID.randomUUID())
                     .param("tid", tid)
@@ -74,6 +87,7 @@ public class AuctionLoad800PlayersIT extends AuctionTestSupport {
                     .param("bowl", bowl)
                     .param("by", org.id())
                     .param("role", role)
+                    .param("pgId", pgId)
                     .update();
         }
         long seedMs = (System.nanoTime() - seedStart) / 1_000_000;
@@ -100,8 +114,15 @@ public class AuctionLoad800PlayersIT extends AuctionTestSupport {
             int openingPrice = state.get("lot").get("openingPrice").asInt();
 
             if (i < 24) {
-                UUID teamA = teamIds.get(i % TEAM_COUNT);
-                UUID teamB = teamIds.get((i + 1) % TEAM_COUNT);
+                List<UUID> eligible = new ArrayList<>();
+                for (JsonNode t : state.get("teams")) {
+                    if (t.get("blockedCode").isNull()) {
+                        eligible.add(UUID.fromString(t.get("teamId").asString()));
+                    }
+                }
+                assertThat(eligible.size()).isGreaterThanOrEqualTo(2);
+                UUID teamA = eligible.get(0);
+                UUID teamB = eligible.get(1);
 
                 long b1Start = System.nanoTime();
                 JsonNode afterB1 = bid(api, tid, lotId, teamA, openingPrice, state.get("version").asInt())

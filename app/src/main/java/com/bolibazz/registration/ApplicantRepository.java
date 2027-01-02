@@ -19,13 +19,23 @@ public class ApplicantRepository {
                                boolean declaredBowling, String submittedBy, UUID photoImageId, String status,
                                Instant paymentVerifiedAt, UUID paymentVerifiedBy, String approvedRole,
                                Instant approvedAt, UUID approvedBy, UUID priceGroupId, Instant closedAt,
-                               UUID closedBy, String closedReason, Instant createdAt, int version, String jerseySize) {
+                               UUID closedBy, String closedReason, Instant createdAt, int version, String jerseySize,
+                               boolean isCaptain) {
+        public ApplicantRow(UUID id, UUID tournamentId, String name, String phone, boolean declaredBatting,
+                            boolean declaredBowling, String submittedBy, UUID photoImageId, String status,
+                            Instant paymentVerifiedAt, UUID paymentVerifiedBy, String approvedRole,
+                            Instant approvedAt, UUID approvedBy, UUID priceGroupId, Instant closedAt,
+                            UUID closedBy, String closedReason, Instant createdAt, int version, String jerseySize) {
+            this(id, tournamentId, name, phone, declaredBatting, declaredBowling, submittedBy, photoImageId, status,
+                    paymentVerifiedAt, paymentVerifiedBy, approvedRole, approvedAt, approvedBy, priceGroupId, closedAt,
+                    closedBy, closedReason, createdAt, version, jerseySize, false);
+        }
     }
 
     private static final String COLS = """
             id, tournament_id, name, phone, declared_batting, declared_bowling, submitted_by, photo_image_id,
             status, payment_verified_at, payment_verified_by, approved_role, approved_at, approved_by,
-            price_group_id, closed_at, closed_by, closed_reason, created_at, version, jersey_size""";
+            price_group_id, closed_at, closed_by, closed_reason, created_at, version, jersey_size, is_captain""";
 
     private final JdbcClient jdbc;
 
@@ -43,6 +53,21 @@ public class ApplicantRepository {
                 .param("jersey", jerseySize).update();
     }
 
+    /** BR-WDR-01. Preserve both the original allocation and the compensating purse entry. */
+    public void releasePreAuctionCaptain(UUID tid, UUID applicantId, UUID entryId) {
+        jdbc.sql("""
+                WITH withdrawn AS (
+                    UPDATE squad_member SET status = 'WITHDRAWN', withdrawn_at = now(),
+                        withdrawn_reason = 'Withdrew before auction'
+                    WHERE tournament_id = :tid AND applicant_id = :applicant AND acquired_via = 'CAPTAIN'
+                        AND status = 'ACTIVE'
+                    RETURNING id, team_id, price
+                )
+                INSERT INTO purse_entry (id, tournament_id, team_id, kind, points, squad_member_id)
+                SELECT :entry, :tid, team_id, 'REPLACEMENT_REFUND', price, id FROM withdrawn
+                """).param("tid", tid).param("applicant", applicantId).param("entry", entryId).update();
+    }
+
     public boolean existsActiveByNameAndPhone(UUID tid, String name, String phone) {
         return Boolean.TRUE.equals(jdbc.sql("""
                 SELECT count(*) > 0 FROM applicant
@@ -50,6 +75,16 @@ public class ApplicantRepository {
                   AND status IN ('SUBMITTED', 'PAYMENT_VERIFIED', 'APPROVED')""")
                 .param("tid", tid).param("name", name).param("phone", phone)
                 .query(Boolean.class).single());
+    }
+
+    public void setStatusToken(UUID tid, UUID id, UUID statusToken) {
+        jdbc.sql("UPDATE applicant SET status_token = :st WHERE tournament_id = :tid AND id = :id")
+                .param("st", statusToken).param("tid", tid).param("id", id).update();
+    }
+
+    public Optional<ApplicantRow> findByStatusToken(UUID tid, UUID statusToken) {
+        return jdbc.sql("SELECT " + COLS + " FROM applicant WHERE tournament_id = :tid AND status_token = :st")
+                .param("tid", tid).param("st", statusToken).query(ApplicantRepository::map).optional();
     }
 
     public Optional<ApplicantRow> find(UUID tid, UUID id) {
@@ -80,9 +115,10 @@ public class ApplicantRepository {
                 WHERE tournament_id = :tid AND status = 'APPROVED' GROUP BY approved_role""")
                 .param("tid", tid).query((rs, n) -> new Object[] {rs.getString("approved_role"), rs.getInt("n")}).list()
                 .stream().reduce(PoolFeasibilityChecker.RoleCounts.ZERO, (acc, row) -> switch ((String) row[0]) {
-                    case "BATSMAN" -> new PoolFeasibilityChecker.RoleCounts(acc.batsman() + (int) row[1], acc.bowler(), acc.allRounder());
-                    case "BOWLER" -> new PoolFeasibilityChecker.RoleCounts(acc.batsman(), acc.bowler() + (int) row[1], acc.allRounder());
-                    default -> new PoolFeasibilityChecker.RoleCounts(acc.batsman(), acc.bowler(), acc.allRounder() + (int) row[1]);
+                    case "BATSMAN" -> new PoolFeasibilityChecker.RoleCounts(acc.batsman() + (int) row[1], acc.bowler(), acc.allRounder(), acc.fielder());
+                    case "BOWLER" -> new PoolFeasibilityChecker.RoleCounts(acc.batsman(), acc.bowler() + (int) row[1], acc.allRounder(), acc.fielder());
+                    case "ALL_ROUNDER" -> new PoolFeasibilityChecker.RoleCounts(acc.batsman(), acc.bowler(), acc.allRounder() + (int) row[1], acc.fielder());
+                    default -> new PoolFeasibilityChecker.RoleCounts(acc.batsman(), acc.bowler(), acc.allRounder(), acc.fielder() + (int) row[1]);
                 }, (a, b) -> a);
     }
 
@@ -94,6 +130,11 @@ public class ApplicantRepository {
                 WHERE tournament_id = :tid AND id = :id AND version = :v""")
                 .param("name", name).param("phone", phone).param("bat", declaredBatting).param("bowl", declaredBowling)
                 .param("jersey", jerseySize).param("tid", tid).param("id", id).param("v", expectedVersion).update() == 1;
+    }
+
+    public void setCaptain(UUID tid, UUID id, boolean isCaptain) {
+        jdbc.sql("UPDATE applicant SET is_captain = :cap, updated_at = now() WHERE tournament_id = :tid AND id = :id")
+                .param("cap", isCaptain).param("tid", tid).param("id", id).update();
     }
 
     public void setPhoto(UUID tid, UUID id, UUID photoImageId) {
@@ -143,6 +184,39 @@ public class ApplicantRepository {
         return close(tid, id, "WITHDRAWN", closedBy, reason, "APPROVED");
     }
 
+    public boolean hasAuctionOrSquadLinks(UUID tid) {
+        return Boolean.TRUE.equals(jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM auction_lot WHERE tournament_id = :tid)
+                    OR EXISTS (SELECT 1 FROM squad_member WHERE tournament_id = :tid)""")
+                .param("tid", tid).query(Boolean.class).single());
+    }
+
+    public boolean hasAuctionLinks(UUID tid) {
+        return Boolean.TRUE.equals(jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM auction_lot WHERE tournament_id = :tid)""")
+                .param("tid", tid).query(Boolean.class).single());
+    }
+
+    /** Deletes all applicants, pre-auction captain/draw rows, refunds, and applicant photos (only safe before auction starts). */
+    public int deleteAllBeforeAuction(UUID tid) {
+        List<UUID> photoIds = jdbc.sql("""
+                SELECT photo_image_id FROM applicant
+                WHERE tournament_id = :tid AND photo_image_id IS NOT NULL""")
+                .param("tid", tid).query(UUID.class).list();
+        jdbc.sql("DELETE FROM captain_draw_invite WHERE tournament_id = :tid").param("tid", tid).update();
+        jdbc.sql("DELETE FROM captain_draw WHERE tournament_id = :tid").param("tid", tid).update();
+        jdbc.sql("DELETE FROM purse_entry WHERE tournament_id = :tid").param("tid", tid).update();
+        jdbc.sql("DELETE FROM topup_activation WHERE tournament_id = :tid").param("tid", tid).update();
+        jdbc.sql("DELETE FROM squad_member WHERE tournament_id = :tid").param("tid", tid).update();
+        jdbc.sql("DELETE FROM refund WHERE tournament_id = :tid").param("tid", tid).update();
+        int removed = jdbc.sql("DELETE FROM applicant WHERE tournament_id = :tid").param("tid", tid).update();
+        if (!photoIds.isEmpty()) {
+            jdbc.sql("DELETE FROM image WHERE tournament_id = :tid AND kind = 'PHOTO' AND id IN (:ids)")
+                    .param("tid", tid).param("ids", photoIds).update();
+        }
+        return removed;
+    }
+
     private boolean close(UUID tid, UUID id, String newStatus, UUID closedBy, String reason, String fromStatus) {
         return jdbc.sql("""
                 UPDATE applicant SET status = :s, closed_at = now(), closed_by = :by, closed_reason = :reason,
@@ -159,7 +233,8 @@ public class ApplicantRepository {
                 ts(rs, "payment_verified_at"), (UUID) rs.getObject("payment_verified_by"), rs.getString("approved_role"),
                 ts(rs, "approved_at"), (UUID) rs.getObject("approved_by"), (UUID) rs.getObject("price_group_id"),
                 ts(rs, "closed_at"), (UUID) rs.getObject("closed_by"), rs.getString("closed_reason"),
-                ts(rs, "created_at"), rs.getInt("version"), rs.getString("jersey_size"));
+                ts(rs, "created_at"), rs.getInt("version"), rs.getString("jersey_size"),
+                rs.getBoolean("is_captain"));
     }
 
     private static Instant ts(ResultSet rs, String col) throws SQLException {

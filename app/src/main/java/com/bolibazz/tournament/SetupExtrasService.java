@@ -207,6 +207,46 @@ public class SetupExtrasService {
         return images.find(tid, team.logoImageId()).orElseThrow(() -> ApiException.notFound("LOGO_NOT_FOUND", "This team has no logo."));
     }
 
+    // ---------------------------------------------------------------- owner photos
+
+    @Transactional
+    public TeamView setOwnerPhoto(SessionUser user, UUID tid, UUID teamId, byte[] upload) {
+        TournamentService.requireNotArchived(tournaments.ownedForUpdate(user, tid));
+        TeamRepository.TeamRow team = teams.find(tid, teamId).orElseThrow(SetupExtrasService::teamNotFound);
+        ImageRepository.Image img = LogoImages.process(upload);
+        UUID imageId = Ids.newId();
+        images.insert(imageId, tid, "PHOTO", img);
+        teams.setOwnerPhoto(tid, teamId, imageId);
+        if (team.ownerPhotoImageId() != null) {
+            images.delete(tid, team.ownerPhotoImageId());
+        }
+        audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "TEAM_OWNER_PHOTO_SET", "team", teamId, null, Map.of("sha256", img.sha256()));
+        return TournamentService.teamView(teams.find(tid, teamId).orElseThrow());
+    }
+
+    @Transactional
+    public TeamView removeOwnerPhoto(SessionUser user, UUID tid, UUID teamId) {
+        TournamentService.requireNotArchived(tournaments.ownedForUpdate(user, tid));
+        TeamRepository.TeamRow team = teams.find(tid, teamId).orElseThrow(SetupExtrasService::teamNotFound);
+        if (team.ownerPhotoImageId() != null) {
+            teams.setOwnerPhoto(tid, teamId, null);
+            images.delete(tid, team.ownerPhotoImageId());
+            audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "TEAM_OWNER_PHOTO_REMOVED", "team", teamId, null, null);
+        }
+        return TournamentService.teamView(teams.find(tid, teamId).orElseThrow());
+    }
+
+    @Transactional(readOnly = true)
+    public ImageRepository.Image ownerPhoto(SessionUser user, UUID tid, UUID teamId) {
+        tournaments.owned(user, tid);
+        TeamRepository.TeamRow team = teams.find(tid, teamId).orElseThrow(SetupExtrasService::teamNotFound);
+        if (team.ownerPhotoImageId() == null) {
+            throw ApiException.notFound("OWNER_PHOTO_NOT_FOUND", "This team has no owner photo.");
+        }
+        return images.find(tid, team.ownerPhotoImageId())
+                .orElseThrow(() -> ApiException.notFound("OWNER_PHOTO_NOT_FOUND", "This team has no owner photo."));
+    }
+
     private static ApiException teamNotFound() {
         return ApiException.notFound("TEAM_NOT_FOUND", "Team not found.");
     }

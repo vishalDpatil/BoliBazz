@@ -4,7 +4,9 @@ import com.bolibazz.registration.rules.PoolFeasibilityChecker.Limits;
 import com.bolibazz.registration.rules.PoolFeasibilityChecker.Role;
 import com.bolibazz.registration.rules.PoolFeasibilityChecker.RoleCounts;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -13,8 +15,19 @@ import java.util.UUID;
  */
 public record AuctionState(Limits limits, List<TeamState> teams, List<Remaining> remaining) {
 
+    /** A (skill category, base price) combination — C-78: each team may hold at most one active player per pair. */
+    public record RolePrice(Role role, int basePrice) {
+    }
+
     /** Places left = {@code limits.squadSize() - counts.total()}. */
-    public record TeamState(UUID id, String name, int pointsLeft, RoleCounts counts) {
+    public record TeamState(UUID id, String name, int pointsLeft, RoleCounts counts, Set<RolePrice> ownedCategories) {
+        public TeamState(UUID id, String name, int pointsLeft, RoleCounts counts) {
+            this(id, name, pointsLeft, counts, Set.of());
+        }
+
+        public TeamState {
+            ownedCategories = ownedCategories == null ? Set.of() : Set.copyOf(ownedCategories);
+        }
     }
 
     /** An approved player not yet in squad_member, at their own applicable price (base or group). */
@@ -27,10 +40,13 @@ public record AuctionState(Limits limits, List<TeamState> teams, List<Remaining>
                 .orElseThrow(() -> new IllegalArgumentException("Not in remaining: " + applicantId));
         List<Remaining> newRemaining = new ArrayList<>(remaining);
         newRemaining.remove(assigned);
+        RolePrice category = new RolePrice(assigned.role(), assigned.price());
         List<TeamState> newTeams = new ArrayList<>();
         for (TeamState t : teams) {
             if (t.id().equals(teamId)) {
-                newTeams.add(new TeamState(t.id(), t.name(), t.pointsLeft() - price, t.counts().plus(assigned.role())));
+                Set<RolePrice> newOwned = new HashSet<>(t.ownedCategories());
+                newOwned.add(category);
+                newTeams.add(new TeamState(t.id(), t.name(), t.pointsLeft() - price, t.counts().plus(assigned.role()), newOwned));
             } else {
                 newTeams.add(t);
             }

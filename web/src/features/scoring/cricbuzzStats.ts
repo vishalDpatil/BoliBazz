@@ -22,16 +22,32 @@ export interface PartnershipSummary {
   lastWicket: FallOfWicket | null;
 }
 
+export interface OverBallChip {
+  label: string;
+  tone: 'wicket' | 'extra' | 'boundary' | '';
+}
+
 export interface OverSummary {
   overNumber: number;
   runs: number;
   wickets: number;
   legalBalls: number;
   chips: string[];
+  chipMeta: OverBallChip[];
+  bowlerId?: string | null;
+  batterIds?: string[];
+  totalRunsAfter: number;
+  totalWicketsAfter: number;
+}
+
+export function formatDeliveryOver(d: Pick<DeliveryView, 'overNumber' | 'ballInOver'>): string {
+  return `${Math.max(0, d.overNumber - 1)}.${d.ballInOver}`;
 }
 
 export function deliveryChipLabel(d: Pick<DeliveryView, 'control' | 'dismissalType' | 'runsBatter' | 'runsExtra'>): string {
   if (d.control === 'RETIRED_HURT') return 'RH';
+  if (d.dismissalType && d.control === 'NO_BALL') return 'NB+W';
+  if (d.dismissalType && d.control === 'WIDE') return 'WD+W';
   if (d.dismissalType) return 'W';
   if (d.control === 'WIDE') return d.runsExtra > 1 ? `WD+${d.runsExtra - 1}` : 'WD';
   if (d.control === 'NO_BALL') return d.runsBatter > 0 ? `NB+${d.runsBatter}` : 'NB';
@@ -39,10 +55,13 @@ export function deliveryChipLabel(d: Pick<DeliveryView, 'control' | 'dismissalTy
   return String(d.runsBatter + d.runsExtra);
 }
 
-export function deliveryChipTone(d: Pick<DeliveryView, 'control' | 'dismissalType'>): 'wicket' | 'extra' | '' {
+export function deliveryChipTone(
+  d: Pick<DeliveryView, 'control' | 'dismissalType'> & { runsBatter?: number },
+): OverBallChip['tone'] {
   if (d.control === 'RETIRED_HURT') return 'extra';
   if (d.dismissalType) return 'wicket';
   if (d.control === 'WIDE' || d.control === 'NO_BALL') return 'extra';
+  if ((d.runsBatter ?? 0) >= 4) return 'boundary';
   return '';
 }
 
@@ -152,16 +171,44 @@ export function computePartnership(
 
 export function computeOverSummaries(deliveries: DeliveryView[], innings: string): OverSummary[] {
   const byOver = new Map<number, OverSummary>();
+  let runningRuns = 0;
+  let runningWickets = 0;
   for (const d of activeForInnings(deliveries, innings)) {
+    const ballRuns = d.runsBatter + d.runsExtra;
+    const isWkt = Boolean(d.dismissedSquadMemberId) && d.control !== 'RETIRED_HURT';
+    runningRuns += ballRuns;
+    if (isWkt) runningWickets += 1;
+
     let s = byOver.get(d.overNumber);
     if (!s) {
-      s = { overNumber: d.overNumber, runs: 0, wickets: 0, legalBalls: 0, chips: [] };
+      s = {
+        overNumber: d.overNumber,
+        runs: 0,
+        wickets: 0,
+        legalBalls: 0,
+        chips: [],
+        chipMeta: [],
+        bowlerId: d.bowlerSquadMemberId ?? null,
+        batterIds: [],
+        totalRunsAfter: runningRuns,
+        totalWicketsAfter: runningWickets,
+      };
       byOver.set(d.overNumber, s);
     }
-    s.runs += d.runsBatter + d.runsExtra;
-    if (d.dismissedSquadMemberId && d.control !== 'RETIRED_HURT') s.wickets += 1;
+    s.runs += ballRuns;
+    if (isWkt) s.wickets += 1;
     if (d.isLegal) s.legalBalls += 1;
-    s.chips.push(deliveryChipLabel(d));
+    if (!s.bowlerId && d.bowlerSquadMemberId) s.bowlerId = d.bowlerSquadMemberId;
+    if (d.strikerSquadMemberId && s.batterIds && !s.batterIds.includes(d.strikerSquadMemberId)) {
+      s.batterIds.push(d.strikerSquadMemberId);
+    }
+    s.totalRunsAfter = runningRuns;
+    s.totalWicketsAfter = runningWickets;
+
+    const label = deliveryChipLabel(d);
+    s.chips.push(label);
+    const tone = deliveryChipTone(d);
+    s.chipMeta.push({ label, tone });
   }
   return [...byOver.values()].sort((a, b) => a.overNumber - b.overNumber);
 }

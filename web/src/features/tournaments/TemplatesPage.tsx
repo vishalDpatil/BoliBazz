@@ -23,7 +23,7 @@ export function TemplatesPage() {
     <>
       <header className="topbar">
         <div className="inner">
-          <Link to="/" aria-label="BoliBazz home">
+          <Link to="/" aria-label="BoliBuzz home">
             <BrandMark />
           </Link>
           <div className="row">

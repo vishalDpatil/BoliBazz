@@ -27,5 +27,5 @@ export function useAction() {
     }
   }, []);
 
-  return { busy, error, errorCode, setError, run };
+  return { busy, error, errorCode, setError, setErrorCode, run };
 }

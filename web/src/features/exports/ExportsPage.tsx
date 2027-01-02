@@ -53,6 +53,18 @@ export function ExportsPage() {
               Download jersey orders (.xlsx)
             </a>
           </div>
+          <div className="mc-export-card">
+            <div>
+              <span className="mc-format-badge xlsx">XLSX</span>
+              <h3 style={{ margin: '0.5rem 0 0.25rem' }}>Match Stats &amp; MoM</h3>
+              <p className="muted" style={{ margin: 0, fontSize: '0.84rem' }}>
+                Per-player 1D, 2D, 4B, 4R, wickets, dot balls, match log, and Man of the Match picks.
+              </p>
+            </div>
+            <a className="button secondary" href={`/api/v1/tournaments/${tid}/exports/match-stats.xlsx`} download="match-stats.xlsx">
+              Download match stats (.xlsx)
+            </a>
+          </div>
         </div>
       </section>
 
@@ -80,7 +92,7 @@ export function ExportsPage() {
               <ul className="teamlist" style={{ marginTop: '0.4rem' }}>
                 {team.members.filter((m) => m.status === 'ACTIVE').map((m) => (
                   <li key={m.memberId}>
-                    <span style={{ flex: 1 }}>
+                    <span style={{ flex: '1 1 180px', minWidth: 0, overflowWrap: 'anywhere' }}>
                       {m.name} <span className="muted">· {m.price} pts ({m.acquiredVia.toLowerCase()})</span>
                     </span>
                     <a className="button secondary" style={{ minHeight: 36, fontSize: '0.85rem' }}

@@ -53,8 +53,8 @@ public class AllocationSolverTest {
         TeamState kings = new TeamState(kingsId, "Kings", 1800, new RoleCounts(1, 1, 0)); // placesLeft = 3
         List<Remaining> remaining = List.of(
                 new Remaining(biddingPlayer, "OnBlock", Role.ALL_ROUNDER, 800, null),
-                new Remaining(UUID.randomUUID(), "Other1", Role.ALL_ROUNDER, 500, null),
-                new Remaining(UUID.randomUUID(), "Other2", Role.ALL_ROUNDER, 500, null));
+                new Remaining(UUID.randomUUID(), "Other1", Role.BATSMAN, 500, null),
+                new Remaining(UUID.randomUUID(), "Other2", Role.BOWLER, 500, null));
         AuctionState state = new AuctionState(limits, List.of(kings), remaining);
 
         Feasibility result = AllocationSolver.checkAssignment(state, biddingPlayer, kingsId, 800);
@@ -119,13 +119,13 @@ public class AllocationSolverTest {
         }
     }
 
-    // --- The SOLVER_BUDGET shortcut (P-40) ----------------------------------------------------------
+    // --- Forward constraint propagation on tight role limits (P-40) ---------------------------------
 
     @Test
-    public void solverBudget_pathologicallyBranchyStateBlocksWithSolverBudgetCode() {
+    public void tightRoleMaximum_forwardConstraintPropagationSolvesWithoutHittingBudget() {
         // A tight role maximum (All-rounder max x teamCount == All-rounder supply exactly) forces every
-        // team to hit its All-rounder maximum, but the search has no forward constraint propagation to
-        // see that - it must discover it by backtracking through every team's other combinations first.
+        // team to hit its All-rounder maximum. Forward constraint propagation derives that bound directly
+        // instead of backtracking through millions of doomed combinations into SOLVER_BUDGET.
         Limits limits = new Limits(16, 25, new RoleLimit(0, 25), new RoleLimit(0, 25), new RoleLimit(3, 5));
         List<TeamState> teams = new ArrayList<>();
         List<Remaining> remaining = new ArrayList<>();
@@ -133,14 +133,15 @@ public class AllocationSolverTest {
             teams.add(new TeamState(UUID.randomUUID(), "Team" + i, 50_000, RoleCounts.ZERO));
         }
         for (int i = 0; i < 160; i++) {
-            remaining.add(new Remaining(UUID.randomUUID(), "Bat" + i, Role.BATSMAN, 300, null));
+            remaining.add(new Remaining(UUID.randomUUID(), "Bat" + i, Role.BATSMAN, 300 + (i / 16) * 50, null));
         }
         for (int i = 0; i < 160; i++) {
-            remaining.add(new Remaining(UUID.randomUUID(), "Bowl" + i, Role.BOWLER, 300, null));
+            remaining.add(new Remaining(UUID.randomUUID(), "Bowl" + i, Role.BOWLER, 300 + (i / 16) * 50, null));
         }
         for (int i = 0; i < 80; i++) {
             String group = i % 4 == 0 ? "Gold" : null;
-            remaining.add(new Remaining(UUID.randomUUID(), "AR" + i, Role.ALL_ROUNDER, group != null ? 1000 : 300, group));
+            int base = group != null ? 1000 + (i / 16) * 50 : 300 + (i / 16) * 50;
+            remaining.add(new Remaining(UUID.randomUUID(), "AR" + i, Role.ALL_ROUNDER, base, group));
         }
         AuctionState state = new AuctionState(limits, teams, remaining);
 
@@ -148,9 +149,8 @@ public class AllocationSolverTest {
         Feasibility result = AllocationSolver.check(state);
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
 
-        assertThat(result.ok()).isFalse();
-        assertThat(result.violation().code()).isEqualTo("SOLVER_BUDGET");
-        assertThat(elapsedMs).as("budget cutoff should abort quickly").isLessThan(10_000);
+        assertThat(result.ok()).as("%s", result.violation()).isTrue();
+        assertThat(elapsedMs).as("forward propagation should solve immediately").isLessThan(1_000);
     }
 
     // --- AC-RND-08: the worked review example, exercising every named-reason branch ----------------
@@ -253,18 +253,18 @@ public class AllocationSolverTest {
             teams.add(new TeamState(UUID.randomUUID(), "Team" + i, 50_000, RoleCounts.ZERO));
         }
         List<Remaining> remaining = new ArrayList<>();
-        // 32 x 10 Batsmen, 32 x 10 Bowlers, and All-rounders split across two ample price groups (base and Gold).
+        // 32 x 10 Batsmen, 32 x 10 Bowlers, and All-rounders split across price tiers (≤32 per (role, basePrice), C-78).
         for (int i = 0; i < 320; i++) {
-            remaining.add(new Remaining(UUID.randomUUID(), "Bat" + i, Role.BATSMAN, 300, null));
+            remaining.add(new Remaining(UUID.randomUUID(), "Bat" + i, Role.BATSMAN, 300 + (i / 32) * 50, null));
         }
         for (int i = 0; i < 320; i++) {
-            remaining.add(new Remaining(UUID.randomUUID(), "Bowl" + i, Role.BOWLER, 300, null));
+            remaining.add(new Remaining(UUID.randomUUID(), "Bowl" + i, Role.BOWLER, 300 + (i / 32) * 50, null));
         }
         for (int i = 0; i < 80; i++) {
-            remaining.add(new Remaining(UUID.randomUUID(), "ARGold" + i, Role.ALL_ROUNDER, 1000, "Gold"));
+            remaining.add(new Remaining(UUID.randomUUID(), "ARGold" + i, Role.ALL_ROUNDER, 1000 + (i / 32) * 50, "Gold"));
         }
         for (int i = 0; i < 80; i++) {
-            remaining.add(new Remaining(UUID.randomUUID(), "ARBase" + i, Role.ALL_ROUNDER, 300, null));
+            remaining.add(new Remaining(UUID.randomUUID(), "ARBase" + i, Role.ALL_ROUNDER, 300 + (i / 32) * 50, null));
         }
         AuctionState state = new AuctionState(limits, teams, remaining);
 
@@ -274,6 +274,24 @@ public class AllocationSolverTest {
 
         assertThat(result.ok()).isTrue();
         assertThat(elapsedMs).as("32x25 solver timing").isLessThan(9_000);
+    }
+
+    @Test
+    public void C78_blocksWhenRoleBasePriceBucketExceedsEligibleTeams() {
+        Limits limits = new Limits(2, 2, new RoleLimit(0, 2), new RoleLimit(0, 2), new RoleLimit(0, 2));
+        List<TeamState> teams = List.of(
+                new TeamState(UUID.randomUUID(), "Kings", 1000, RoleCounts.ZERO),
+                new TeamState(UUID.randomUUID(), "Titans", 1000, RoleCounts.ZERO));
+        // 3 Batsmen at ₹300 for only 2 teams: impossible under 1-per-(role, basePrice) per team.
+        List<Remaining> remaining = List.of(
+                new Remaining(UUID.randomUUID(), "P1", Role.BATSMAN, 300, "300"),
+                new Remaining(UUID.randomUUID(), "P2", Role.BATSMAN, 300, "300"),
+                new Remaining(UUID.randomUUID(), "P3", Role.BATSMAN, 300, "300"),
+                new Remaining(UUID.randomUUID(), "P4", Role.BOWLER, 300, "300"));
+        AllocationSolver.Feasibility result = AllocationSolver.check(new AuctionState(limits, teams, remaining));
+        assertThat(result.ok()).isFalse();
+        assertThat(result.violation().code()).isEqualTo("ALLOCATION_INFEASIBLE");
+        assertThat(result.violation().message()).contains("Too many Batsmen at base price ₹300");
     }
 
     private static void assertValidAllocation(AuctionState s, Map<UUID, UUID> allocation) {

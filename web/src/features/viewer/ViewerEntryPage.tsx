@@ -1,7 +1,18 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { BrandMark } from '../../shared/ui/components';
+import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../api';
 import '../scoring/match-center.css';
+
+function recentTournament() {
+  try {
+    const recent = JSON.parse(sessionStorage.getItem('recentViewer') || 'null');
+    if (typeof recent?.name === 'string' && /^[a-z0-9]{8}$/i.test(recent.code)) {
+      return <Link className="button secondary recent-viewer" to={'/v/' + recent.code}>Return to {recent.name} →</Link>;
+    }
+  } catch { /* Invalid or unavailable storage. */ }
+  return null;
+}
 
 export function ViewerEntryPage() {
   const [code, setCode] = useState('');
@@ -25,7 +36,7 @@ export function ViewerEntryPage() {
   }
 
   return (
-    <main className="page narrow">
+    <main className="page narrow viewer-entry">
       <div className="mc-viewer-hero">
         <svg className="match-ball" viewBox="0 0 160 88" aria-hidden="true">
           <defs>
@@ -40,11 +51,13 @@ export function ViewerEntryPage() {
             <path d="M80 8q-22 36 0 72M90 8q-22 36 0 72" strokeDasharray="3 2" fill="none" stroke="white" strokeWidth="2"/>
           </g>
         </svg>
-        <p className="mc-eyebrow">BoliBazz · Viewer Portal</p>
+        <BrandMark />
         <h1 className="mc-display" style={{ marginTop: 0 }}>Watch a tournament</h1>
         <p className="muted" style={{ marginTop: 0 }}>
-          Enter the 8-character viewer code shared by your tournament organizer for live scores, fixtures, and auction updates.
+          Scan the organizer’s QR code with your camera or enter the 8-character viewer code.
         </p>
+      </div>
+      <section className="viewer-join">
         {error && <div className="alert error" role="alert" style={{ textAlign: 'left' }}>{error}</div>}
         <form className="card" onSubmit={submit} style={{ textAlign: 'left', marginBottom: 0 }}>
           <div className="field">
@@ -66,7 +79,9 @@ export function ViewerEntryPage() {
             {busy ? 'Checking…' : 'Watch'}
           </button>
         </form>
-      </div>
+        {recentTournament()}
+        <Link className="auth-action-link" to="/login">Organizer or scorer sign-in</Link>
+      </section>
     </main>
   );
 }

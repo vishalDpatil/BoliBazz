@@ -84,12 +84,11 @@ export function StandingsAndOutlookPanel({
                 return (
                   <Fragment key={r.teamId}>
                     <tr className={inQualZone ? 'mc-qual-row' : undefined}>
-                      <td className="mc-mono">{r.rank}{r.tiedGroupKey && !r.drawApplied ? '=' : ''}</td>
-                      <td>
+                      <td className="mc-mono standings-rank">{r.rank}{r.tiedGroupKey && !r.drawApplied ? '=' : ''}</td>
+                      <td className="standings-team-cell">
                         <button
                           type="button"
-                          className="secondary"
-                          style={{ minHeight: 36, padding: '0.2rem 0.5rem', border: 'none', textAlign: 'left', display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
+                          className="standings-team-btn"
                           onClick={() => setExpandedTeam(open ? null : r.teamId)}
                           aria-expanded={open}
                         >
@@ -100,13 +99,15 @@ export function StandingsAndOutlookPanel({
                               size="sm"
                             />
                           )}
-                          <strong>{r.teamName}</strong>{' '}
-                          <span className="muted" style={{ fontSize: '0.8rem' }}>
-                            {r.nrrDetails.length > 0 ? (open ? '▾' : '▸') : ''}
-                          </span>
+                          <span className="standings-team-name">{r.teamName}</span>
+                          {r.nrrDetails.length > 0 && (
+                            <span className="muted standings-caret" aria-hidden>
+                              {open ? '▾' : '▸'}
+                            </span>
+                          )}
                         </button>
                         {flags.length > 0 && (
-                          <div className="muted" style={{ fontSize: '0.75rem', paddingLeft: '0.5rem' }}>{flags.join(' · ')}</div>
+                          <div className="muted standings-flags">{flags.join(' · ')}</div>
                         )}
                       </td>
                       <td className="num">{r.played}</td>
@@ -128,8 +129,8 @@ export function StandingsAndOutlookPanel({
                           ) : (
                             <ul className="teamlist" style={{ marginTop: '0.3rem' }}>
                               {r.nrrDetails.map((d) => (
-                                <li key={d.matchId} style={{ padding: '0.35rem 0', fontSize: '0.84rem' }}>
-                                  <span style={{ flex: 1 }}>
+                                <li key={d.matchId} style={{ padding: '0.35rem 0', fontSize: '0.84rem', flexWrap: 'wrap', gap: '0.2rem 0.6rem' }}>
+                                  <span style={{ flex: '1 1 140px' }}>
                                     <strong>v {d.opponentName}</strong> · {d.outcomeCode}
                                   </span>
                                   <span className="muted">

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { api, ApiError, type Access, type Impact, type Preview, type Rules, type RuleValue, type RulesView, type TournamentDetail, type Violation } from '../../api';
+import { api, ApiError, type Access, type Impact, type Rules, type RuleValue, type RulesView, type TournamentDetail, type Violation } from '../../api';
 import { QueryErrorNotice } from '../../shared/ui/components';
 import { ImpactBar } from './ImpactBar';
 import { RuleField } from './RuleField';
 import { SECTIONS, getRuleValue, type RuleKey } from './rulesSchema';
 import { ManageCard, PriceGroupsCard } from './SetupExtras';
+import { useRulesPreview } from './useRulesPreview';
 
 type Progress = { nextStep: { label: string; link: string } };
 
@@ -21,11 +22,11 @@ type SetupTemplate = 'QUICK' | 'LEAGUE' | 'CUSTOM';
 const TEMPLATE_PATCHES: Record<Exclude<SetupTemplate, 'CUSTOM'>, Partial<Rules>> = {
   QUICK: {
     format: 'LEAGUE', roundRobin: 'SINGLE', teamCount: 6, squadSize: 8,
-    playingSide: 6, oversPerSide: 10,
+    playingSide: 8, oversPerSide: 5, bowlingPatternType: 'FRESH_EVERY_OVER', bowlingPattern: undefined,
   },
   LEAGUE: {
     format: 'LEAGUE', roundRobin: 'DOUBLE', teamCount: 8, squadSize: 12,
-    playingSide: 7, oversPerSide: 20,
+    playingSide: 12, oversPerSide: 10, bowlingPatternType: 'FRESH_EVERY_OVER', bowlingPattern: undefined,
   },
 };
 
@@ -39,8 +40,11 @@ export function SetupPage() {
   const archived = tournament.data?.status === 'ARCHIVED';
   const [draft, setDraft] = useState<Rules | null>(null);
   const [patternText, setPatternText] = useState('');
-  const [template, setTemplate] = useState<SetupTemplate>('QUICK');
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [template, setTemplate] = useState<SetupTemplate>('CUSTOM');
+  const previewState = useRulesPreview(tid, draft);
+  const preview = previewState.preview;
+  const [saving, setSaving] = useState(false);
+  const saveInFlight = useRef(false);
   const [message, setMessage] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
   const [saveErrors, setSaveErrors] = useState<Violation[]>([]);
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -49,20 +53,8 @@ export function SetupPage() {
     if (saved.data) {
       setDraft(saved.data.rules);
       setPatternText(((saved.data.rules.bowlingPattern as number[] | null) ?? []).join('-'));
-      setPreview(null);
     }
   }, [saved.data]);
-
-  // Instant impact: ask the server ~300 ms after the last change. Saves nothing.
-  useEffect(() => {
-    if (!draft || !saved.data) return;
-    const t = setTimeout(() => {
-      api<Preview>(`/api/v1/tournaments/${tid}/rules/preview`, { method: 'POST', body: draft })
-        .then(setPreview)
-        .catch(() => undefined);
-    }, 300);
-    return () => clearTimeout(t);
-  }, [draft, tid, saved.data]);
 
   const violations = useMemo(() => [...(preview?.violations ?? []), ...saveErrors], [preview, saveErrors]);
   const errorFor = (key: string) => violations.find((v) => v.field === key);
@@ -82,11 +74,16 @@ export function SetupPage() {
   function applyTemplate(next: SetupTemplate) {
     setTemplate(next);
     if (next === 'CUSTOM') return;
+    setPatternText('');
+    setSaveErrors([]);
+    setMessage(null);
     setDraft((d) => ({ ...(d as Rules), ...TEMPLATE_PATCHES[next] }) as Rules);
   }
 
   async function save(confirmTeamRemoval = false) {
-    if (!draft || !saved.data) return;
+    if (!draft || !saved.data || saveInFlight.current) return;
+    saveInFlight.current = true;
+    setSaving(true);
     try {
       const view = await api<RulesView>(
         `/api/v1/tournaments/${tid}/rules${confirmTeamRemoval ? '?confirmTeamRemoval=true' : ''}`,
@@ -99,7 +96,10 @@ export function SetupPage() {
       setMessage({ kind: 'ok', text: "Settings saved. What's next?" });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'TEAM_REMOVAL_NEEDS_CONFIRMATION') {
-        if (window.confirm(e.message)) await save(true);
+        if (window.confirm(e.message)) {
+          saveInFlight.current = false;
+          await save(true);
+        }
         return;
       }
       if (e instanceof ApiError && e.status === 409) {
@@ -109,6 +109,9 @@ export function SetupPage() {
       setSaveErrors(e instanceof ApiError ? e.violations : []);
       setMessage({ kind: 'error', text: e instanceof ApiError ? e.message : 'Could not save.' });
       summaryRef.current?.focus();
+    } finally {
+      saveInFlight.current = false;
+      setSaving(false);
     }
   }
 
@@ -132,9 +135,9 @@ export function SetupPage() {
       >
         <div>
           <div className="muted" style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>
-            Tournament Configuration
+            Tournament Configuration{tournament.data?.name ? ` · ${tournament.data.name}` : ''}
           </div>
-          <h1 style={{ margin: '0.15rem 0 0.2rem' }}>{tournament.data?.name ?? 'Setup'}</h1>
+          <h2 style={{ margin: '0.15rem 0 0.2rem', fontSize: '1.2rem' }}>Settings &amp; Rules</h2>
           <p className="muted" style={{ margin: 0, fontSize: '0.9rem' }}>
             Configure teams, auction purse, match rules, and registration policies. Changes preview live below.
           </p>
@@ -161,6 +164,8 @@ export function SetupPage() {
         </div>
       )}
       <div ref={summaryRef} tabIndex={-1}>
+        {previewState.error && <QueryErrorNotice error={previewState.error} fallback="Could not preview settings. Retry before saving." retry={previewState.retry} />}
+        {JSON.stringify(draft) !== JSON.stringify(saved.data.rules) && <p role="status">Unsaved changes{previewState.pending ? ' — checking settings…' : ''}</p>}
         {message && (
           <div className={`alert ${message.kind}`} role="status">
             <div>{message.text}</div>
@@ -201,12 +206,12 @@ export function SetupPage() {
         <div className="setup-template-grid">
           <button type="button" className={`setup-template${template === 'QUICK' ? ' selected' : ''}`} onClick={() => applyTemplate('QUICK')}>
             <span className="setup-template-icon">✦</span>
-            <span><strong>Quick tournament</strong><small>6 teams · single league · 10 overs</small></span>
+            <span><strong>Quick tournament</strong><small>6 teams · single league · 5 overs</small></span>
             <span className="setup-template-badge">Recommended</span>
           </button>
           <button type="button" className={`setup-template${template === 'LEAGUE' ? ' selected' : ''}`} onClick={() => applyTemplate('LEAGUE')}>
             <span className="setup-template-icon">◎</span>
-            <span><strong>League tournament</strong><small>8 teams · double league · 20 overs</small></span>
+            <span><strong>League tournament</strong><small>8 teams · double league · 10 overs</small></span>
           </button>
           <button type="button" className={`setup-template${template === 'CUSTOM' ? ' selected' : ''}`} onClick={() => applyTemplate('CUSTOM')}>
             <span className="setup-template-icon">☷</span>
@@ -248,12 +253,14 @@ export function SetupPage() {
         );
         return (
           <details key={s.title} className="card" open={sectionErrorCount > 0}>
-            <summary className="row spread" style={{ cursor: 'pointer', listStyle: 'none', fontWeight: 700 }}>
-              <span style={{ fontSize: '1.1rem' }}>
-                {s.title}{' '}
-                <span className="muted" style={{ fontSize: '0.85rem', fontWeight: 400 }}>
-                  ({isAdvanced ? 'Optional · ' : ''}click to expand)
-                </span>
+            <summary className="row spread" style={{ cursor: 'pointer', listStyle: 'none', fontWeight: 700, rowGap: '0.35rem' }}>
+              <span style={{ fontSize: '1.05rem', minWidth: 0 }}>
+                {s.title}
+                {isAdvanced && (
+                  <span className="muted" style={{ fontSize: '0.8rem', fontWeight: 500, marginLeft: '0.45rem', whiteSpace: 'nowrap' }}>
+                    Optional
+                  </span>
+                )}
               </span>
               <span className="row" style={{ gap: '0.4rem' }}>
                 {sectionErrorCount > 0 && <span className="status-pill bad">{sectionErrorCount} issue(s)</span>}
@@ -279,9 +286,7 @@ export function SetupPage() {
 
       <details className="card">
         <summary className="row spread" style={{ cursor: 'pointer', listStyle: 'none', fontWeight: 700 }}>
-          <span style={{ fontSize: '1.1rem' }}>
-            Price groups <span className="muted" style={{ fontSize: '0.85rem', fontWeight: 400 }}>(click to expand)</span>
-          </span>
+          <span style={{ fontSize: '1.05rem' }}>Price groups</span>
         </summary>
         <div style={{ marginTop: '0.85rem', paddingTop: '0.6rem', borderTop: '1px solid var(--line)' }}>
           <PriceGroupsCard tid={tid!} locked={locks.purse?.reason ?? (archived ? 'Archived' : undefined)} />
@@ -316,6 +321,7 @@ export function SetupPage() {
         changes={changes}
         blockingCount={blocking.length}
         archived={archived}
+        busy={saving || previewState.pending || Boolean(previewState.error)}
         onSave={() => save()}
         statusMessage={message}
       />

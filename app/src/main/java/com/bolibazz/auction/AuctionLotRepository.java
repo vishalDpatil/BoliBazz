@@ -1,5 +1,7 @@
 package com.bolibazz.auction;
 
+import com.bolibazz.auction.rules.AuctionState.Remaining;
+import com.bolibazz.registration.rules.PoolFeasibilityChecker.Role;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -27,6 +29,24 @@ public class AuctionLotRepository {
 
     public AuctionLotRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
+    }
+
+    /** Keep the original opening price and draw order even if the price group changes. */
+    public List<Remaining> roundTwoPool(UUID tid) {
+        return jdbc.sql("""
+                SELECT l.applicant_id, a.name, l.role, l.opening_price, l.price_group_name
+                FROM auction_lot l
+                JOIN applicant a ON a.tournament_id = l.tournament_id AND a.id = l.applicant_id
+                WHERE l.tournament_id = :tid AND l.round = 1 AND l.status = 'UNSOLD'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM auction_lot r WHERE r.tournament_id = l.tournament_id
+                      AND r.applicant_id = l.applicant_id AND r.round = 2)
+                ORDER BY l.draw_seq
+                """).param("tid", tid)
+                .query((rs, n) -> new Remaining(
+                        rs.getObject(1, UUID.class), rs.getString(2),
+                        Role.valueOf(rs.getString(3)),
+                        rs.getInt(4), rs.getString(5))).list();
     }
 
     public void insert(UUID id, UUID tid, UUID applicantId, int round, String role, int openingPrice,
@@ -78,6 +98,14 @@ public class AuctionLotRepository {
     public void close(UUID tid, UUID id, String status) {
         jdbc.sql("UPDATE auction_lot SET status = :s, closed_at = now() WHERE tournament_id = :tid AND id = :id")
                 .param("s", status).param("tid", tid).param("id", id).update();
+    }
+
+    /** Re-opens an UNSOLD lot in the same round so the active group sells all unsold players before advancing. */
+    public void reopen(UUID tid, UUID id, int drawSeq) {
+        jdbc.sql("""
+                UPDATE auction_lot SET status = 'OPEN', closed_at = NULL, draw_seq = :seq
+                WHERE tournament_id = :tid AND id = :id AND status = 'UNSOLD'""")
+                .param("seq", drawSeq).param("tid", tid).param("id", id).update();
     }
 
     static LotRow map(ResultSet rs, int n) throws SQLException {

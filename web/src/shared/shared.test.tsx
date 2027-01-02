@@ -123,11 +123,10 @@ describe('shared utilities and UI components', () => {
     expect(onDone).toHaveBeenCalled();
   });
 
-  it('ActionLinkDialog handles setup/reset links, copying, copy failure, and Escape key', async () => {
+  it('ActionLinkDialog handles setup/reset links, copying, copy failure, and requires Done to close', async () => {
     const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('no'));
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     document.execCommand = vi.fn().mockReturnValue(false);
-    Element.prototype.scrollIntoView = vi.fn();
 
     const onDone = vi.fn();
     renderWithProviders(
@@ -149,6 +148,9 @@ describe('shared utilities and UI components', () => {
     expect(await screen.findByRole('button', { name: 'Copy failed' })).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onDone).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 });

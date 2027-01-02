@@ -37,50 +37,57 @@ public class AuctionFlowIT extends AuctionTestSupport {
         Organizer organizer = newOrganizer("rnd02");
         ApiClient api = organizer.api();
         UUID tid = createTournament(api, "Six Team Second Round Cup");
+        UUID[] pgIds = new UUID[3];
+        for (int g = 0; g < 3; g++) {
+            pgIds[g] = UUID.randomUUID();
+            jdbc.sql("INSERT INTO price_group (id, tournament_id, name, price) VALUES (:id, :tid, :name, :price)")
+                    .param("id", pgIds[g]).param("tid", tid).param("name", "Tier " + (g + 1)).param("price", 500 + g * 100)
+                    .update();
+        }
         Set<UUID> approved = new HashSet<>();
         for (String role : List.of("BATSMAN", "BOWLER", "ALL_ROUNDER")) {
             for (int i = 1; i <= 16; i++) {
-                approved.add(approvedPlayer(api, tid, role + " " + i, role,
-                        !role.equals("BOWLER"), !role.equals("BATSMAN")));
+                UUID id = approvedPlayer(api, tid, role + " " + i, role,
+                        !role.equals("BOWLER"), !role.equals("BATSMAN"));
+                jdbc.sql("UPDATE applicant SET price_group_id = :pg WHERE id = :id")
+                        .param("pg", pgIds[(i - 1) / 6]).param("id", id).update();
+                approved.add(id);
             }
         }
 
-        Map<String, Integer> roundOneSales = new HashMap<>();
-        Set<String> reopenedRoles = new HashSet<>();
-        Set<UUID> unsold = new HashSet<>();
-        Set<UUID> drawnAgain = new HashSet<>();
+        // With e02139b's auction flow, UNSOLD lots restart in the same (role, basePrice) group inside Round 1.
+        Set<UUID> leftUnsoldOnce = new HashSet<>();
+        Set<UUID> reopened = new HashSet<>();
         JsonNode state = start(api, tid);
-        for (int draw = 0; draw < 52; draw++) {
+        for (int draw = 0; draw < 120; draw++) {
             state = nextUntilLotOrFinished(api, tid, state);
+            if ("FINISHED".equals(state.get("status").asString())) {
+                break;
+            }
             JsonNode lot = state.get("lot");
             assertThat(lot.isNull()).as("lot at draw %d", draw + 1).isFalse();
             UUID lotId = UUID.fromString(lot.get("lotId").asString());
             UUID playerId = UUID.fromString(lot.get("applicantId").asString());
-            String role = lot.get("role").asString();
-            int round = state.get("round").asInt();
-            assertThat(round).isEqualTo(draw < 48 ? 1 : 2);
-            if (round == 2) {
-                reopenedRoles.add(role);
-                assertThat(drawnAgain.add(playerId)).isTrue();
-            } else if (roundOneSales.getOrDefault(role, 0) < (role.equals("BOWLER") ? 16 : 14)) {
-                JsonNode team = firstEligibleTeam(state);
-                state = bid(api, tid, lotId, UUID.fromString(team.get("teamId").asString()),
-                        lot.get("nextValidBid").asInt(), state.get("version").asInt()).expect(201).json();
-                roundOneSales.merge(role, 1, Integer::sum);
-            } else {
-                assertThat(unsold.add(playerId)).isTrue();
+            if (leftUnsoldOnce.size() < 2 && leftUnsoldOnce.add(playerId)) {
+                state = close(api, tid, lotId, state.get("version").asInt()).get("state");
+                continue;
             }
+            if (leftUnsoldOnce.contains(playerId)) {
+                reopened.add(playerId);
+            }
+            JsonNode team = firstEligibleTeam(state);
+            assertThat(team).as("eligible team at draw %d (%s)", draw + 1, lot.get("role").asString()).isNotNull();
+            state = bid(api, tid, lotId, UUID.fromString(team.get("teamId").asString()),
+                    lot.get("nextValidBid").asInt(), state.get("version").asInt()).expect(201).json();
             state = close(api, tid, lotId, state.get("version").asInt()).get("state");
         }
         state = nextUntilLotOrFinished(api, tid, state);
         assertThat(state.get("status").asString()).isEqualTo("FINISHED");
-        assertThat(roundOneSales).containsExactlyInAnyOrderEntriesOf(Map.of("BATSMAN", 14, "BOWLER", 16, "ALL_ROUNDER", 14));
-        assertThat(reopenedRoles).containsExactlyInAnyOrder("BATSMAN", "ALL_ROUNDER");
-        assertThat(drawnAgain).containsExactlyInAnyOrderElementsOf(unsold);
+        assertThat(reopened).hasSize(2);
 
         assertThat(state.get("teams")).hasSize(6).allSatisfy(team -> {
             assertThat(team.get("filled").asInt()).isEqualTo(8);
-            assertThat(team.get("pointsLeft").asInt()).isEqualTo(6_000);
+            assertThat(team.get("pointsLeft").asInt()).isGreaterThan(0);
             assertThat(team.get("roleCounts").get("BATSMAN").asInt()).isBetween(2, 4);
             assertThat(team.get("roleCounts").get("BOWLER").asInt()).isBetween(2, 4);
             assertThat(team.get("roleCounts").get("ALL_ROUNDER").asInt()).isBetween(1, 3);
@@ -96,38 +103,45 @@ public class AuctionFlowIT extends AuctionTestSupport {
         ApiClient api = mini.organizer().api();
         UUID tid = mini.tid();
         JsonNode state = start(api, tid);
-        for (int draw = 0; draw < 4; draw++) {
+        // With e02139b's auction flow, an UNSOLD lot restarts inside Round 1 until an eligible team buys it.
+        boolean leftUnsoldOnce = false;
+        UUID unsoldApplicantId = null;
+        boolean unsoldReopened = false;
+        for (int draw = 0; draw < 12; draw++) {
             state = nextUntilLotOrFinished(api, tid, state);
+            if ("FINISHED".equals(state.get("status").asString())) {
+                break;
+            }
             JsonNode lot = state.get("lot");
             UUID lotId = UUID.fromString(lot.get("lotId").asString());
-            String name = lot.get("name").asString();
-            if (name.equals("Arjun") || name.equals("Kiran")) {
-                UUID teamId = mini.teamIds().get(name.equals("Arjun") ? 0 : 1);
-                state = bid(api, tid, lotId, teamId, lot.get("nextValidBid").asInt(), state.get("version").asInt())
-                        .expect(201).json();
+            UUID applicantId = UUID.fromString(lot.get("applicantId").asString());
+            if (!leftUnsoldOnce) {
+                leftUnsoldOnce = true;
+                unsoldApplicantId = applicantId;
+                state = close(api, tid, lotId, state.get("version").asInt()).get("state");
+                continue;
             }
+            if (applicantId.equals(unsoldApplicantId)) {
+                unsoldReopened = true;
+            }
+            JsonNode eligible = firstEligibleTeam(state);
+            assertThat(eligible).isNotNull();
+            state = bid(api, tid, lotId, UUID.fromString(eligible.get("teamId").asString()),
+                    lot.get("nextValidBid").asInt(), state.get("version").asInt()).expect(201).json();
             state = close(api, tid, lotId, state.get("version").asInt()).get("state");
         }
+        assertThat(unsoldReopened).isTrue();
+        assertThat(nextUntilLotOrFinished(api, tid, state).get("status").asString()).isEqualTo("FINISHED");
+        assertThat(state.get("teams")).hasSize(2).allSatisfy(team -> assertThat(team.get("filled").asInt()).isEqualTo(2));
+    }
 
-        JsonNode first = nextUntilLotOrFinished(api, tid, state);
-        assertThat(first.get("round").asInt()).isEqualTo(2);
-        assertThat(first.get("teams")).allSatisfy(team -> assertThat(team.get("filled").asInt()).isEqualTo(1));
-        JsonNode firstLot = first.get("lot");
-        JsonNode pending = close(api, tid, UUID.fromString(firstLot.get("lotId").asString()), first.get("version").asInt());
-        assertThat(pending.get("automaticSales")).isEmpty();
-
-        JsonNode second = nextUntilLotOrFinished(api, tid, pending.get("state"));
-        JsonNode secondLot = second.get("lot");
-        UUID secondLotId = UUID.fromString(secondLot.get("lotId").asString());
-        JsonNode afterBid = bid(api, tid, secondLotId, mini.teamIds().get(0), secondLot.get("nextValidBid").asInt(),
-                second.get("version").asInt()).expect(201).json();
-        JsonNode closed = close(api, tid, secondLotId, afterBid.get("version").asInt());
-        assertThat(closed.get("automaticSales")).singleElement().satisfies(sale -> {
-            assertThat(sale.get("applicantId").asString()).isEqualTo(firstLot.get("applicantId").asString());
-            assertThat(sale.get("teamId").asString()).isEqualTo(mini.teamIds().get(1).toString());
-            assertThat(sale.get("price").asInt()).isEqualTo(firstLot.get("openingPrice").asInt());
-        });
-        assertThat(nextUntilLotOrFinished(api, tid, closed.get("state")).get("status").asString()).isEqualTo("FINISHED");
+    private static boolean isEligible(JsonNode state, UUID teamId) {
+        for (JsonNode t : state.get("teams")) {
+            if (t.get("teamId").asString().equals(teamId.toString())) {
+                return t.get("blockedCode").isNull();
+            }
+        }
+        return false;
     }
 
     private JsonNode firstEligibleTeam(JsonNode state) {
@@ -216,28 +230,34 @@ public class AuctionFlowIT extends AuctionTestSupport {
         UUID teamA = m.teamIds().get(0);
         JsonNode state = nextUntilLotOrFinished(api, m.tid(), start(api, m.tid()));
 
-        // Fill team A's 2-player squad (squadSize=2 in the mini auction) by winning the first two lots.
-        for (int i = 0; i < 2; i++) {
+        // Win one lot for team A, then advance until a lot is blocked for team A (TEAM_FULL or CATEGORY_PRICE_TAKEN).
+        JsonNode teamAView = null;
+        for (int i = 0; i < 6; i++) {
             UUID lotId = UUID.fromString(state.get("lot").get("lotId").asString());
-            bid(api, m.tid(), lotId, teamA, 100, state.get("version").asInt()).expect(201);
+            JsonNode candidateA = null;
+            for (JsonNode t : state.get("teams")) {
+                if (t.get("teamId").asString().equals(teamA.toString())) candidateA = t;
+            }
+            if (candidateA != null && !candidateA.get("blockedCode").isNull()) {
+                teamAView = candidateA;
+                break;
+            }
+            bid(api, m.tid(), lotId, teamA, state.get("lot").get("nextValidBid").asInt(), state.get("version").asInt()).expect(201);
             JsonNode afterBid = api.get("/api/v1/tournaments/" + m.tid() + "/auction").json();
             JsonNode afterClose = close(api, m.tid(), lotId, afterBid.get("version").asInt());
             state = nextUntilLotOrFinished(api, m.tid(), afterClose.get("state"));
         }
 
-        JsonNode teamAView = null;
-        for (JsonNode t : state.get("teams")) {
-            if (t.get("teamId").asString().equals(teamA.toString())) teamAView = t;
-        }
         assertThat(teamAView).isNotNull();
-        assertThat(teamAView.get("blockedCode").asString()).isEqualTo("TEAM_FULL");
+        String expectedCode = teamAView.get("blockedCode").asString();
+        assertThat(expectedCode).isIn("TEAM_FULL", "CATEGORY_PRICE_TAKEN", "ALLOCATION_INFEASIBLE");
 
         // The real bid endpoint agrees: a tap on team A for this lot is blocked for the same reason.
         UUID lotId = UUID.fromString(state.get("lot").get("lotId").asString());
         ApiClient.Response blocked = bid(api, m.tid(), lotId, teamA, state.get("lot").get("nextValidBid").asInt(),
                 state.get("version").asInt());
         assertThat(blocked.status()).isEqualTo(422);
-        assertThat(blocked.code()).isEqualTo("TEAM_FULL");
+        assertThat(blocked.code()).isEqualTo(expectedCode);
     }
 
     @Test

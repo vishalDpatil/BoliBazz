@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   api,
@@ -34,7 +34,6 @@ function LiveMatchSpotlight({ code, match }: { code: string; match: PublicFixtur
     queryFn: () => api<PublicMatchScoringView>(`/api/v1/viewer/${enc}/matches/${match.id}/scoring`),
     enabled: Boolean(code),
     refetchInterval: 5_000,
-    placeholderData: keepPreviousData,
   });
 
   const s = scoring.data;
@@ -78,6 +77,9 @@ function LiveMatchSpotlight({ code, match }: { code: string; match: PublicFixtur
           {s?.battingTeamName && <span className="mc-meta-chip">{s.battingTeamName} batting</span>}
         </div>
         <div className="mc-score-rates">
+          {s?.score && s.score.legalBalls > 0 && (
+            <span className="mc-rate-chip">CRR <strong>{((s.score.runs * 6) / s.score.legalBalls).toFixed(2)}</strong></span>
+          )}
           {chase?.rrr && <span className="mc-rate-chip target">RRR <strong>{chase.rrr}</strong></span>}
           {s?.target != null && (
             <span className="mc-rate-chip target">Target <strong>{s.target}</strong></span>
@@ -89,6 +91,11 @@ function LiveMatchSpotlight({ code, match }: { code: string; match: PublicFixtur
       <div className="mc-scorebug-main" style={{ marginBottom: '0.65rem' }}>
         <div>
           <p className="mc-eyebrow" style={{ marginBottom: '0.2rem' }}>{home} vs {away}</p>
+          {s?.currentInnings === '2' && s.target != null && (
+            <p className="muted" style={{ margin: '0 0 0.2rem', fontSize: '0.84rem', fontWeight: 600 }}>
+              1st Innings: {s.bowlingTeamName ?? 'Batting 1st'} {s.target - 1} · Target {s.target}
+            </p>
+          )}
           <h2 className="mc-score-hero" style={{ margin: 0 }}>
             {s?.score ? `${s.score.runs}/${s.score.wickets}` : 'Live'}
             {s?.score && (
@@ -108,40 +115,62 @@ function LiveMatchSpotlight({ code, match }: { code: string; match: PublicFixtur
             </p>
           )}
         </div>
-        {s?.lastSixBalls && s.lastSixBalls.length > 0 && (
-          <div className="ball-strip" style={{ justifyContent: 'flex-start' }}>
-            {s.lastSixBalls.map((b, idx) => (
-              <span
-                key={`${match.id}-b-${idx}`}
-                className={`ball-chip${b === 'W' ? ' wicket' : b.startsWith('WD') || b.startsWith('NB') || b === 'RH' ? ' extra' : ''}`}
-              >
-                {b}
-              </span>
-            ))}
-          </div>
-        )}
+        {s?.lastSixBalls && s.lastSixBalls.length > 0 && (() => {
+          const recentFive = s.lastSixBalls.slice(-5);
+          return (
+            <div className="ball-strip" style={{ justifyContent: 'flex-start' }} aria-label="Recent five deliveries">
+              {recentFive.map((b, idx) => {
+                const isLatest = idx === recentFive.length - 1;
+                return (
+                  <span
+                    key={`${match.id}-b-${idx}`}
+                    className={`ball-chip${b === 'W' || b.endsWith('+W') ? ' wicket' : b.startsWith('WD') || b.startsWith('NB') || b === 'RH' ? ' extra' : ''}`}
+                    title={isLatest ? 'Latest delivery' : undefined}
+                    style={isLatest ? { outline: '2px solid var(--gold, #fbbf24)', outlineOffset: '2px', fontWeight: 800 } : undefined}
+                  >
+                    {b}
+                  </span>
+                );
+              })}
+            </div>
+          );
+        })()}
       </div>
 
-      {(s?.strikerName || s?.bowlerName) && (
-        <div className="mc-crease-strip" style={{ marginBottom: '0.75rem' }}>
-          <div className="mc-crease-item">
-            <span className="mc-crease-label">Striker *</span>
-            <span className="mc-crease-val">{s.strikerName || '—'}</span>
+      {(s?.strikerName || s?.nonStrikerName || s?.bowlerName) && (() => {
+        const strikerCard = s?.striker ? s.battingCard.find((b) => b.squadMemberId === s.striker) : undefined;
+        const nonStrikerCard = s?.nonStriker ? s.battingCard.find((b) => b.squadMemberId === s.nonStriker) : undefined;
+        const bowlerCard = s?.bowler ? s.bowlingCard.find((b) => b.squadMemberId === s.bowler) : undefined;
+        const fmtBat = (c: typeof strikerCard) =>
+          c ? `${c.runs} (${c.ballsFaced})${c.ballsFaced > 0 ? ` · SR ${((c.runs * 100) / c.ballsFaced).toFixed(0)}` : ''}` : null;
+        return (
+          <div className="mc-crease-strip" style={{ marginBottom: '0.75rem' }}>
+            <div className="mc-crease-item">
+              <span className="mc-crease-label">Striker *</span>
+              <span className="mc-crease-val">{s?.strikerName || '—'}</span>
+              {fmtBat(strikerCard) && <span className="mc-crease-stat mc-mono">{fmtBat(strikerCard)}</span>}
+            </div>
+            <div className="mc-crease-item">
+              <span className="mc-crease-label">Non-striker</span>
+              <span className="mc-crease-val">{s?.nonStrikerName || '—'}</span>
+              {fmtBat(nonStrikerCard) && <span className="mc-crease-stat mc-mono">{fmtBat(nonStrikerCard)}</span>}
+            </div>
+            <div className="mc-crease-item">
+              <span className="mc-crease-label">Bowler</span>
+              <span className="mc-crease-val">{s?.bowlerName || '—'}</span>
+              {bowlerCard && (
+                <span className="mc-crease-stat mc-mono">
+                  {bowlerCard.wickets}-{bowlerCard.runsConceded} ({oversDisplay(bowlerCard.legalBalls)})
+                </span>
+              )}
+            </div>
           </div>
-          <div className="mc-crease-item">
-            <span className="mc-crease-label">Non-striker</span>
-            <span className="mc-crease-val">{s.nonStrikerName || '—'}</span>
-          </div>
-          <div className="mc-crease-item">
-            <span className="mc-crease-label">Bowler</span>
-            <span className="mc-crease-val">{s.bowlerName || '—'}</span>
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       <div className="row" style={{ flexWrap: 'wrap', gap: '0.5rem' }} onClick={(e) => e.stopPropagation()}>
         <Link className="button" to={directPath}>Watch live scorecard →</Link>
-        <Link className="button secondary" to={`/v/${enc}/big-screen`}>Open big screen</Link>
+        <Link className="button secondary" to={`/v/${enc}/big-screen?matchId=${match.id}`}>Open big screen</Link>
         <button
           type="button"
           className="secondary sm"
@@ -169,7 +198,6 @@ export function ViewerOverviewPage() {
     queryKey: ['viewer', code],
     queryFn: () => api<PublicSummary>(`/api/v1/viewer/${enc}`),
     staleTime: 30_000,
-    placeholderData: keepPreviousData,
   });
   const fixtures = useQuery({
     queryKey: ['public-fixtures', code],
@@ -177,7 +205,6 @@ export function ViewerOverviewPage() {
     enabled: Boolean(q.data),
     staleTime: 5_000,
     refetchInterval: 10_000,
-    placeholderData: keepPreviousData,
   });
   const auction = useQuery({
     queryKey: ['public-auction', code],
@@ -191,28 +218,24 @@ export function ViewerOverviewPage() {
     },
     enabled: Boolean(q.data),
     refetchInterval: 5_000,
-    placeholderData: keepPreviousData,
   });
   const standings = useQuery({
     queryKey: ['public-standings-detail', code],
     queryFn: () => api<StandingsDetailView>(`/api/v1/viewer/${enc}/standings/detail`),
     enabled: Boolean(q.data),
     staleTime: 15_000,
-    placeholderData: keepPreviousData,
   });
   const outlook = useQuery({
     queryKey: ['public-outlook', code],
     queryFn: () => api<QualificationOutlookView>(`/api/v1/viewer/${enc}/outlook`),
     enabled: Boolean(q.data),
     staleTime: 15_000,
-    placeholderData: keepPreviousData,
   });
   const leaderboards = useQuery({
     queryKey: ['public-leaderboards', code],
     queryFn: () => api<LeaderboardsView>(`/api/v1/viewer/${enc}/leaderboards`),
     enabled: Boolean(q.data),
     staleTime: 15_000,
-    placeholderData: keepPreviousData,
   });
 
   if (q.error) {
@@ -234,7 +257,8 @@ export function ViewerOverviewPage() {
   const auctionLive = Boolean(
     auction.data && (auction.data.status === 'RUNNING' || auction.data.status === 'LIVE' || auction.data.status === 'PAUSED'),
   );
-  const hasLiveActivity = liveMatches.length > 0 || auctionLive;
+  const hasChampion = allMatches.some(m => m.slotLabel === 'Final' && m.status === 'OFFICIAL' && m.winnerTeam?.name);
+  const hasLiveActivity = hasChampion || liveMatches.length > 0 || auctionLive;
   const auctionPath = `/v/${enc}/auction`;
   const auctionLink = `${location.origin}${auctionPath}`;
   const teamLogos = new Map(s.teams.map((t) => [t.name, t.logoUrl ?? null]));
@@ -250,7 +274,29 @@ export function ViewerOverviewPage() {
 
   return (
     <div className="viewer-screen viewer-overview-screen">
-      {/* LIVE ACTIVITY FIRST — always visible immediately when a viewer opens the page */}
+      <section className="viewer-hero">
+        <div>
+          <p className="mc-eyebrow">{FORMAT_LABEL[s.format] ?? s.format} · {s.teamCount} Teams × {s.squadSize} Players</p>
+          <h1 className="mc-display viewer-hero-title">{s.tournamentName}</h1>
+          <div className="mc-meta-row" style={{ marginBottom: '0.85rem' }}>
+            <span className="mc-meta-chip">{s.oversPerSide} overs · {s.playingSide}-a-side</span>
+            <span className="mc-meta-chip">{i.totalMatches} matches</span>
+            <span className="mc-meta-chip">{s.purse.toLocaleString('en-IN')} pts purse</span>
+          </div>
+        </div>
+      </section>
+
+      {fixtures.data && (
+        <ChampionsWall
+          matches={fixtures.data.matches}
+          teams={s.teams}
+          finalLink={(matchId) => ({ to: `/v/${enc}/matches/${matchId}`, label: 'Final Scorecard' })}
+        />
+      )}
+
+
+      {hasChampion && <Link className="button secondary" to={`/v/${enc}/awards`}>Champion and awards</Link>}
+
       {liveMatches.map((m) => (
         <LiveMatchSpotlight key={m.id} code={code ?? ''} match={m} />
       ))}
@@ -313,7 +359,8 @@ export function ViewerOverviewPage() {
         </section>
       )}
 
-      {!hasLiveActivity && (
+      {fixtures.isError && <p role="status" className="alert warn">Match updates unavailable. Retrying…</p>}
+      {!hasLiveActivity && !fixtures.isError && !fixtures.isPending && !auction.isPending && (
         <section
           className="card"
           role="link"
@@ -348,34 +395,6 @@ export function ViewerOverviewPage() {
             <Link className="button secondary sm" to={`/v/${enc}/big-screen`}>Big screen</Link>
           </div>
         </section>
-      )}
-
-      <section className="viewer-hero">
-        <div>
-          <p className="mc-eyebrow">{FORMAT_LABEL[s.format] ?? s.format} · {s.teamCount} Teams × {s.squadSize} Players</p>
-          <h1 className="mc-display viewer-hero-title">{s.tournamentName}</h1>
-          <div className="mc-meta-row" style={{ marginBottom: '0.85rem' }}>
-            <span className="mc-meta-chip">{s.oversPerSide} overs · {s.playingSide}-a-side</span>
-            <span className="mc-meta-chip">{i.totalMatches} matches</span>
-            <span className="mc-meta-chip">{s.purse.toLocaleString('en-IN')} pts purse</span>
-          </div>
-          <div className="viewer-hero-actions">
-            <Link className="button" to={`/v/${enc}/fixtures`}>Fixtures</Link>
-            <Link className="button secondary" to={`/v/${enc}/squads`}>Squads</Link>
-            <Link className="button secondary" to={`/v/${enc}/standings`}>
-              {s.format === 'KNOCKOUT' ? 'Bracket' : 'Standings'}
-            </Link>
-            <Link className="button secondary" to={`/v/${enc}/auction`}>Auction</Link>
-          </div>
-        </div>
-      </section>
-
-      {fixtures.data && (
-        <ChampionsWall
-          matches={fixtures.data.matches}
-          teams={s.teams}
-          finalLink={(matchId) => ({ to: `/v/${enc}/matches/${matchId}`, label: 'Final Scorecard' })}
-        />
       )}
 
       {s.format === 'KNOCKOUT' && fixtures.data && fixtures.data.matches.length > 0 && (

@@ -76,18 +76,19 @@ public class AuctionViewService {
                 .orElseThrow(() -> ApiException.notFound("AUCTION_NOT_FOUND", "The auction hasn't started yet."));
         Rules rules = rulesRepo.find(tid).orElseThrow().rules();
         Limits limits = PoolFeasibilityChecker.limitsOf(rules);
-        Map<UUID, TeamRow> teamById = teams.list(tid).stream().collect(Collectors.toMap(TeamRow::id, t -> t));
+        List<TeamRow> orderedTeams = teams.list(tid);
+        Map<UUID, TeamRow> teamById = orderedTeams.stream().collect(Collectors.toMap(TeamRow::id, t -> t));
         Map<UUID, Integer> pointsLeft = purseEntries.pointsLeftByTeam(tid);
-        List<MemberRow> activeMembers = squadMembers.listByTournament(tid).stream()
-                .filter(m -> "ACTIVE".equals(m.status())).toList();
-
-        List<PublicAuctionTeamView> teamViews = teams.list(tid).stream().map(t -> {
-            RoleCounts counts = RoleCounts.ZERO;
-            for (MemberRow m : activeMembers) {
-                if (m.teamId().equals(t.id())) {
-                    counts = counts.plus(Role.valueOf(m.role()));
-                }
+        Map<UUID, RoleCounts> countsByTeam = new LinkedHashMap<>();
+        for (MemberRow member : squadMembers.listByTournament(tid)) {
+            if ("ACTIVE".equals(member.status())) {
+                countsByTeam.compute(member.teamId(), (id, counts) ->
+                        (counts == null ? RoleCounts.ZERO : counts).plus(Role.valueOf(member.role())));
             }
+        }
+
+        List<PublicAuctionTeamView> teamViews = orderedTeams.stream().map(t -> {
+            RoleCounts counts = countsByTeam.getOrDefault(t.id(), RoleCounts.ZERO);
             Map<String, Integer> roleCounts = new LinkedHashMap<>();
             Map<String, AuctionRoleLimit> roleLimits = new LinkedHashMap<>();
             for (Role r : Role.values()) {
@@ -143,19 +144,36 @@ public class AuctionViewService {
     @Transactional(readOnly = true)
     public List<PublicSquadView> squads(String code) {
         UUID tid = viewer.resolve(code).tournamentId();
-        Map<UUID, String> applicantNames = applicants.list(tid, null).stream()
-                .collect(Collectors.toMap(ApplicantRow::id, ApplicantRow::name, (x, y) -> x));
+        Map<UUID, ApplicantRow> applicantById = applicants.list(tid, null).stream()
+                .collect(Collectors.toMap(ApplicantRow::id, a -> a, (x, y) -> x));
         List<MemberRow> allMembers = squadMembers.listByTournament(tid);
         return teams.list(tid).stream().map(t -> {
             List<PublicSquadMemberView> members = allMembers.stream().filter(m -> m.teamId().equals(t.id()))
-                    .map(m -> new PublicSquadMemberView(applicantNames.getOrDefault(m.applicantId(), ""), m.role(),
-                            m.price(), m.acquiredVia(), m.status(),
-                            "/api/v1/viewer/" + code + "/exports/cards/players/" + m.id() + ".png"))
+                    .map(m -> {
+                        ApplicantRow a = applicantById.get(m.applicantId());
+                        String name = a == null ? "" : a.name();
+                        // P-46: use member-relative URL so no applicant ID is exposed; approved players only (E-45).
+                        String photoUrl = a != null && "APPROVED".equals(a.status()) && a.photoImageId() != null
+                                ? "/api/v1/viewer/" + code + "/squads/members/" + m.id() + "/photo?v="
+                                        + a.photoImageId().toString().substring(0, 12)
+                                : null;
+                        return new PublicSquadMemberView(name, m.role(), m.price(), m.acquiredVia(), m.status(),
+                                "/api/v1/viewer/" + code + "/exports/cards/players/" + m.id() + ".png", photoUrl);
+                    })
                     .toList();
             return new PublicSquadView(t.name(), t.logoSha() == null ? null : "/api/v1/viewer/" + code + "/teams/"
                     + t.position() + "/logo?v=" + t.logoSha().substring(0, 12),
                     "/api/v1/viewer/" + code + "/exports/cards/teams/" + t.position() + ".png", members);
         }).toList();
+    }
+
+    /** The photo of a player in a squad; 404 unless the member is in this tournament and approved (E-45, P-46). */
+    @Transactional(readOnly = true)
+    public ImageRepository.Image memberPhoto(String code, UUID memberId) {
+        UUID tid = viewer.resolve(code).tournamentId();
+        MemberRow m = squadMembers.find(tid, memberId)
+                .orElseThrow(() -> ApiException.notFound("PHOTO_NOT_FOUND", "There's no photo to show."));
+        return applicantService.approvedPhoto(tid, m.applicantId());
     }
 
     /** The photo of the player on the block; 404 unless that applicant is approved (C-47, E-45). */

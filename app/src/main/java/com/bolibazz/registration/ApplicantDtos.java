@@ -13,17 +13,27 @@ public final class ApplicantDtos {
     public record RegistrationInfo(String tournamentName, int registrationFeeInr, boolean photoRequired) {
     }
 
-    public record RegisterResult(UUID applicantId, String message) {
+    public record RegisterResult(UUID applicantId, String message, UUID statusToken) {
+    }
+
+    /** Private returning payment-status receipt for one player (never exposes phone or other players). */
+    public record RegistrationStatus(String playerName, String status, String statusLabel, String message,
+                                     int registrationFeeInr, boolean declaredBatting, boolean declaredBowling,
+                                     String jerseySize, Instant submittedAt, Instant paymentVerifiedAt,
+                                     Instant approvedAt) {
     }
 
     /** Organizer list/detail view. Phone is private: never served by any viewer-reachable endpoint (BR-ACC-02 pattern). */
     public record ApplicantView(UUID id, String name, String phone, boolean declaredBatting, boolean declaredBowling,
                                 String submittedBy, String status, String photoUrl, String approvedRole,
                                 UUID priceGroupId, String closedReason, Instant createdAt, int version,
-                                String jerseySize) {
+                                String jerseySize, boolean isCaptain) {
     }
 
     public record BulkApproveResult(int verifiedCount, int approvedCount, int skippedCount) {
+    }
+
+    public record RemoveAllApplicantsResult(int removedCount) {
     }
 
     public record CreateApplicantRequest(String name, String phone, Boolean declaredBatting, Boolean declaredBowling,

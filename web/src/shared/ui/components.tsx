@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError, type ActionLink, type Credentials } from '../../api';
 import { copyText } from '../copyText';
+import { Modal } from './Modal';
 
 /** Stadium-broadcast brand crest + wordmark. */
 export function BrandMark({ subtitle }: { subtitle?: string }) {
@@ -15,7 +16,7 @@ export function BrandMark({ subtitle }: { subtitle?: string }) {
         </svg>
       </span>
       <span>
-        <span className="brand-wordmark">Boli<span>Bazz</span></span>
+        <span className="brand-wordmark">Boli<span>Buzz</span></span>
         {subtitle && <span className="muted" style={{ display: 'block', fontSize: '0.72rem', lineHeight: 1.1 }}>{subtitle}</span>}
       </span>
     </span>
@@ -48,7 +49,7 @@ export function SignOutButton() {
 /** A one-time password shown once, with Copy and WhatsApp share (LLD S3, S9). */
 export function TempPassword({ creds, onDone }: { creds: Credentials; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
-  const share = `BoliBazz sign-in\nUsername: ${creds.username}\nTemporary password: ${creds.temporaryPassword}\n${location.origin}/login`;
+  const share = `BoliBuzz sign-in\nUsername: ${creds.username}\nTemporary password: ${creds.temporaryPassword}\n${location.origin}/login`;
   return (
     <div className="card card-elevated" role="dialog" aria-label="Temporary password" style={{ borderColor: 'rgba(251, 191, 36, 0.45)' }}>
       <div className="card-header">
@@ -84,88 +85,86 @@ export function TempPassword({ creds, onDone }: { creds: Credentials; onDone: ()
   );
 }
 
-/** A one-time setup or reset link shown once, with Copy link, Copy message, and WhatsApp share. */
+/** A one-time setup or reset link shown once inside a non-dismissable modal, with Copy link, Copy message, and WhatsApp share. */
 export function ActionLinkDialog({ link, onDone }: { link: ActionLink; onDone: () => void }) {
   const [copyState, setCopyState] = useState<'idle' | 'link' | 'message' | 'failedLink' | 'failedMessage'>('idle');
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const [shared, setShared] = useState(false);
   const timerRef = useRef<number | null>(null);
-  const onDoneRef = useRef(onDone);
-  useEffect(() => {
-    onDoneRef.current = onDone;
-  }, [onDone]);
 
   const safePath = link.path.startsWith('/') ? link.path : `/${link.path}`;
   const fullUrl = `${window.location.origin}${safePath}`;
   const isSetup = link.purpose === 'SETUP';
   const share = isSetup
-    ? `BoliBazz organizer account ready\nUsername: ${link.username}\nSet your password here (valid 24h, one-time use):\n${fullUrl}`
-    : `BoliBazz password reset\nUsername: ${link.username}\nReset your password here (valid 24h, one-time use):\n${fullUrl}`;
+    ? `BoliBuzz organizer account ready\nUsername: ${link.username}\nSet your password here (valid 24h, one-time use):\n${fullUrl}`
+    : `BoliBuzz password reset\nUsername: ${link.username}\nReset your password here (valid 24h, one-time use):\n${fullUrl}`;
 
-  useEffect(() => {
-    const el = dialogRef.current;
-    el?.focus();
-    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onDoneRef.current();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    };
-  }, [link.path]);
+  useEffect(() => () => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+  }, []);
 
   async function copy(text: string, kind: 'link' | 'message') {
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     const ok = await copyText(text);
+    if (ok) setShared(true);
     setCopyState(ok ? kind : kind === 'link' ? 'failedLink' : 'failedMessage');
     timerRef.current = window.setTimeout(() => setCopyState('idle'), 2500);
   }
 
   return (
-    <div
-      ref={dialogRef}
-      tabIndex={-1}
-      className="card card-elevated"
-      role="dialog"
-      aria-label={isSetup ? 'Setup link' : 'Reset link'}
-      style={{ borderColor: 'rgba(251, 191, 36, 0.45)' }}
+    <Modal
+      title={isSetup ? 'Setup link' : 'Reset link'}
+      onClose={onDone}
+      dismissable={false}
+      className="app-modal-plain"
     >
-      <div className="card-header">
-        <div>
-          <div className="eyebrow" style={{ color: 'var(--gold)' }}>
-            {isSetup ? 'One-time setup link' : 'One-time reset link'}
+      <div className="card card-elevated" style={{ width: 'min(520px, 100%)', margin: 0, borderColor: 'rgba(217, 155, 54, 0.55)' }}>
+        <div className="card-header">
+          <div>
+            <div className="eyebrow" style={{ color: 'var(--gold)' }}>
+              {isSetup ? 'One-time setup link' : 'One-time reset link'}
+            </div>
+            <p style={{ margin: '0.2rem 0 0' }}>
+              <strong>@{link.username}</strong>: share this link (valid for 24 hours, shown once)
+            </p>
           </div>
-          <p style={{ margin: '0.2rem 0 0' }}>
-            <strong>@{link.username}</strong>: share this link (valid for 24 hours, shown once)
-          </p>
+          <span className="status-pill warn">Shown once</span>
         </div>
-        <span className="status-pill warn">Shown once</span>
+        <div style={{ marginBottom: '0.85rem' }}>
+          <input
+            type="text"
+            readOnly
+            aria-label={isSetup ? 'One-time setup URL' : 'One-time reset URL'}
+            className="code"
+            value={fullUrl}
+            onFocus={(e) => e.currentTarget.select()}
+            style={{ width: '100%', margin: 0, fontSize: '0.85rem' }}
+          />
+        </div>
+        {!shared && (
+          <p className="muted" style={{ margin: '0 0 0.85rem', fontSize: '0.84rem' }}>
+            Copy or share this link before closing — it will not be shown again.
+          </p>
+        )}
+        <div className="btn-row">
+          <button type="button" onClick={() => copy(fullUrl, 'link')}>
+            {copyState === 'link' ? 'Link copied!' : copyState === 'failedLink' ? 'Copy failed — select manually' : 'Copy link'}
+          </button>
+          <button type="button" className="secondary" onClick={() => copy(share, 'message')}>
+            {copyState === 'message' ? 'Message copied!' : copyState === 'failedMessage' ? 'Copy failed' : 'Copy message'}
+          </button>
+          <a
+            className="button secondary"
+            href={`https://wa.me/?text=${encodeURIComponent(share)}`}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => setShared(true)}
+          >
+            Share on WhatsApp
+          </a>
+          <button type="button" className="secondary" onClick={onDone}>Done</button>
+        </div>
       </div>
-      <div style={{ marginBottom: '0.85rem' }}>
-        <input
-          type="text"
-          readOnly
-          aria-label={isSetup ? 'One-time setup URL' : 'One-time reset URL'}
-          className="code"
-          value={fullUrl}
-          onFocus={(e) => e.currentTarget.select()}
-          style={{ width: '100%', margin: 0, fontSize: '0.85rem' }}
-        />
-      </div>
-      <div className="btn-row">
-        <button type="button" onClick={() => copy(fullUrl, 'link')}>
-          {copyState === 'link' ? 'Link copied!' : copyState === 'failedLink' ? 'Copy failed — select manually' : 'Copy link'}
-        </button>
-        <button type="button" className="secondary" onClick={() => copy(share, 'message')}>
-          {copyState === 'message' ? 'Message copied!' : copyState === 'failedMessage' ? 'Copy failed' : 'Copy message'}
-        </button>
-        <a className="button secondary" href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer">
-          Share on WhatsApp
-        </a>
-        <button type="button" className="secondary" onClick={onDone}>Done</button>
-      </div>
-    </div>
+    </Modal>
   );
 }
 

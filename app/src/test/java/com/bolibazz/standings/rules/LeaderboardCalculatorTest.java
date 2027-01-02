@@ -30,6 +30,27 @@ public class LeaderboardCalculatorTest {
             AMAN, new PlayerIdentity(AMAN, "Aman", TEAM_A, "Kings"),
             VIRAT, new PlayerIdentity(VIRAT, "Virat", TEAM_B, "Titans"));
 
+    @Test
+    public void AC_LDR_07_fieldingPreservedInSnapshotExcludesVoidsWalkoversAndSuperOvers() {
+        Ball caught = new Ball(UUID.randomUUID(), "1", 1, 1, 1, DEV, RAVI, AMAN, Control.WICKET, 0, 0,
+                true, false, RAVI, "CAUGHT", false, false, DEV);
+        Ball frozen = com.bolibazz.standings.OfficialMatchSnapshot.SnapshotBall.fromBall(caught).toBall();
+        Ball stumped = new Ball(UUID.randomUUID(), "1", 1, 2, 2, DEV, AMAN, null, Control.WIDE, 0, 1,
+                false, false, AMAN, "STUMPED", false, false, VIRAT);
+        Ball voided = new Ball(UUID.randomUUID(), "1", 1, 2, 3, DEV, AMAN, null, Control.WICKET, 0, 0,
+                true, false, AMAN, "CAUGHT", false, true, DEV);
+        Ball extra = new Ball(UUID.randomUUID(), "SO1", 1, 1, 1, DEV, AMAN, RAVI, Control.WICKET, 0, 0,
+                true, false, AMAN, "CAUGHT", false, false, VIRAT);
+        var rows = LeaderboardCalculator.fielding(List.of(
+                new MatchBallInput(UUID.randomUUID(), "A", "LEAGUE", "NORMAL", List.of(frozen, stumped, voided, extra)),
+                new MatchBallInput(UUID.randomUUID(), "B", "LEAGUE", "WALKOVER", List.of(caught))), PLAYERS);
+        assertThat(rows).hasSize(2);
+        assertThat(rows.get(0).dismissals()).isEqualTo(1);
+        assertThat(rows.get(0).caughtAndBowled()).isEqualTo(1);
+        assertThat(rows.get(1).stumpings()).isEqualTo(1);
+        assertThat(rows.get(1).catches()).isZero();
+    }
+
     private static Ball ball(String innings, int seq, UUID bowler, UUID striker, Control control,
                              int runsBatter, int runsExtra, boolean legal, UUID dismissed, String dismissalType) {
         return new Ball(UUID.randomUUID(), innings, 1, seq, seq, bowler, striker, null,
@@ -127,5 +148,24 @@ public class LeaderboardCalculatorTest {
         assertThat(lb.mvp().get(0).rank()).isEqualTo(1);
         assertThat(lb.mvp().get(1).rank()).isEqualTo(1);
         assertThat(lb.mvp().get(2).rank()).isEqualTo(3);
+    }
+
+    @Test
+    public void propagatesPhotoUrlToAllLeaderboardRows() {
+        String raviPhoto = "/api/v1/viewer/abc/applicants/r1/photo";
+        String amanPhoto = "/api/v1/viewer/abc/applicants/a1/photo";
+        Map<UUID, PlayerIdentity> playersWithPhotos = Map.of(
+                RAVI, new PlayerIdentity(RAVI, "Ravi", TEAM_A, "Kings", raviPhoto),
+                AMAN, new PlayerIdentity(AMAN, "Aman", TEAM_B, "Titans", amanPhoto));
+        List<Ball> balls = List.of(
+                ball("1", 1, AMAN, RAVI, Control.FOUR, 4, 0, true, null, null));
+
+        Leaderboards lb = LeaderboardCalculator.calculate(
+                List.of(new MatchBallInput(UUID.randomUUID(), "M1", "LEAGUE", "NORMAL", balls)),
+                playersWithPhotos, MvpConfig.defaults());
+
+        assertThat(lb.mostRuns().get(0).photoUrl()).isEqualTo(raviPhoto);
+        assertThat(lb.mostWickets().get(0).photoUrl()).isEqualTo(amanPhoto);
+        assertThat(lb.mvp().get(0).photoUrl()).isEqualTo(raviPhoto);
     }
 }

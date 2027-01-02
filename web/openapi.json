@@ -7,7 +7,7 @@
   "paths" : {
     "/api/v1/admin/organizers" : {
       "get" : {
-        "operationId" : "list_2",
+        "operationId" : "list_3",
         "responses" : {
           "200" : {
             "content" : {
@@ -189,7 +189,7 @@
     },
     "/api/v1/admin/tournaments" : {
       "get" : {
-        "operationId" : "list_5",
+        "operationId" : "list_6",
         "parameters" : [ {
           "in" : "query",
           "name" : "ownerId",
@@ -435,6 +435,81 @@
         "tags" : [ "auth-controller" ]
       }
     },
+    "/api/v1/owner-draw/{tid}" : {
+      "get" : {
+        "operationId" : "step",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Draw-Invitation",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OwnerStep"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "captain-draw-invite-controller" ]
+      },
+      "post" : {
+        "operationId" : "pick",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Draw-Invitation",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "captain-draw-invite-controller" ]
+      }
+    },
     "/api/v1/register/{token}" : {
       "get" : {
         "operationId" : "info",
@@ -537,6 +612,39 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RegisterResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "registration-controller" ]
+      }
+    },
+    "/api/v1/register/{token}/status" : {
+      "get" : {
+        "operationId" : "status",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "X-Status-Token",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RegistrationStatus"
                 }
               }
             },
@@ -1005,7 +1113,7 @@
     },
     "/api/v1/scorer/matches/{matchId}/scoring/resume" : {
       "post" : {
-        "operationId" : "resume_1",
+        "operationId" : "resume_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "matchId",
@@ -1391,7 +1499,7 @@
     },
     "/api/v1/templates" : {
       "get" : {
-        "operationId" : "list_4",
+        "operationId" : "list_5",
         "responses" : {
           "200" : {
             "content" : {
@@ -1805,8 +1913,33 @@
       }
     },
     "/api/v1/tournaments/{tid}/applicants" : {
+      "delete" : {
+        "operationId" : "removeAll",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RemoveAllApplicantsResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "applicant-controller" ]
+      },
       "get" : {
-        "operationId" : "list_1",
+        "operationId" : "list_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "tid",
@@ -2196,7 +2329,7 @@
     },
     "/api/v1/tournaments/{tid}/applicants/{id}/photo" : {
       "delete" : {
-        "operationId" : "removePhoto",
+        "operationId" : "removePhoto_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "tid",
@@ -2229,7 +2362,7 @@
         "tags" : [ "applicant-controller" ]
       },
       "get" : {
-        "operationId" : "photo",
+        "operationId" : "photo_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "tid",
@@ -2263,7 +2396,7 @@
         "tags" : [ "applicant-controller" ]
       },
       "put" : {
-        "operationId" : "setPhoto",
+        "operationId" : "setPhoto_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "tid",
@@ -2809,6 +2942,49 @@
             "type" : "string"
           }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AuctionNextRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuctionStateView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auction-controller" ]
+      }
+    },
+    "/api/v1/tournaments/{tid}/auction/pause" : {
+      "post" : {
+        "operationId" : "pause",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -2854,6 +3030,40 @@
         },
         "responses" : {
           "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auction-controller" ]
+      }
+    },
+    "/api/v1/tournaments/{tid}/auction/resume" : {
+      "post" : {
+        "operationId" : "resume_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuctionStateView"
+                }
+              }
+            },
             "description" : "OK"
           }
         },
@@ -2966,6 +3176,210 @@
         "tags" : [ "auction-controller" ]
       }
     },
+    "/api/v1/tournaments/{tid}/captain-draw" : {
+      "get" : {
+        "operationId" : "read",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CaptainDraw"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "captain-draw-controller" ]
+      },
+      "post" : {
+        "operationId" : "change",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Command"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CaptainDraw"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "captain-draw-controller" ]
+      }
+    },
+    "/api/v1/tournaments/{tid}/captain-draw/invitations" : {
+      "post" : {
+        "operationId" : "invite",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Invitation"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "captain-draw-invite-controller" ]
+      }
+    },
+    "/api/v1/tournaments/{tid}/captain-draw/manual-registry" : {
+      "post" : {
+        "operationId" : "manualRegistry",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ManualRegistryRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CaptainDraw"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "captain-draw-controller" ]
+      }
+    },
+    "/api/v1/tournaments/{tid}/exports/cards/matches/{matchId}/mom.png" : {
+      "get" : {
+        "operationId" : "manOfTheMatchCard_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "export-controller" ]
+      }
+    },
     "/api/v1/tournaments/{tid}/exports/cards/players/{squadMemberId}.png" : {
       "get" : {
         "operationId" : "playerCard_1",
@@ -3066,6 +3480,34 @@
         "tags" : [ "export-controller" ]
       }
     },
+    "/api/v1/tournaments/{tid}/exports/match-stats.xlsx" : {
+      "get" : {
+        "operationId" : "matchStats",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "export-controller" ]
+      }
+    },
     "/api/v1/tournaments/{tid}/exports/squads.pdf" : {
       "get" : {
         "operationId" : "squadsPdf_1",
@@ -3124,7 +3566,7 @@
     },
     "/api/v1/tournaments/{tid}/fixtures" : {
       "get" : {
-        "operationId" : "list_3",
+        "operationId" : "list_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "tid",
@@ -3877,6 +4319,57 @@
         "tags" : [ "scoring-controller" ]
       }
     },
+    "/api/v1/tournaments/{tid}/matches/{matchId}/scoring/man-of-the-match" : {
+      "put" : {
+        "operationId" : "manOfTheMatch",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ManOfTheMatchRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MatchScoringView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "scoring-controller" ]
+      }
+    },
     "/api/v1/tournaments/{tid}/matches/{matchId}/scoring/overs" : {
       "post" : {
         "operationId" : "overs",
@@ -4544,6 +5037,229 @@
         "tags" : [ "standings-and-outlook-controller" ]
       }
     },
+    "/api/v1/tournaments/{tid}/owners" : {
+      "get" : {
+        "operationId" : "list_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/OwnerView"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "tournament-owner-controller" ]
+      },
+      "post" : {
+        "operationId" : "createMultipart",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "name",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "photo" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OwnerView"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "tournament-owner-controller" ]
+      }
+    },
+    "/api/v1/tournaments/{tid}/owners/{ownerId}" : {
+      "delete" : {
+        "operationId" : "delete_3",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "ownerId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "tournament-owner-controller" ]
+      }
+    },
+    "/api/v1/tournaments/{tid}/owners/{ownerId}/photo" : {
+      "delete" : {
+        "operationId" : "removePhoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "ownerId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OwnerView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "tournament-owner-controller" ]
+      },
+      "get" : {
+        "operationId" : "photo",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "ownerId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "tournament-owner-controller" ]
+      },
+      "put" : {
+        "operationId" : "setPhoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "ownerId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OwnerView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "tournament-owner-controller" ]
+      }
+    },
     "/api/v1/tournaments/{tid}/price-groups" : {
       "get" : {
         "operationId" : "priceGroups",
@@ -4905,6 +5621,13 @@
           "schema" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "requestBody" : {
@@ -5398,6 +6121,124 @@
         "tags" : [ "tournament-controller" ]
       }
     },
+    "/api/v1/tournaments/{tid}/teams/{teamId}/owner-photo" : {
+      "delete" : {
+        "operationId" : "removeOwnerPhoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TeamView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "tournament-controller" ]
+      },
+      "get" : {
+        "operationId" : "ownerPhoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "tournament-controller" ]
+      },
+      "put" : {
+        "operationId" : "setOwnerPhoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tid",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TeamView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "tournament-controller" ]
+      }
+    },
     "/api/v1/tournaments/{tid}/unarchive" : {
       "post" : {
         "operationId" : "unarchive",
@@ -5574,6 +6415,67 @@
           }
         },
         "tags" : [ "auction-viewer-controller" ]
+      }
+    },
+    "/api/v1/viewer/{code}/captain-draw" : {
+      "get" : {
+        "operationId" : "publicView",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicCaptainDraw"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "captain-draw-invite-controller" ]
+      }
+    },
+    "/api/v1/viewer/{code}/exports/cards/matches/{matchId}/mom.png" : {
+      "get" : {
+        "operationId" : "manOfTheMatchCard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "public-export-controller" ]
       }
     },
     "/api/v1/viewer/{code}/exports/cards/players/{squadMemberId}.png" : {
@@ -5822,6 +6724,41 @@
         "tags" : [ "public-standings-controller" ]
       }
     },
+    "/api/v1/viewer/{code}/owners/{ownerId}/photo" : {
+      "get" : {
+        "operationId" : "publicPhoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "ownerId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "tournament-owner-controller" ]
+      }
+    },
     "/api/v1/viewer/{code}/squads" : {
       "get" : {
         "operationId" : "squads",
@@ -5842,6 +6779,41 @@
                   "items" : {
                     "$ref" : "#/components/schemas/PublicSquadView"
                   }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "auction-viewer-controller" ]
+      }
+    },
+    "/api/v1/viewer/{code}/squads/members/{memberId}/photo" : {
+      "get" : {
+        "operationId" : "memberPhoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "memberId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
                 }
               }
             },
@@ -6121,6 +7093,9 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "isCaptain" : {
+            "type" : "boolean"
+          },
           "jerseySize" : {
             "type" : "string"
           },
@@ -6364,6 +7339,18 @@
           }
         }
       },
+      "AuctionNextRequest" : {
+        "type" : "object",
+        "properties" : {
+          "basePrice" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "role" : {
+            "type" : "string"
+          }
+        }
+      },
       "AuctionRoleLimit" : {
         "type" : "object",
         "properties" : {
@@ -6420,6 +7407,13 @@
           },
           "topups" : {
             "$ref" : "#/components/schemas/AuctionTopupsView"
+          },
+          "unsoldApplicantIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
           },
           "version" : {
             "type" : "integer",
@@ -6552,6 +7546,13 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "fielderSquadMemberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "keepStrike" : {
+            "type" : "boolean"
+          },
           "nonStrikerAfter" : {
             "type" : "string",
             "format" : "uuid"
@@ -6584,6 +7585,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "fours" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "matchLines" : {
             "type" : "array",
             "items" : {
@@ -6598,10 +7603,17 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "photoUrl" : {
+            "type" : "string"
+          },
           "playerName" : {
             "type" : "string"
           },
           "rank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "runningFours" : {
             "type" : "integer",
             "format" : "int32"
           },
@@ -6655,6 +7667,9 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "photoUrl" : {
+            "type" : "string"
+          },
           "playerName" : {
             "type" : "string"
           },
@@ -6700,6 +7715,51 @@
           }
         }
       },
+      "CaptainDraw" : {
+        "type" : "object",
+        "properties" : {
+          "captains" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "current" : {
+            "$ref" : "#/components/schemas/Pick"
+          },
+          "manual" : {
+            "type" : "boolean"
+          },
+          "owners" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "saved" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Pick"
+            }
+          },
+          "stage" : {
+            "type" : "string",
+            "enum" : [ "SETUP", "OWNER", "TEAM", "CAPTAIN", "REVEAL", "COMPLETE" ]
+          },
+          "teams" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "ChangePasswordRequest" : {
         "type" : "object",
         "properties" : {
@@ -6716,6 +7776,33 @@
         "properties" : {
           "reason" : {
             "type" : "string"
+          }
+        }
+      },
+      "Command" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "captains" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "choice" : {
+            "type" : "string"
+          },
+          "manual" : {
+            "type" : "boolean"
+          },
+          "owners" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       },
@@ -6876,6 +7963,10 @@
           "enteredBy" : {
             "type" : "string"
           },
+          "fielderSquadMemberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "freeHit" : {
             "type" : "boolean"
           },
@@ -6905,6 +7996,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "strikerSquadMemberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "voided" : {
             "type" : "boolean"
           }
@@ -6925,6 +8020,36 @@
           "squadMemberId" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }
+      },
+      "FieldingLeaderView" : {
+        "type" : "object",
+        "properties" : {
+          "catches" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "caughtAndBowled" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "dismissals" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "photoUrl" : {
+            "type" : "string"
+          },
+          "playerName" : {
+            "type" : "string"
+          },
+          "stumpings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "teamName" : {
+            "type" : "string"
           }
         }
       },
@@ -7022,9 +8147,24 @@
           }
         }
       },
+      "Invitation" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "LeaderboardsView" : {
         "type" : "object",
         "properties" : {
+          "fielding" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FieldingLeaderView"
+            }
+          },
           "mostRuns" : {
             "type" : "array",
             "items" : {
@@ -7106,6 +8246,42 @@
           },
           "user" : {
             "$ref" : "#/components/schemas/Me"
+          }
+        }
+      },
+      "ManOfTheMatchRequest" : {
+        "type" : "object",
+        "properties" : {
+          "squadMemberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "ManualEntry" : {
+        "type" : "object",
+        "properties" : {
+          "captainId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "owner" : {
+            "type" : "string"
+          },
+          "teamId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "ManualRegistryRequest" : {
+        "type" : "object",
+        "properties" : {
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ManualEntry"
+            }
           }
         }
       },
@@ -7214,6 +8390,12 @@
       "MatchScoringView" : {
         "type" : "object",
         "properties" : {
+          "battingCard" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MatchBatterLine"
+            }
+          },
           "battingTeamId" : {
             "type" : "string",
             "format" : "uuid"
@@ -7222,11 +8404,21 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "bowlingCard" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MatchBowlerLine"
+            }
+          },
           "currentInnings" : {
             "type" : "string"
           },
           "freeHitPending" : {
             "type" : "boolean"
+          },
+          "manOfTheMatchOverrideId" : {
+            "type" : "string",
+            "format" : "uuid"
           },
           "matchId" : {
             "type" : "string",
@@ -7259,6 +8451,15 @@
           "target" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "topPerformer" : {
+            "$ref" : "#/components/schemas/TopPerformer"
+          },
+          "tossDecision" : {
+            "type" : "string"
+          },
+          "tossWonByTeamName" : {
+            "type" : "string"
           },
           "version" : {
             "type" : "integer",
@@ -7306,6 +8507,9 @@
           "id" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "manOfTheMatch" : {
+            "$ref" : "#/components/schemas/PublicManOfTheMatch"
           },
           "matchOrder" : {
             "type" : "integer",
@@ -7434,6 +8638,9 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "photoUrl" : {
+            "type" : "string"
+          },
           "playerName" : {
             "type" : "string"
           },
@@ -7520,6 +8727,53 @@
           "overs" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "OwnerStep" : {
+        "type" : "object",
+        "properties" : {
+          "owner" : {
+            "type" : "string"
+          },
+          "stage" : {
+            "type" : "string",
+            "enum" : [ "SETUP", "OWNER", "TEAM", "CAPTAIN", "REVEAL", "COMPLETE" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "OwnerView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "photoUrl" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Pick" : {
+        "type" : "object",
+        "properties" : {
+          "captain" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "owner" : {
+            "type" : "string"
+          },
+          "team" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },
@@ -7874,6 +9128,42 @@
           }
         }
       },
+      "PublicCaptainDraw" : {
+        "type" : "object",
+        "properties" : {
+          "current" : {
+            "$ref" : "#/components/schemas/PublicPick"
+          },
+          "manual" : {
+            "type" : "boolean"
+          },
+          "remainingCaptains" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "remainingOwners" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "remainingTeams" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "saved" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicPick"
+            }
+          },
+          "stage" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "PublicDeliveryView" : {
         "type" : "object",
         "properties" : {
@@ -7933,6 +9223,39 @@
             "items" : {
               "$ref" : "#/components/schemas/PublicMatchView"
             }
+          }
+        }
+      },
+      "PublicManOfTheMatch" : {
+        "type" : "object",
+        "properties" : {
+          "dots" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "manual" : {
+            "type" : "boolean"
+          },
+          "mvpPoints" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "photoUrl" : {
+            "type" : "string"
+          },
+          "playerName" : {
+            "type" : "string"
+          },
+          "runs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "teamName" : {
+            "type" : "string"
+          },
+          "wickets" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -8023,6 +9346,12 @@
           },
           "topPerformer" : {
             "$ref" : "#/components/schemas/TopPerformer"
+          },
+          "tossDecision" : {
+            "type" : "string"
+          },
+          "tossWonByTeamName" : {
+            "type" : "string"
           }
         }
       },
@@ -8066,6 +9395,9 @@
           "lineupSet" : {
             "type" : "boolean"
           },
+          "manOfTheMatch" : {
+            "$ref" : "#/components/schemas/PublicManOfTheMatch"
+          },
           "matchOrder" : {
             "type" : "integer",
             "format" : "int32"
@@ -8101,6 +9433,32 @@
           }
         }
       },
+      "PublicPick" : {
+        "type" : "object",
+        "properties" : {
+          "captainName" : {
+            "type" : "string"
+          },
+          "captainPhotoUrl" : {
+            "type" : "string"
+          },
+          "logoUrl" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : "string"
+          },
+          "ownerPhotoUrl" : {
+            "type" : "string"
+          },
+          "shortCode" : {
+            "type" : "string"
+          },
+          "teamName" : {
+            "type" : "string"
+          }
+        }
+      },
       "PublicSquadMemberView" : {
         "type" : "object",
         "properties" : {
@@ -8108,6 +9466,9 @@
             "type" : "string"
           },
           "name" : {
+            "type" : "string"
+          },
+          "photoUrl" : {
             "type" : "string"
           },
           "price" : {
@@ -8373,6 +9734,10 @@
           },
           "message" : {
             "type" : "string"
+          },
+          "statusToken" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },
@@ -8388,6 +9753,57 @@
           },
           "tournamentName" : {
             "type" : "string"
+          }
+        }
+      },
+      "RegistrationStatus" : {
+        "type" : "object",
+        "properties" : {
+          "approvedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "declaredBatting" : {
+            "type" : "boolean"
+          },
+          "declaredBowling" : {
+            "type" : "boolean"
+          },
+          "jerseySize" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "paymentVerifiedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "playerName" : {
+            "type" : "string"
+          },
+          "registrationFeeInr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "statusLabel" : {
+            "type" : "string"
+          },
+          "submittedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "RemoveAllApplicantsResult" : {
+        "type" : "object",
+        "properties" : {
+          "removedCount" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -8914,6 +10330,9 @@
           "name" : {
             "type" : "string"
           },
+          "photoUrl" : {
+            "type" : "string"
+          },
           "price" : {
             "type" : "integer",
             "format" : "int32"
@@ -9365,6 +10784,9 @@
           "name" : {
             "type" : "string"
           },
+          "ownerName" : {
+            "type" : "string"
+          },
           "shortCode" : {
             "type" : "string"
           }
@@ -9381,6 +10803,12 @@
             "type" : "string"
           },
           "name" : {
+            "type" : "string"
+          },
+          "ownerName" : {
+            "type" : "string"
+          },
+          "ownerPhotoUrl" : {
             "type" : "string"
           },
           "position" : {
@@ -9425,9 +10853,15 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "manual" : {
+            "type" : "boolean"
+          },
           "mvpPoints" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "photoUrl" : {
+            "type" : "string"
           },
           "playerName" : {
             "type" : "string"

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError, type Access, type MatchView, type TournamentDetail, type TournamentSummary } from '../../api';
@@ -6,6 +6,7 @@ import { copyText } from '../../shared/copyText';
 import { BrandMark, SignOutButton } from '../../shared/ui/components';
 import { useMe } from '../auth/useMe';
 import { useTournamentStream } from '../viewer/useTournamentStream';
+import { AdminTournamentReadOnly } from '../admin/AdminTournamentReadOnly';
 
 /** Header with the tournament switcher (S5) and section tabs. The URL carries the current tournament. */
 export function TournamentLayout() {
@@ -32,7 +33,15 @@ export function TournamentLayout() {
   const streamStatus = useTournamentStream(access.data?.viewerCode, tid);
   const reconnecting = streamStatus === 'reconnecting';
   const [copied, setCopied] = useState<'code' | 'reg' | null>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
   const section = location.pathname.split('/')[3] ?? 'setup';
+
+  useEffect(() => {
+    const active = sidebarRef.current?.querySelector('a.active') as HTMLElement | null;
+    if (active && typeof active.scrollIntoView === 'function') {
+      active.scrollIntoView({ inline: 'center', block: 'nearest' });
+    }
+  }, [section]);
 
   const allMatches = fixtures.data ?? [];
   const pendingApproval = allMatches.filter((m) => m.status === 'AWAITING_CONFIRMATION');
@@ -62,17 +71,21 @@ export function TournamentLayout() {
       <main className="page">
         <div className="empty-state">
           <h1>Tournament not found</h1>
-          <p><Link className="button secondary" to="/">Back to my tournaments</Link></p>
+          <p>
+            <Link className="button secondary" to={homePath}>
+              {isAdmin ? 'Back to Admin' : 'Back to my tournaments'}
+            </Link>
+          </p>
         </div>
       </main>
     );
   }
 
   return (
-    <div className={isAdmin ? 'organizer-shell admin-readonly' : 'organizer-shell'}>
+    <div className="organizer-shell">
       <header className="organizer-topbar">
         <div className="organizer-topbar-inner">
-            <Link to={homePath} aria-label={isAdmin ? 'BoliBazz Admin home' : 'BoliBazz Organizer home'}>
+            <Link to={homePath} aria-label={isAdmin ? 'BoliBuzz Admin home' : 'BoliBuzz Organizer home'}>
               <BrandMark subtitle={isAdmin ? 'Admin (read-only)' : 'Organizer'} />
             </Link>
           <div className="organizer-topbar-actions">
@@ -91,9 +104,9 @@ export function TournamentLayout() {
         </div>
       </header>
       <div className="organizer-body">
-        <aside className="organizer-sidebar" aria-label="Tournament navigation">
+        <aside ref={sidebarRef} className="organizer-sidebar" aria-label="Tournament navigation">
           <div className="sidebar-tournament">
-            <span className="sidebar-kicker">Current tournament</span>
+            <span className="sidebar-kicker">{isAdmin ? 'Inspecting tournament' : 'Current tournament'}</span>
             <strong>{current.data?.name ?? 'Loading…'}</strong>
             {current.data && (
               <span className={`status-pill ${stageBadge.tone}`}>
@@ -102,42 +115,71 @@ export function TournamentLayout() {
               </span>
             )}
           </div>
-          <div className="sidebar-group">
-            <span className="sidebar-label">Organize</span>
-            <NavLink to="setup">Overview &amp; setup</NavLink>
-            <NavLink to="teams">Teams</NavLink>
-            <NavLink to="applicants">Applicants</NavLink>
-            <NavLink to="access">Share &amp; access</NavLink>
-          </div>
-          <div className="sidebar-group">
-            <span className="sidebar-label">Run tournament</span>
-            <NavLink to="auction">Auction</NavLink>
-            <NavLink to="auction-history">Auction history</NavLink>
-            <NavLink to="squads">Squads</NavLink>
-            <NavLink to="fixtures">Fixtures</NavLink>
-            <NavLink to="standings">Standings</NavLink>
-            <NavLink to="leaderboards">Leaderboards</NavLink>
-          </div>
-          <div className="sidebar-group sidebar-group-last">
-            <span className="sidebar-label">More</span>
-            <NavLink to="exports">Exports</NavLink>
-          </div>
+          {isAdmin ? (
+            <>
+              <div className="sidebar-group">
+                <span className="sidebar-label">Inspect</span>
+                <NavLink to="setup">Settings &amp; rules</NavLink>
+                <NavLink to="teams">Teams</NavLink>
+                <NavLink to="applicants">Applicants</NavLink>
+                <NavLink to="auction">Auction</NavLink>
+                <NavLink to="squads">Squads</NavLink>
+                <NavLink to="fixtures">Fixtures</NavLink>
+              </div>
+              <div className="sidebar-group sidebar-group-last">
+                <span className="sidebar-label">Results &amp; exports</span>
+                <NavLink to="auction-history">Auction history</NavLink>
+                <NavLink to="standings">Standings</NavLink>
+                <NavLink to="leaderboards">Leaderboards</NavLink>
+                <NavLink to="exports">Exports</NavLink>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="sidebar-group">
+                <span className="sidebar-label">Organize</span>
+                <NavLink to="setup">Overview &amp; setup</NavLink>
+                <NavLink to="teams">Teams</NavLink>
+                <NavLink to="applicants">Applicants</NavLink>
+                <NavLink to="access">Share &amp; access</NavLink>
+              </div>
+              <div className="sidebar-group">
+                <span className="sidebar-label">Run tournament</span>
+                <NavLink to="auction">Auction</NavLink>
+                <NavLink to="auction-history">Auction history</NavLink>
+                <NavLink to="squads">Squads</NavLink>
+                <NavLink to="fixtures">Fixtures</NavLink>
+                <NavLink to="standings">Standings</NavLink>
+                <NavLink to="leaderboards">Leaderboards</NavLink>
+              </div>
+              <div className="sidebar-group sidebar-group-last">
+                <span className="sidebar-label">More</span>
+                <NavLink to="exports">Exports</NavLink>
+              </div>
+            </>
+          )}
         </aside>
         <main className="page organizer-page">
           <div className="organizer-page-header">
             <div>
-              <div className="eyebrow">{section === 'setup' ? 'Start here' : 'Tournament control'}</div>
+              <div className="eyebrow">{isAdmin ? 'Read-only admin view' : section === 'setup' ? 'Start here' : 'Tournament control'}</div>
               <h1>{current.data?.name ?? '…'}</h1>
             </div>
             <div className="organizer-quick-actions">
               {access.data && (
                 <>
-                  <button type="button" className="secondary sm" title="Copy Tournament / Viewer Code" onClick={() => copyQuick('code', access.data!.viewerCode)} style={{ fontFamily: "'JetBrains Mono', ui-monospace, monospace" }}>
-                    {copied === 'code' ? 'Code copied!' : `Code: ${access.data.viewerCode}`}
-                  </button>
-                  <button type="button" className="secondary sm" title="Copy Player Registration Link" onClick={() => copyQuick('reg', access.data!.registrationUrl)}>
-                    {copied === 'reg' ? 'Player link copied!' : 'Copy player link'}
-                  </button>
+                  {isAdmin ? (
+                    <span className="status-pill warn">Read-only</span>
+                  ) : (
+                    <>
+                      <button type="button" className="secondary sm" title="Copy Tournament / Viewer Code" onClick={() => copyQuick('code', access.data!.viewerCode)} style={{ fontFamily: "'JetBrains Mono', ui-monospace, monospace" }}>
+                        {copied === 'code' ? 'Code copied!' : `Code: ${access.data.viewerCode}`}
+                      </button>
+                      <button type="button" className="secondary sm" title="Copy Player Registration Link" onClick={() => copyQuick('reg', access.data!.registrationUrl)}>
+                        {copied === 'reg' ? 'Player link copied!' : 'Copy player link'}
+                      </button>
+                    </>
+                  )}
                   <a className="button secondary sm" href={`/v/${encodeURIComponent(access.data.viewerCode)}`} target="_blank" rel="noreferrer">Open viewer</a>
                   <span className={`status-pill ${reconnecting ? 'warn' : 'live'}`}><span className={`live-dot${reconnecting ? ' reconnecting' : ''}`} aria-hidden />{reconnecting ? 'Reconnecting…' : 'Live'}</span>
                 </>
@@ -147,14 +189,20 @@ export function TournamentLayout() {
           {pendingApproval.length > 0 && (
             <div className="alert warn" role="status" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem', marginBottom: '1rem' }}>
               <span>
-                <strong>{pendingApproval.length} match{pendingApproval.length === 1 ? '' : 'es'} awaiting your approval</strong> to become Official and update standings.
+                <strong>
+                  {pendingApproval.length} match{pendingApproval.length === 1 ? '' : 'es'} awaiting {isAdmin ? 'organizer' : 'your'} approval
+                </strong> to become Official and update standings.
               </span>
-              <Link className="button sm" to={`/t/${tid}/matches/${pendingApproval[0].id}/corrections`}>
-                Review &amp; confirm result →
-              </Link>
+              {!isAdmin && (
+                <Link className="button sm" to={`/t/${tid}/matches/${pendingApproval[0].id}/corrections`}>
+                  Review &amp; confirm result →
+                </Link>
+              )}
             </div>
           )}
-          <Outlet key={tid} />
+          {isAdmin && !['auction-history', 'standings', 'leaderboards', 'exports'].includes(section)
+            ? <AdminTournamentReadOnly key={`${tid}:${section}`} tid={tid!} section={section} viewerCode={access.data?.viewerCode} />
+            : <Outlet key={tid} />}
         </main>
       </div>
       <nav className="mobile-dock" aria-label="Quick organizer navigation">
@@ -163,7 +211,7 @@ export function TournamentLayout() {
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1.02 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
           </svg>
-          <span>Setup</span>
+          <span>{isAdmin ? 'Rules' : 'Setup'}</span>
         </NavLink>
         <NavLink to="applicants">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>

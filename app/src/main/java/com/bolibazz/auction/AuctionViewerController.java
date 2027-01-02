@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import com.bolibazz.shared.ImageResponses;
 import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -48,5 +49,12 @@ public class AuctionViewerController {
     @GetMapping("/auction/lot-photo")
     public ResponseEntity<byte[]> lotPhoto(@PathVariable String code, HttpServletRequest request) {
         return ImageResponses.of(guard.run(request, () -> service.lotPhoto(code)), CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic());
+    }
+
+    @GetMapping("/squads/members/{memberId}/photo")
+    public ResponseEntity<byte[]> memberPhoto(@PathVariable String code, @PathVariable UUID memberId,
+                                              HttpServletRequest request) {
+        return ImageResponses.of(guard.run(request, () -> service.memberPhoto(code, memberId)),
+                CacheControl.maxAge(Duration.ofDays(1)).cachePublic());
     }
 }

@@ -97,7 +97,7 @@ Example used throughout: **6 teams × 8 players = 48 places**, 5 overs per side.
 | BR-AUC-01 | The auction uses virtual points. The organizer enters every bid manually. | Brief §5 |
 | BR-AUC-02 | The approved role decides the player's auction set. The price group (or the default) decides their opening price and automatic-sale price. A group price overrides the default. | Brief §5 |
 | BR-AUC-03 | The opening bid must be at least the applicable base price. Each later bid must be at least the current highest bid plus the minimum increment. | Brief §5 |
-| BR-AUC-04 | A bid must fit the bidding team's purse, remaining squad places and role limits. | Brief §5 |
+| BR-AUC-04 | A bid must fit the bidding team's purse, remaining squad places, role limits, and the base-price category cap: each team may hold at most one active player from each `(role, base price)` combination. At auction start, any `(role, base price)` bucket with more players than teams is rejected with a clear error. | Brief §5, C-78 |
 | BR-AUC-05 | A bid is blocked if accepting it would make it impossible to place every remaining player (across all remaining sets, including pending Round 2 players) within all teams' purses, exact squad sizes and role minimums and maximums. Each remaining player is counted at their own applicable price (group or default). The block names the specific team, player or set, for example "Kings would have 900 points left but need 2 more players at 500 minimum each" or "Karan (Gold, 800) could then go to no team". | Brief §5, C-43 |
 | BR-AUC-06 | A team may spend its whole purse if the resulting allocation is still feasible. | Brief §5 (supersedes warning-only rule, S-02) |
 | BR-AUC-07 | When the organizer closes bidding on a player, the highest valid bidder wins. A player can be sold only once; a repeated or concurrent close or sale is rejected. | Brief §5, §11 |
@@ -175,11 +175,12 @@ Example used throughout: **6 teams × 8 players = 48 places**, 5 overs per side.
 | BR-SCO-11 | Wide on a free hit: run-out is the only dismissal allowed; the free hit carries forward. | Brief §9 |
 | BR-SCO-12 | Ends change at the end of every over (standard Laws). | C-14 |
 | BR-SCO-13 | Each delivery is saved exactly once; a retried submission never records a ball twice (assumption A-06). | Brief §11 |
-| BR-SCO-13a | The scoring UI retries a failed ball submission with backoff using an `Idempotency-Key`, and shows "not saved yet" until the retry succeeds or the scorer is told to check their connection. No offline local store or sync engine; A-06 (scorer needs a working connection) stands. | C-73 |
+| BR-SCO-13a | The scoring UI keeps a small client-side FIFO retry queue in `localStorage` (`offlineBallQueue.ts`) for unsent deliveries while offline, using each delivery's `Idempotency-Key` and chained `If-Match` version. While any delivery is queued, the UI clearly shows "not saved yet" and pauses further ball entries until synchronization completes; discarding the queue shows the unsaved count and requires explicit confirmation. Failed synchronization preserves queued deliveries. There is no full offline database or multi-device sync engine; A-06 (scorer normally has a working connection) stands. | C-73 |
 | BR-SCO-14 | Acceptance example: from 32/2 after 3.4 overs, a wide with 1 completed run and a run-out attempting the second gives 34/3 after 3.4 overs. | Brief §9 |
 | BR-SCO-15 | Each ball is submitted against the match's current ball number. A submission from an out-of-date screen (for example a second device) is rejected and the screen refreshes. | Brief §11, C-36 |
 | BR-SCO-16 | After a wicket, the scorer selects the incoming batter and who is on strike for the next ball. | C-14 |
 | BR-SCO-17 | **(Proposed – A-16)** Player figures follow standard practice: all wide runs and no-ball penalties are charged to the bowler; a wide isn't a ball faced; a no-ball is a ball faced; run-outs aren't credited to the bowler. | C-14, A-16 |
+| BR-SCO-18 | A legal catch dismisses the striker for zero delivery runs and credits the bowler. Record one catch for the selected fielding player, including when the bowler catches it. A stumping credits the selected keeper, who cannot be the bowler. Only the fielding lineup is eligible. Voided deliveries give no fielding credit. Historical dismissals without a recorded fielder remain unattributed. | BoliBuzz 2.0 §21 |
 
 ## 13. Super Overs (SO)
 
@@ -259,6 +260,7 @@ Example used throughout: **6 teams × 8 players = 48 places**, 5 overs per side.
 | BR-LDR-02 | They update every time a match result becomes Official, and are recalculated when a reopened result is re-approved. Results awaiting confirmation, returned or under correction don't change them. | C-48, C-09, C-20 |
 | BR-LDR-03 | They include league, playoff and knockout matches. Super Over deliveries and walkovers are excluded; deliveries actually bowled in an abandoned match count. | C-48, A-16 |
 | BR-LDR-04 | **(Proposed – P-18)** Most runs ties: higher strike rate, then fewer balls faced. Most wickets ties: lower economy, then fewer runs conceded. Equal MVP points share a rank. Top 5 shown, full list on tap; each row opens match-by-match figures. | P-18 |
+| BR-LDR-06 | The additional fielding table orders players by catches plus stumpings from the same official results. Caught and bowled contributes once. It does not affect MVP. | BoliBuzz 2.0 §21 |
 | BR-LDR-05 | **(Proposed – P-19)** MVP points *(config, locked at the first Official result)*: 1 per run scored, 12 per wicket credited to the bowler, 1 per dot ball bowled; fielding not counted. Each Official scorecard shows that match's top MVP scorer as "Top performer". | P-19 |
 
 ## 20. Qualification outlook (QUA)
@@ -281,3 +283,11 @@ Example used throughout: **6 teams × 8 players = 48 places**, 5 overs per side.
 | BR-GEN-01 | Where a cricket rule isn't defined here, follow ICC playing conditions, the MCC Laws of Cricket or common IPL practice, except where a confirmed box-cricket rule or owner decision says otherwise. | C-14 |
 | BR-GEN-02 | Every blocked action explains why and shows the next valid step. | Brief §11 |
 | BR-GEN-03 | Every financial, auction, scoring and result action records the actor, time, and before and after values. | Brief §10, §11 |
+
+## Captain allocation
+
+BR-DRAW-01. Before auction, each team can have one captain. The organizer can record physical slips or run a digital draw. Choose one unique owner name and one distinct approved, unassigned captain per available team. Owners can also be captains. Each selection removes one slip from its bowl. The final remaining trio goes directly to review. Closing an unfinished draw preserves saved assignments.
+
+BR-DRAW-02. Captains count in the approved player pool, squad size and approved role limits. Charge each team the default base price once per captain. Exclude captains from auction lots.
+
+BR-DRAW-03. Issuing a digital draw invitation authorizes its recipient to draw one slip for the currently selected owner. The invitation expires after five minutes or when the draw advances. It cannot approve the allocation or expose the remaining bowls.

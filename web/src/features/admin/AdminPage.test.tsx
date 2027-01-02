@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../test/testUtils';
@@ -18,7 +18,7 @@ describe('AdminPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders organizers, reset requests, and tournaments, and handles admin actions', async () => {
+  it('renders organizers, reset requests, and tournaments, and handles admin actions with custom dialogs', async () => {
     const organizers = [
       { id: 'u0', username: 'admin', displayName: 'Admin', platformAdmin: true, status: 'ACTIVE', tournaments: 0 },
       { id: 'u1', username: 'org1', displayName: 'Org One', platformAdmin: false, status: 'ACTIVE', tournaments: 2 },
@@ -29,6 +29,7 @@ describe('AdminPage', () => {
     ];
     const tournaments = [
       { id: 't1', name: 'Diwali Cup', ownerUsername: 'org1', stage: 'SETUP', status: 'ACTIVE', createdAt: '2026-12-20T10:00:00Z' },
+      { id: 't2', name: 'Summer League', ownerUsername: 'org2', stage: 'AUCTION', status: 'ACTIVE', createdAt: '2026-12-21T10:00:00Z' },
     ];
 
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
@@ -59,9 +60,6 @@ describe('AdminPage', () => {
       return new Response('{}', { status: 200 });
     });
 
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    vi.spyOn(window, 'prompt').mockReturnValueOnce('Diwali Cup').mockReturnValueOnce('cleanup');
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     Element.prototype.scrollIntoView = vi.fn();
 
     renderWithProviders(<AdminPage />);
@@ -69,27 +67,68 @@ describe('AdminPage', () => {
     expect((await screen.findAllByText('Org One')).length).toBeGreaterThan(0);
     expect(screen.getByText('Diwali Cup')).toBeInTheDocument();
 
+    // Filter organizers and tournaments
+    await userEvent.type(screen.getByLabelText('Search organizers'), 'org2');
+    expect(screen.queryByText('Admin')).not.toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText('Search organizers'));
+
+    await userEvent.type(screen.getByLabelText('Search tournaments'), 'Summer');
+    expect(screen.queryByText('Diwali Cup')).not.toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText('Search tournaments'));
+
+    // Filter organizers by status pills
+    const organizersSection = document.getElementById('organizers')!;
+    await userEvent.click(within(organizersSection).getByRole('button', { name: 'Disabled' }));
+    expect(within(organizersSection).queryByText('Org One')).not.toBeInTheDocument();
+    expect(within(organizersSection).getByText('Org Two')).toBeInTheDocument();
+    await userEvent.click(within(organizersSection).getByRole('button', { name: 'All' }));
+
     // Generate reset link from request
     await userEvent.click(screen.getByRole('button', { name: 'Generate reset link' }));
     expect(await screen.findByRole('dialog', { name: 'Reset link' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByText('Reset link generated for @org1.')).toBeInTheDocument();
 
-    // Disable & enable & reset password
+    // Disable (custom confirm modal) & enable
     await userEvent.click(screen.getByRole('button', { name: 'Disable' }));
+    const disableDialog = await screen.findByRole('dialog', { name: 'Disable organizer?' });
+    await userEvent.click(within(disableDialog).getByRole('button', { name: 'Disable' }));
+    expect(await screen.findByText('Disabled @org1.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Enable' }));
+    expect(await screen.findByText('Enabled @org2.')).toBeInTheDocument();
+
+    // Reset password (custom confirm modal)
     await userEvent.click(screen.getAllByRole('button', { name: 'Reset password' })[0]);
+    const resetDialog = await screen.findByRole('dialog', { name: 'Reset organizer password?' });
+    await userEvent.click(within(resetDialog).getByRole('button', { name: 'Reset password' }));
+    expect(await screen.findByRole('dialog', { name: 'Reset link' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    // Dismiss reset request (custom confirm modal)
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    const dismissDialog = await screen.findByRole('dialog', { name: 'Dismiss reset request?' });
+    await userEvent.click(within(dismissDialog).getByRole('button', { name: 'Dismiss' }));
 
-    // Create organizer
-    await userEvent.type(screen.getByLabelText('Username'), 'org3');
-    await userEvent.type(screen.getByLabelText('Name'), 'Org Three');
-    await userEvent.type(screen.getByLabelText('Phone (private, optional)'), '9999999999');
-    await userEvent.click(screen.getByRole('button', { name: 'Create organizer & get setup link' }));
+    // Create organizer via modal
+    await userEvent.click(screen.getByRole('button', { name: 'Add organizer' }));
+    const addDialog = await screen.findByRole('dialog', { name: 'Add an organizer' });
+    await userEvent.type(within(addDialog).getByLabelText('Username'), 'org3');
+    await userEvent.type(within(addDialog).getByLabelText('Name'), 'Org Three');
+    await userEvent.type(within(addDialog).getByLabelText('Phone (private, optional)'), '9999999999');
+    await userEvent.click(within(addDialog).getByRole('button', { name: 'Create organizer & get setup link' }));
     expect(await screen.findByRole('dialog', { name: 'Setup link' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
 
-    // Permanent delete tournament
-    await userEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
-    await waitFor(() => expect(alertSpy).toHaveBeenCalledWith(expect.stringContaining('exp.zip')));
+    // Permanent delete tournament (custom modal + result modal)
+    await userEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0]);
+    const deleteDialog = await screen.findByRole('dialog', { name: 'Delete Diwali Cup' });
+    await userEvent.type(within(deleteDialog).getByLabelText(/to confirm/i), 'Diwali Cup');
+    await userEvent.type(within(deleteDialog).getByLabelText(/Reason/i), 'cleanup');
+    await userEvent.click(within(deleteDialog).getByRole('button', { name: 'Delete permanently' }));
+    const resultDialog = await screen.findByRole('dialog', { name: 'Tournament deleted' });
+    expect(within(resultDialog).getByText('exp.zip')).toBeInTheDocument();
+    expect(within(resultDialog).getByText('bak.sql')).toBeInTheDocument();
+    await userEvent.click(within(resultDialog).getByRole('button', { name: 'Done' }));
   });
 
   it('shows empty and error states', async () => {

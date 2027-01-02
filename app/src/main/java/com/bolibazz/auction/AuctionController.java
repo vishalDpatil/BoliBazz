@@ -38,8 +38,12 @@ public class AuctionController {
     @PostMapping("/next")
     public AuctionStateView next(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid,
                                  @RequestHeader("If-Match") String ifMatch,
-                                 @RequestHeader("Idempotency-Key") String idempotencyKey) {
-        return service.next(user, tid, RequestHeaders.parseVersion(ifMatch), RequestHeaders.parseIdempotencyKey(idempotencyKey));
+                                 @RequestHeader("Idempotency-Key") String idempotencyKey,
+                                 @RequestBody(required = false) AuctionNextRequest body) {
+        String role = body == null ? null : body.role();
+        Integer basePrice = body == null ? null : body.basePrice();
+        return service.next(user, tid, RequestHeaders.parseVersion(ifMatch),
+                RequestHeaders.parseIdempotencyKey(idempotencyKey), role, basePrice);
     }
 
     @PostMapping("/lots/{lotId}/bids")
@@ -82,6 +86,18 @@ public class AuctionController {
             throw ApiException.unprocessable("TEAM_REQUIRED", "A team is required.");
         }
         return topUps.activate(user, tid, body.teamId(), RequestHeaders.parseVersion(ifMatch), RequestHeaders.parseIdempotencyKey(idempotencyKey));
+    }
+
+    @PostMapping("/pause")
+    public AuctionStateView pause(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid,
+                                  @RequestHeader("If-Match") String ifMatch) {
+        return service.pause(user, tid, RequestHeaders.parseVersion(ifMatch));
+    }
+
+    @PostMapping("/resume")
+    public AuctionStateView resume(@AuthenticationPrincipal SessionUser user, @PathVariable UUID tid,
+                                   @RequestHeader("If-Match") String ifMatch) {
+        return service.resume(user, tid, RequestHeaders.parseVersion(ifMatch));
     }
 
     @PostMapping("/reset")

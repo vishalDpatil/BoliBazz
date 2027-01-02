@@ -37,13 +37,15 @@ public final class DeliveryOutcome {
                     // BR-SCO-03: ordinary legal ball, wicket credited to the bowler.
                     : new Derived(true, 0, 0, 0, false, true, true, false);
             case NO_BALL -> {
-                // BR-SCO-04/05: 1 penalty run always, 0 legal balls, only a run-out can dismiss.
-                // BR-SCO-02a: completed runs go to the batter in addition to the penalty.
+                // BR-SCO-04/05 + custom BoliBazz rule: 1 penalty run always, 0 legal balls.
+                // Both RUN_OUT and STUMPED are permitted on a no-ball.
                 boolean wicket = dismissalType != null;
-                if (wicket && !"RUN_OUT".equals(dismissalType)) {
-                    throw new IllegalArgumentException("A no-ball can only be dismissed by a run-out.");
+                if (wicket && !"RUN_OUT".equals(dismissalType) && !"STUMPED".equals(dismissalType)) {
+                    throw new IllegalArgumentException("A no-ball can only be dismissed by a run-out or a stumping.");
                 }
-                yield new Derived(false, 1 + r, r, 1, r % 2 == 1, wicket, false, true);
+                boolean isStumped = "STUMPED".equals(dismissalType);
+                int scored = isStumped ? 0 : r;
+                yield new Derived(false, 1 + scored, scored, 1, !isStumped && scored % 2 == 1, wicket, isStumped, true);
             }
             case WIDE -> {
                 // BR-SCO-08: 1 penalty run, 0 legal balls, completed runs added as wide extras.
@@ -67,8 +69,8 @@ public final class DeliveryOutcome {
                     throw new IllegalArgumentException("Choose a valid dismissal type.");
                 }
                 if (!"BOWLED".equals(dismissalType) && !"STUMPED".equals(dismissalType)
-                        && !"RUN_OUT".equals(dismissalType) && !"BOX_OUT".equals(dismissalType)) {
-                    throw new IllegalArgumentException("Choose a valid dismissal type (Bowled, Stumped, Run out, or Box out).");
+                        && !"CAUGHT".equals(dismissalType) && !"RUN_OUT".equals(dismissalType) && !"BOX_OUT".equals(dismissalType)) {
+                    throw new IllegalArgumentException("Choose a valid dismissal type (Bowled, Caught, Stumped, Run out, or Box out).");
                 }
                 if (freeHitActive && !"RUN_OUT".equals(dismissalType)) {
                     throw new IllegalArgumentException("On a free hit, only a run-out is allowed.");

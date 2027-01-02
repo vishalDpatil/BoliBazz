@@ -152,6 +152,11 @@ public class AuctionService {
             throw ApiException.unprocessable("POOL_NOT_FULL",
                     "The pool must be exactly " + limits.requiredPool() + " approved players to start (currently " + counts.total() + ").");
         }
+        auctions.requireDrawClosed(tid);
+        // Include pre-auction captain debits in feasibility. A failed check rolls back the credits.
+        for (TeamRow team : teams.list(tid)) {
+            purseEntries.insert(Ids.newId(), tid, team.id(), "START", rules.purse(), null, null);
+        }
         AuctionState initial = stateBuilder.build(tid, rules);
         Feasibility feasibility = AllocationSolver.check(initial);
         if (!feasibility.ok()) {
@@ -160,11 +165,42 @@ public class AuctionService {
         }
         tournaments.markAuctionStarted(tid); // C-38: locks the auction-settings fields (LockPolicy.AUCTION_FIELDS)
         auctions.insert(tid);
-        for (TeamRow team : teams.list(tid)) {
-            purseEntries.insert(Ids.newId(), tid, team.id(), "START", rules.purse(), null, null);
-        }
         writeEvent(tid, "AUCTION_STARTED", 1, null, null, null, null, null, null, true, Audit.Actor.ORGANIZER, user.id(), null);
         audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "AUCTION_STARTED", "auction", tid, null, null);
+        return view(auctions.find(tid).orElseThrow());
+    }
+
+    // ================================================================== pause / resume
+
+    @Transactional
+    public AuctionStateView pause(SessionUser user, UUID tid, int ifMatchVersion) {
+        Gate g = gate(user, tid, null, ifMatchVersion);
+        if ("FINISHED".equals(g.auction().status())) {
+            throw ApiException.unprocessable("AUCTION_FINISHED", "The auction has finished.");
+        }
+        if ("PAUSED".equals(g.auction().status())) {
+            return view(g.auction());
+        }
+        auctions.pause(tid);
+        writeEvent(tid, "AUCTION_PAUSED", g.auction().round(), g.auction().currentLotId(), null, null, null, null,
+                "Auction paused.", true, Audit.Actor.ORGANIZER, user.id(), null);
+        audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "AUCTION_PAUSED", "auction", tid, null, null);
+        return view(auctions.find(tid).orElseThrow());
+    }
+
+    @Transactional
+    public AuctionStateView resume(SessionUser user, UUID tid, int ifMatchVersion) {
+        Gate g = gate(user, tid, null, ifMatchVersion);
+        if ("FINISHED".equals(g.auction().status())) {
+            throw ApiException.unprocessable("AUCTION_FINISHED", "The auction has finished.");
+        }
+        if ("RUNNING".equals(g.auction().status())) {
+            return view(g.auction());
+        }
+        auctions.resume(tid);
+        writeEvent(tid, "AUCTION_RESUMED", g.auction().round(), g.auction().currentLotId(), null, null, null, null,
+                "Auction resumed.", true, Audit.Actor.ORGANIZER, user.id(), null);
+        audit.record(tid, Audit.Actor.ORGANIZER, user.id(), "AUCTION_RESUMED", "auction", tid, null, null);
         return view(auctions.find(tid).orElseThrow());
     }
 
@@ -199,6 +235,12 @@ public class AuctionService {
 
     @Transactional
     public AuctionStateView next(SessionUser user, UUID tid, int ifMatchVersion, UUID idempotencyKey) {
+        return next(user, tid, ifMatchVersion, idempotencyKey, null, null);
+    }
+
+    @Transactional
+    public AuctionStateView next(SessionUser user, UUID tid, int ifMatchVersion, UUID idempotencyKey,
+                                 String requestedRole, Integer requestedBasePrice) {
         Gate g = gate(user, tid, idempotencyKey, ifMatchVersion);
         if (g.alreadyDone()) {
             return view(g.auction());
@@ -209,14 +251,90 @@ public class AuctionService {
         if ("FINISHED".equals(g.auction().status())) {
             throw ApiException.unprocessable("AUCTION_FINISHED", "The auction has finished.");
         }
+        if ("PAUSED".equals(g.auction().status())) {
+            throw ApiException.unprocessable("AUCTION_PAUSED", "The auction is paused. Resume it to continue.");
+        }
         Rules rules = currentRules(tid);
         int round = g.auction().round();
         List<Remaining> pool = stateBuilder.poolForRound(tid, round, rules);
 
+        // Optional organizer-selected category & base price filter: draw strictly from that group only.
+        if ((requestedRole != null && !requestedRole.isBlank()) || requestedBasePrice != null) {
+            String roleFilter = requestedRole == null || requestedRole.isBlank() ? null : requestedRole.trim().toUpperCase();
+            List<Remaining> filtered = pool.stream()
+                    .filter(p -> (roleFilter == null || p.role().name().equals(roleFilter))
+                            && (requestedBasePrice == null || p.price() == requestedBasePrice))
+                    .toList();
+            if (!filtered.isEmpty()) {
+                String nextRoleName = roleFilter != null ? roleFilter : filtered.get(0).role().name();
+                selectRoleIfChanged(tid, round, g.auction(), nextRoleName, user.id());
+                drawPlayer(tid, round, filtered, idempotencyKey);
+                return view(auctions.find(tid).orElseThrow());
+            }
+            // No fresh players left in this group: restart UNSOLD players from the same group only.
+            List<LotRow> unsoldInGroup = lots.listByStatus(tid, "UNSOLD").stream()
+                    .filter(l -> l.round() == round
+                            && (roleFilter == null || l.role().equals(roleFilter))
+                            && (requestedBasePrice == null || l.openingPrice() == requestedBasePrice))
+                    .toList();
+            if (!unsoldInGroup.isEmpty()) {
+                String nextRoleName = roleFilter != null ? roleFilter : unsoldInGroup.get(0).role();
+                selectRoleIfChanged(tid, round, g.auction(), nextRoleName, user.id());
+                reopenUnsoldPlayer(tid, round, unsoldInGroup, idempotencyKey);
+                return view(auctions.find(tid).orElseThrow());
+            }
+            throw ApiException.unprocessable("POOL_GROUP_EMPTY",
+                    "All players in the selected category and base price are already sold.");
+        }
+
         if (g.auction().currentRole() != null) {
-            List<Remaining> inSet = pool.stream().filter(p -> p.role().name().equals(g.auction().currentRole())).toList();
+            String activeRole = g.auction().currentRole();
+            List<Remaining> inSet = pool.stream().filter(p -> p.role().name().equals(activeRole)).toList();
+            List<LotRow> roundLots = lots.listByRound(tid, round);
+            Integer activePrice = null;
+            for (int i = roundLots.size() - 1; i >= 0; i--) {
+                LotRow l = roundLots.get(i);
+                if (activeRole.equals(l.role())) {
+                    activePrice = l.openingPrice();
+                    break;
+                }
+            }
+            // 1) Stay in the active (role + basePrice) group until all fresh players are drawn.
+            if (activePrice != null) {
+                int priceToMatch = activePrice;
+                List<Remaining> freshInGroup = inSet.stream().filter(p -> p.price() == priceToMatch).toList();
+                if (!freshInGroup.isEmpty()) {
+                    drawPlayer(tid, round, freshInGroup, idempotencyKey);
+                    return view(auctions.find(tid).orElseThrow());
+                }
+                // 2) Restart UNSOLD players from this same (role + basePrice) group before moving to the next group.
+                List<LotRow> unsoldInGroup = roundLots.stream()
+                        .filter(l -> activeRole.equals(l.role())
+                                && l.openingPrice() == priceToMatch
+                                && "UNSOLD".equals(l.status()))
+                        .toList();
+                if (!unsoldInGroup.isEmpty()) {
+                    reopenUnsoldPlayer(tid, round, unsoldInGroup, idempotencyKey);
+                    return view(auctions.find(tid).orElseThrow());
+                }
+            }
+            // 3) Current (role + basePrice) group is fully sold: move to the next lowest basePrice in the same role.
             if (!inSet.isEmpty()) {
-                drawPlayer(tid, round, inSet, idempotencyKey);
+                int nextPrice = inSet.stream().mapToInt(Remaining::price).min().orElseThrow();
+                List<Remaining> nextGroup = inSet.stream().filter(p -> p.price() == nextPrice).toList();
+                drawPlayer(tid, round, nextGroup, idempotencyKey);
+                return view(auctions.find(tid).orElseThrow());
+            }
+            // 4) No fresh players left in this role, but check if any UNSOLD lots remain in this role before switching roles.
+            List<LotRow> unsoldInRole = roundLots.stream()
+                    .filter(l -> activeRole.equals(l.role()) && "UNSOLD".equals(l.status()))
+                    .toList();
+            if (!unsoldInRole.isEmpty()) {
+                int nextPrice = unsoldInRole.stream().mapToInt(LotRow::openingPrice).min().orElseThrow();
+                List<LotRow> nextUnsoldGroup = unsoldInRole.stream()
+                        .filter(l -> l.openingPrice() == nextPrice)
+                        .toList();
+                reopenUnsoldPlayer(tid, round, nextUnsoldGroup, idempotencyKey);
                 return view(auctions.find(tid).orElseThrow());
             }
         }
@@ -273,6 +391,18 @@ public class AuctionService {
         return view(auctions.find(tid).orElseThrow());
     }
 
+    private void selectRoleIfChanged(UUID tid, int round, AuctionRow auction, String nextRoleName, UUID userId) {
+        if (!nextRoleName.equals(auction.currentRole())) {
+            List<String> newOrder = new ArrayList<>(auction.setOrder());
+            if (!newOrder.contains(nextRoleName)) {
+                newOrder.add(nextRoleName);
+            }
+            auctions.setOrder(tid, newOrder, nextRoleName);
+            writeEvent(tid, "SET_DRAWN", round, null, null, null, null, null, nextRoleName + " selected.", true,
+                    Audit.Actor.ORGANIZER, userId, null);
+        }
+    }
+
     private void drawPlayer(UUID tid, int round, List<Remaining> inSet, UUID idempotencyKey) {
         Remaining chosen = AuctionDraw.nextPlayer(inSet, rng);
         int seq = lots.maxDrawSeq(tid, round) + 1;
@@ -283,6 +413,15 @@ public class AuctionService {
                 Audit.Actor.SYSTEM, null, idempotencyKey);
     }
 
+    private void reopenUnsoldPlayer(UUID tid, int round, List<LotRow> unsoldInGroup, UUID idempotencyKey) {
+        LotRow chosen = unsoldInGroup.get(rng.nextInt(unsoldInGroup.size()));
+        int seq = lots.maxDrawSeq(tid, round) + 1;
+        lots.reopen(tid, chosen.id(), seq);
+        auctions.openLot(tid, chosen.id());
+        writeEvent(tid, "PLAYER_DRAWN", round, chosen.id(), chosen.applicantId(), null, chosen.openingPrice(), null,
+                "Unsold player restarted from the same group.", true, Audit.Actor.SYSTEM, null, idempotencyKey);
+    }
+
     // ================================================================== bid
 
     @Transactional
@@ -291,6 +430,9 @@ public class AuctionService {
         Gate g = gate(user, tid, idempotencyKey, ifMatchVersion);
         if (g.alreadyDone()) {
             return new AuctionBidResult(false, null, view(g.auction()));
+        }
+        if ("PAUSED".equals(g.auction().status())) {
+            throw ApiException.unprocessable("AUCTION_PAUSED", "The auction is paused. Resume it to continue.");
         }
         LotRow lot = lots.findForUpdate(tid, lotId).orElseThrow(AuctionService::lotNotFound);
         if (!"OPEN".equals(lot.status()) || !lot.id().equals(g.auction().currentLotId())) {
@@ -304,7 +446,7 @@ public class AuctionService {
         Integer highest = bids.highestActive(tid, lotId).map(BidRow::amount).orElse(null);
 
         Optional<Violation> violation = BidRules.minimum(amount, lot.openingPrice(), highest, rules.minIncrement())
-                .or(() -> BidRules.teamFit(teamState, role, amount, state.limits()));
+                .or(() -> BidRules.teamFit(teamState, role, lot.openingPrice(), amount, state.limits()));
         if (violation.isEmpty()) {
             Feasibility f = AllocationSolver.checkAssignment(state, lot.applicantId(), teamId, amount);
             if (!f.ok()) {
@@ -333,6 +475,9 @@ public class AuctionService {
     @Transactional
     public AuctionStateView undoLastBid(SessionUser user, UUID tid, UUID lotId, int ifMatchVersion) {
         Gate g = gate(user, tid, null, ifMatchVersion);
+        if ("PAUSED".equals(g.auction().status())) {
+            throw ApiException.unprocessable("AUCTION_PAUSED", "The auction is paused. Resume it to continue.");
+        }
         LotRow lot = lots.findForUpdate(tid, lotId).orElseThrow(AuctionService::lotNotFound);
         if (!"OPEN".equals(lot.status())) {
             throw ApiException.unprocessable("LOT_CLOSED", "This player's lot is closed.");
@@ -354,6 +499,9 @@ public class AuctionService {
         Gate g = gate(user, tid, idempotencyKey, ifMatchVersion);
         if (g.alreadyDone()) {
             return new AuctionCloseResult(view(g.auction()), List.of());
+        }
+        if ("PAUSED".equals(g.auction().status())) {
+            throw ApiException.unprocessable("AUCTION_PAUSED", "The auction is paused. Resume it to continue.");
         }
         LotRow lot = lots.findForUpdate(tid, lotId).orElseThrow(AuctionService::lotNotFound);
         if (!"OPEN".equals(lot.status()) || !lot.id().equals(g.auction().currentLotId())) {
@@ -497,6 +645,7 @@ public class AuctionService {
 
         AuctionLotView lotView = null;
         Role openRole = null;
+        Integer openBasePrice = null;
         Integer openNextValid = null;
         UUID openApplicantId = null;
         if (a.currentLotId() != null) {
@@ -518,11 +667,13 @@ public class AuctionService {
             lotView = new AuctionLotView(lot.id(), lot.applicantId(), applicant.name(), photoUrl, lot.role(),
                     lot.priceGroupName(), lot.openingPrice(), highestView, bidViews, nextValid);
             openRole = Role.valueOf(lot.role());
+            openBasePrice = lot.openingPrice();
             openNextValid = nextValid;
             openApplicantId = lot.applicantId();
         }
 
         Role finalOpenRole = openRole;
+        Integer finalOpenBasePrice = openBasePrice;
         Integer finalOpenNextValid = openNextValid;
         UUID finalOpenApplicantId = openApplicantId;
         List<AuctionTeamView> teamViews = teams.list(tid).stream().map(t -> {
@@ -537,8 +688,8 @@ public class AuctionService {
             // BR-AUC-04/AC-AUC-05: same rule and precedence the bid endpoint enforces, so the "Tap a team"
             // screen's disabled reasons never disagree with what an actual tap would do.
             Violation blocked = null;
-            if (ts != null && finalOpenRole != null && finalOpenNextValid != null) {
-                blocked = BidRules.teamFit(ts, finalOpenRole, finalOpenNextValid, limits).orElse(null);
+            if (ts != null && finalOpenRole != null && finalOpenBasePrice != null && finalOpenNextValid != null) {
+                blocked = BidRules.teamFit(ts, finalOpenRole, finalOpenBasePrice, finalOpenNextValid, limits).orElse(null);
                 if (blocked == null && finalOpenApplicantId != null) {
                     Feasibility f = AllocationSolver.checkAssignment(state, finalOpenApplicantId, t.id(), finalOpenNextValid);
                     if (!f.ok()) {
@@ -564,7 +715,21 @@ public class AuctionService {
         }
 
         AuctionTopupsView topupsView = new AuctionTopupsView(a.topupsUsed(), rules.topupMax(), rules.topupPoints());
-        return new AuctionStateView(a.status(), a.round(), a.currentRole(), setProgress, lotView, teamViews, topupsView, a.version());
+        Set<UUID> remainingIds = state.remaining().stream().map(Remaining::applicantId).collect(Collectors.toSet());
+        List<UUID> unsoldApplicantIds = new ArrayList<>();
+        Set<UUID> seenUnsold = new java.util.LinkedHashSet<>();
+        for (LotRow l : lots.listByStatus(tid, "UNSOLD")) {
+            if (remainingIds.contains(l.applicantId()) && seenUnsold.add(l.applicantId())) {
+                unsoldApplicantIds.add(l.applicantId());
+            }
+        }
+        for (LotRow l : lots.listByStatus(tid, "PENDING")) {
+            if (remainingIds.contains(l.applicantId()) && seenUnsold.add(l.applicantId())) {
+                unsoldApplicantIds.add(l.applicantId());
+            }
+        }
+        return new AuctionStateView(a.status(), a.round(), a.currentRole(), setProgress, lotView, teamViews, topupsView,
+                a.version(), unsoldApplicantIds);
     }
 
     private long applicantsAlreadyDrawnThisRoundOfRole(UUID tid, int round, Role role) {

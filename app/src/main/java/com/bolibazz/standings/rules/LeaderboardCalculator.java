@@ -25,7 +25,10 @@ public final class LeaderboardCalculator {
         }
     }
 
-    public record PlayerIdentity(UUID squadMemberId, String name, UUID teamId, String teamName) {
+    public record PlayerIdentity(UUID squadMemberId, String name, UUID teamId, String teamName, String photoUrl) {
+        public PlayerIdentity(UUID squadMemberId, String name, UUID teamId, String teamName) {
+            this(squadMemberId, name, teamId, teamName, null);
+        }
     }
 
     public record MatchBallInput(
@@ -72,8 +75,15 @@ public final class LeaderboardCalculator {
             int fours,
             int runningFours,
             double strikeRate,
-            List<PlayerMatchLine> matchLines
+            List<PlayerMatchLine> matchLines,
+            String photoUrl
     ) {
+        public BattingLeaderRow(int rank, UUID squadMemberId, String playerName, UUID teamId, String teamName,
+                                int matches, int runs, int ballsFaced, int ones, int twos, int fours,
+                                int runningFours, double strikeRate, List<PlayerMatchLine> matchLines) {
+            this(rank, squadMemberId, playerName, teamId, teamName, matches, runs, ballsFaced, ones, twos,
+                    fours, runningFours, strikeRate, matchLines, null);
+        }
     }
 
     public record BowlingLeaderRow(
@@ -90,8 +100,15 @@ public final class LeaderboardCalculator {
             int wides,
             int noBalls,
             double economy,
-            List<PlayerMatchLine> matchLines
+            List<PlayerMatchLine> matchLines,
+            String photoUrl
     ) {
+        public BowlingLeaderRow(int rank, UUID squadMemberId, String playerName, UUID teamId, String teamName,
+                                int matches, int wickets, int legalBalls, int runsConceded, int dots,
+                                int wides, int noBalls, double economy, List<PlayerMatchLine> matchLines) {
+            this(rank, squadMemberId, playerName, teamId, teamName, matches, wickets, legalBalls, runsConceded,
+                    dots, wides, noBalls, economy, matchLines, null);
+        }
     }
 
     public record MvpLeaderRow(
@@ -105,12 +122,28 @@ public final class LeaderboardCalculator {
             int runs,
             int wickets,
             int dots,
-            List<PlayerMatchLine> matchLines
+            List<PlayerMatchLine> matchLines,
+            String photoUrl
     ) {
+        public MvpLeaderRow(int rank, UUID squadMemberId, String playerName, UUID teamId, String teamName,
+                            int matches, int mvpPoints, int runs, int wickets, int dots,
+                            List<PlayerMatchLine> matchLines) {
+            this(rank, squadMemberId, playerName, teamId, teamName, matches, mvpPoints, runs, wickets, dots,
+                    matchLines, null);
+        }
     }
 
     public record TopPerformer(UUID squadMemberId, String playerName, UUID teamId, String teamName,
-                               int mvpPoints, int runs, int wickets, int dots) {
+                               int mvpPoints, int runs, int wickets, int dots, boolean manual, String photoUrl) {
+        public TopPerformer(UUID squadMemberId, String playerName, UUID teamId, String teamName,
+                            int mvpPoints, int runs, int wickets, int dots, boolean manual) {
+            this(squadMemberId, playerName, teamId, teamName, mvpPoints, runs, wickets, dots, manual, null);
+        }
+
+        public TopPerformer(UUID squadMemberId, String playerName, UUID teamId, String teamName,
+                            int mvpPoints, int runs, int wickets, int dots) {
+            this(squadMemberId, playerName, teamId, teamName, mvpPoints, runs, wickets, dots, false, null);
+        }
     }
 
     public record MatchPlayerCards(
@@ -182,16 +215,16 @@ public final class LeaderboardCalculator {
 
             if (runs > 0 || balls > 0) {
                 batting.add(new BattingLeaderRow(0, pid, id.name(), id.teamId(), id.teamName(),
-                        lines.size(), runs, balls, ones, twos, fours, runningFours, sr, lines));
+                        lines.size(), runs, balls, ones, twos, fours, runningFours, sr, lines, id.photoUrl()));
             }
             if (wickets > 0 || bowledBalls > 0 || wides > 0 || noBalls > 0) {
                 bowling.add(new BowlingLeaderRow(0, pid, id.name(), id.teamId(), id.teamName(),
                         lines.size(), wickets, bowledBalls, conceded, dots, wides, noBalls,
-                        bowledBalls == 0 ? 0.0 : econ, lines));
+                        bowledBalls == 0 ? 0.0 : econ, lines, id.photoUrl()));
             }
             if (mvpPts > 0 || runs > 0 || wickets > 0 || dots > 0) {
                 mvp.add(new MvpLeaderRow(0, pid, id.name(), id.teamId(), id.teamName(),
-                        lines.size(), mvpPts, runs, wickets, dots, lines));
+                        lines.size(), mvpPts, runs, wickets, dots, lines, id.photoUrl()));
             }
         }
 
@@ -204,7 +237,8 @@ public final class LeaderboardCalculator {
         for (int i = 0; i < batting.size(); i++) {
             BattingLeaderRow r = batting.get(i);
             rankedBatting.add(new BattingLeaderRow(i + 1, r.squadMemberId(), r.playerName(), r.teamId(),
-                    r.teamName(), r.matches(), r.runs(), r.ballsFaced(), r.ones(), r.twos(), r.fours(), r.runningFours(), r.strikeRate(), r.matchLines()));
+                    r.teamName(), r.matches(), r.runs(), r.ballsFaced(), r.ones(), r.twos(), r.fours(),
+                    r.runningFours(), r.strikeRate(), r.matchLines(), r.photoUrl()));
         }
 
         // P-18: Most wickets ties -> lower economy (among bowlers who bowled legal balls), then fewer runs conceded.
@@ -217,7 +251,7 @@ public final class LeaderboardCalculator {
             BowlingLeaderRow r = bowling.get(i);
             rankedBowling.add(new BowlingLeaderRow(i + 1, r.squadMemberId(), r.playerName(), r.teamId(),
                     r.teamName(), r.matches(), r.wickets(), r.legalBalls(), r.runsConceded(), r.dots(),
-                    r.wides(), r.noBalls(), r.economy(), r.matchLines()));
+                    r.wides(), r.noBalls(), r.economy(), r.matchLines(), r.photoUrl()));
         }
 
         // P-18: Equal MVP points share a rank (1, 1, 3, ...).
@@ -231,7 +265,8 @@ public final class LeaderboardCalculator {
             }
             MvpLeaderRow r = mvp.get(i);
             rankedMvp.add(new MvpLeaderRow(currentRank, r.squadMemberId(), r.playerName(), r.teamId(),
-                    r.teamName(), r.matches(), r.mvpPoints(), r.runs(), r.wickets(), r.dots(), r.matchLines()));
+                    r.teamName(), r.matches(), r.mvpPoints(), r.runs(), r.wickets(), r.dots(), r.matchLines(),
+                    r.photoUrl()));
         }
 
         return new Leaderboards(rankedBatting, rankedBowling, rankedMvp);
@@ -243,6 +278,16 @@ public final class LeaderboardCalculator {
             Map<UUID, PlayerIdentity> players,
             MvpConfig mvpConfig,
             boolean includeTopPerformer) {
+        return matchCards(mainInningsDeliveries, players, mvpConfig, includeTopPerformer, null);
+    }
+
+    /** Full batting/bowling card + Man of the Match (auto MVP or explicit organizer override, C-79). */
+    public static MatchPlayerCards matchCards(
+            List<Ball> mainInningsDeliveries,
+            Map<UUID, PlayerIdentity> players,
+            MvpConfig mvpConfig,
+            boolean includeTopPerformer,
+            UUID manualManOfTheMatchId) {
         Map<UUID, PlayerMatchAccumulator> acc = accumulateMatch(mainInningsDeliveries, mvpConfig);
         List<MatchBatterLine> batters = new ArrayList<>();
         List<MatchBowlerLine> bowlers = new ArrayList<>();
@@ -264,12 +309,25 @@ public final class LeaderboardCalculator {
                 bowlers.add(new MatchBowlerLine(pid, name, teamId, a.bowledBalls, a.runsConceded, a.wickets,
                         a.wides, a.noBalls, a.dots));
             }
-            if (includeTopPerformer && a.mvpPoints(mvpConfig) > 0) {
+            if (includeTopPerformer && manualManOfTheMatchId == null && a.mvpPoints(mvpConfig) > 0) {
                 int pts = a.mvpPoints(mvpConfig);
                 if (top == null || pts > top.mvpPoints()
                         || (pts == top.mvpPoints() && a.runs > top.runs())) {
-                    top = new TopPerformer(pid, name, teamId, teamName, pts, a.runs, a.wickets, a.dots);
+                    top = new TopPerformer(pid, name, teamId, teamName, pts, a.runs, a.wickets, a.dots, false,
+                            id != null ? id.photoUrl() : null);
                 }
+            }
+        }
+        if (includeTopPerformer && manualManOfTheMatchId != null) {
+            PlayerIdentity id = players.get(manualManOfTheMatchId);
+            if (id != null) {
+                PlayerMatchAccumulator a = acc.get(manualManOfTheMatchId);
+                int runs = a == null ? 0 : a.runs;
+                int wickets = a == null ? 0 : a.wickets;
+                int dots = a == null ? 0 : a.dots;
+                int pts = a == null ? 0 : a.mvpPoints(mvpConfig);
+                top = new TopPerformer(id.squadMemberId(), id.name(), id.teamId(), id.teamName(),
+                        pts, runs, wickets, dots, true, id.photoUrl());
             }
         }
         return new MatchPlayerCards(batters, bowlers, top);
@@ -337,12 +395,40 @@ public final class LeaderboardCalculator {
         return map;
     }
 
+    public record FieldingLine(PlayerIdentity player, int catches, int stumpings, int caughtAndBowled) {
+        public int dismissals() {
+            return catches + stumpings;
+        }
+    }
+
+    /** Rebuild credits from the same official deliveries as the three cap boards. */
+    public static List<FieldingLine> fielding(List<MatchBallInput> matches, Map<UUID, PlayerIdentity> players) {
+        Map<UUID, FieldingLine> totals = new HashMap<>();
+        for (var match : matches) {
+            if ("WALKOVER".equals(match.resultType())) continue;
+            for (Ball ball : match.mainInningsDeliveries()) {
+                UUID id = ball.fielderSquadMemberId();
+                if (id == null || !players.containsKey(id) || ball.voided() || !ball.isWicket()
+                        || !("1".equals(ball.innings()) || "2".equals(ball.innings()))) continue;
+                boolean caught = "CAUGHT".equals(ball.dismissalType());
+                if (!caught && !"STUMPED".equals(ball.dismissalType()) && !"STUMPED_WIDE".equals(ball.dismissalType())) continue;
+                FieldingLine row = totals.getOrDefault(id, new FieldingLine(players.get(id), 0, 0, 0));
+                totals.put(id, new FieldingLine(row.player(), row.catches() + (caught ? 1 : 0),
+                        row.stumpings() + (caught ? 0 : 1),
+                        row.caughtAndBowled() + (caught && id.equals(ball.bowlerId()) ? 1 : 0)));
+            }
+        }
+        return totals.values().stream().sorted(Comparator.comparingInt(FieldingLine::dismissals).reversed()
+                .thenComparing(r -> r.player().name()).thenComparing(r -> r.player().squadMemberId())).toList();
+    }
+
     private static String formatDismissal(String type) {
         if (type == null) {
             return "Out";
         }
         return switch (type) {
             case "BOWLED" -> "Bowled";
+            case "CAUGHT" -> "Caught";
             case "BOX_OUT" -> "Box out";
             case "RUN_OUT" -> "Run out";
             case "STUMPED", "STUMPED_WIDE" -> "Stumped";

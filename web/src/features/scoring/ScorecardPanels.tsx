@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react';
 import type { DeliveryView, PublicMatchScoringView, StandingsRow } from '../../api';
 import { oversDisplay } from './shared';
+import type { OverSummary } from './cricbuzzStats';
 
 export type MatchBatterLine = PublicMatchScoringView['battingCard'][number];
 export type MatchBowlerLine = PublicMatchScoringView['bowlingCard'][number];
@@ -258,25 +260,30 @@ export function InningsCard({
   inningsLabelText,
   battingTeamName,
   bowlingTeamName,
+  battingLogo,
   scoreText,
   batting,
   bowling,
+  footer,
 }: {
   inningsLabelText: string;
   battingTeamName?: string | null;
   bowlingTeamName?: string | null;
+  battingLogo?: ReactNode;
   scoreText: string | null;
   batting: MatchBatterLine[];
   bowling: MatchBowlerLine[];
+  footer?: ReactNode;
 }) {
   return (
     <div className="mc-innings-card">
       <div className="mc-innings-head">
-        <div className="row" style={{ gap: '0.5rem', alignItems: 'center' }}>
+        <div className="mc-innings-head-left">
           <span className="mc-meta-chip">{inningsLabelText}</span>
+          {battingLogo}
           <h2 className="mc-innings-title">{battingTeamName ?? inningsLabelText}</h2>
         </div>
-        {scoreText && <span className="mc-rate-chip mc-mono"><strong>{scoreText}</strong></span>}
+        {scoreText && <span className="mc-innings-score mc-mono"><strong>{scoreText}</strong></span>}
       </div>
 
       {batting.length > 0 && (
@@ -292,42 +299,181 @@ export function InningsCard({
           <BowlingTable rows={bowling} />
         </div>
       )}
+
+      {footer && <div className="mc-innings-footer">{footer}</div>}
     </div>
   );
 }
 
-export function BattingTable({ rows }: { rows: MatchBatterLine[] }) {
+export function OverHistoryPanel({
+  overs,
+  nameOf,
+  title = 'Overs',
+}: {
+  overs: OverSummary[];
+  nameOf: (id: string | null | undefined) => string;
+  title?: string;
+}) {
+  if (overs.length === 0) return null;
+  const rows = overs.slice().reverse();
   return (
-    <table className="data-table">
-      <thead>
-        <tr>
-          <th>Batter</th>
-          <th className="num">R</th>
-          <th className="num">B</th>
-          <th className="num">1D</th>
-          <th className="num">2D</th>
-          <th className="num" title="4 Boundary">4B</th>
-          <th className="num" title="4 Running between wickets">4R</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((b) => (
-          <tr key={b.squadMemberId}>
-            <td>
-              <strong>{b.playerName}</strong>
-              {b.out && b.dismissalSummary && <div className="muted" style={{ fontSize: '0.78rem' }}>{b.dismissalSummary}</div>}
-              {!b.out && <div className="muted" style={{ fontSize: '0.78rem' }}>not out</div>}
-            </td>
-            <td className="num"><strong>{b.runs}</strong></td>
-            <td className="num">{b.ballsFaced}</td>
-            <td className="num">{b.ones}</td>
-            <td className="num">{b.twos}</td>
-            <td className="num">{b.fours}</td>
-            <td className="num">{b.runningFours}</td>
+    <div className="mc-overs-panel">
+      <h3 className="mc-innings-subhead">{title}</h3>
+      <div className="mc-overs-list">
+        {rows.map((ov) => {
+          const batterNames = (ov.batterIds ?? [])
+            .map((id) => nameOf(id))
+            .filter((n) => n && n !== '—');
+          const matchupText = ov.bowlerId
+            ? (batterNames.length > 0 ? `${nameOf(ov.bowlerId)} to ${batterNames.join(' & ')}` : nameOf(ov.bowlerId))
+            : batterNames.join(' & ');
+          return (
+            <div key={ov.overNumber} className="mc-over-row">
+              <div className="mc-over-row-meta">
+                <div className="mc-over-row-top">
+                  <strong className="mc-over-num mc-mono">Ov {ov.overNumber}</strong>
+                  <span className="mc-over-score mc-mono">{ov.totalRunsAfter}/{ov.totalWicketsAfter}</span>
+                </div>
+                {matchupText && (
+                  <div className="mc-over-row-sub">
+                    <span>{matchupText}</span>
+                  </div>
+                )}
+              </div>
+              <div className="mc-over-row-balls" aria-label={`Over ${ov.overNumber} deliveries`}>
+                {ov.chipMeta.map((c, idx) => (
+                  <span key={idx} className={`ball-chip mc-over-ball${c.tone ? ` ${c.tone}` : ''}`}>
+                    {c.label}
+                  </span>
+                ))}
+              </div>
+              <div className="mc-over-row-total mc-mono" aria-label={`Over ${ov.overNumber} total runs`}>
+                <strong>{ov.runs}</strong>
+                <span>{ov.runs === 1 ? 'run' : 'runs'}{ov.wickets > 0 ? ` · ${ov.wickets}w` : ''}</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export interface BattingTableExtras {
+  label: string;
+}
+
+export interface BattingTableTotal {
+  score: string;
+  oversText?: string;
+  runRate?: string | null;
+}
+
+export interface FallOfWicketItem {
+  wicketNumber: number;
+  score: number;
+  overText: string;
+  batterName: string;
+}
+
+export function BattingTable({
+  rows,
+  extras,
+  total,
+  didNotBat,
+  fallOfWickets,
+  dismissalCreditByBatter,
+}: {
+  rows: MatchBatterLine[];
+  extras?: BattingTableExtras;
+  total?: BattingTableTotal;
+  didNotBat?: string[];
+  fallOfWickets?: FallOfWicketItem[];
+  dismissalCreditByBatter?: Map<string, string>;
+}) {
+  return (
+    <div className="mc-batting-wrap">
+      <table className="data-table">
+        <thead>
+          <tr>
+            <th>Batter</th>
+            <th className="num">R</th>
+            <th className="num">B</th>
+            <th className="num">1D</th>
+            <th className="num">2D</th>
+            <th className="num" title="4 Boundary">4B</th>
+            <th className="num" title="4 Running between wickets">4R</th>
+            <th className="num" title="Strike rate">SR</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((b) => {
+            const sr = b.ballsFaced > 0 ? ((b.runs * 100) / b.ballsFaced).toFixed(0) : '—';
+            const credit = dismissalCreditByBatter?.get(b.squadMemberId);
+            const rawSummary = b.dismissalSummary ?? '';
+            const dismissalText = b.out
+              ? (credit && !rawSummary.includes(' b ') && !rawSummary.startsWith('b ')
+                ? `${rawSummary ? `${rawSummary} · ` : ''}${credit}`
+                : rawSummary)
+              : 'not out';
+            return (
+              <tr key={b.squadMemberId}>
+                <td>
+                  <strong>{b.playerName}</strong>
+                  {dismissalText && <div className="muted" style={{ fontSize: '0.78rem' }}>{dismissalText}</div>}
+                </td>
+                <td className="num"><strong>{b.runs}</strong></td>
+                <td className="num">{b.ballsFaced}</td>
+                <td className="num">{b.ones}</td>
+                <td className="num">{b.twos}</td>
+                <td className="num">{b.fours}</td>
+                <td className="num">{b.runningFours}</td>
+                <td className="num">{sr}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+        {(extras || total) && (
+          <tfoot>
+            {extras && (
+              <tr className="mc-sc-summary-row">
+                <td colSpan={8}>
+                  <span className="mc-sc-summary-label">Extras</span>
+                  <strong className="mc-mono">{extras.label}</strong>
+                </td>
+              </tr>
+            )}
+            {total && (
+              <tr className="mc-sc-summary-row total">
+                <td colSpan={8}>
+                  <span className="mc-sc-summary-label">Total</span>
+                  <span className="mc-mono">
+                    <strong>{total.score}</strong>
+                    {total.oversText ? ` (${total.oversText}${total.runRate ? `, RR ${total.runRate}` : ''})` : ''}
+                  </span>
+                </td>
+              </tr>
+            )}
+          </tfoot>
+        )}
+      </table>
+      {didNotBat && didNotBat.length > 0 && (
+        <div className="mc-sc-meta-block">
+          <span className="mc-sc-meta-label">Did not bat</span>
+          <span>{didNotBat.join(', ')}</span>
+        </div>
+      )}
+      {fallOfWickets && fallOfWickets.length > 0 && (
+        <div className="mc-sc-meta-block">
+          <span className="mc-sc-meta-label">Fall of wickets</span>
+          <span className="mc-mono">
+            {fallOfWickets
+              .map((f) => `${f.score}-${f.wicketNumber} (${f.batterName}, ${f.overText})`)
+              .join(' · ')}
+          </span>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -335,19 +481,33 @@ export function BowlingTable({ rows }: { rows: MatchBowlerLine[] }) {
   return (
     <table className="data-table">
       <thead>
-        <tr><th>Bowler</th><th className="num">O</th><th className="num">R</th><th className="num">W</th><th className="num">WD</th><th className="num">NB</th></tr>
+        <tr>
+          <th>Bowler</th>
+          <th className="num">O</th>
+          <th className="num">R</th>
+          <th className="num">W</th>
+          <th className="num" title="Dot balls">DOT</th>
+          <th className="num">NB</th>
+          <th className="num">WD</th>
+          <th className="num" title="Economy rate">ECON</th>
+        </tr>
       </thead>
       <tbody>
-        {rows.map((b) => (
-          <tr key={b.squadMemberId}>
-            <td><strong>{b.playerName}</strong></td>
-            <td className="num">{oversDisplay(b.legalBalls)}</td>
-            <td className="num">{b.runsConceded}</td>
-            <td className="num"><strong>{b.wickets}</strong></td>
-            <td className="num">{b.wides}</td>
-            <td className="num">{b.noBalls}</td>
-          </tr>
-        ))}
+        {rows.map((b) => {
+          const econ = b.legalBalls > 0 ? ((b.runsConceded * 6) / b.legalBalls).toFixed(1) : '—';
+          return (
+            <tr key={b.squadMemberId}>
+              <td><strong>{b.playerName}</strong></td>
+              <td className="num">{oversDisplay(b.legalBalls)}</td>
+              <td className="num">{b.runsConceded}</td>
+              <td className="num"><strong>{b.wickets}</strong></td>
+              <td className="num">{b.dots}</td>
+              <td className="num">{b.noBalls}</td>
+              <td className="num">{b.wides}</td>
+              <td className="num">{econ}</td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );

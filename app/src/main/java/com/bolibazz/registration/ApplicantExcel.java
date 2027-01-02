@@ -37,7 +37,9 @@ public final class ApplicantExcel {
             Object[][] samples = {
                 {"Rahul Sharma", "Batsman", "1000", "38"},
                 {"Virat Patel", "All rounder", "1500", "40"},
-                {"Jasprit Verma", "Bowler", "", "42"}
+                {"Jasprit Verma", "Bowler", "", "42"},
+                {"Rohan Kulkarni", "Fielder", "", "38"},
+                {"Rohit Deshmukh", "Captain", "2000", "40"}
             };
             for (int i = 0; i < samples.length; i++) {
                 Row row = sheet.createRow(i + 1);
@@ -62,6 +64,24 @@ public final class ApplicantExcel {
         try (Workbook wb = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
             Sheet sheet = wb.getSheetAt(0);
             DataFormatter fmt = new DataFormatter(Locale.ENGLISH);
+            int nameCol = 0;
+            int roleCol = 1;
+            int basePriceCol = 2;
+            int jerseyCol = 3;
+            Row header = sheet.getRow(0);
+            if (header != null) {
+                int lastCol = header.getLastCellNum();
+                for (int c = 0; c < lastCol; c++) {
+                    String h = fmt.formatCellValue(header.getCell(c)).trim().toLowerCase(Locale.ROOT).replaceAll("[\\s_-]+", "");
+                    switch (h) {
+                        case "name", "player", "playername" -> nameCol = c;
+                        case "role", "skill", "category" -> roleCol = c;
+                        case "baseprice", "price", "amount", "base" -> basePriceCol = c;
+                        case "jerseysize", "jersey", "size", "kitsize" -> jerseyCol = c;
+                        default -> { }
+                    }
+                }
+            }
             List<RawPlayerRow> rows = new ArrayList<>();
             int last = sheet.getLastRowNum();
             for (int r = 1; r <= last; r++) {
@@ -69,10 +89,10 @@ public final class ApplicantExcel {
                 if (row == null) {
                     continue;
                 }
-                String name = fmt.formatCellValue(row.getCell(0)).trim();
-                String role = fmt.formatCellValue(row.getCell(1)).trim();
-                String basePrice = fmt.formatCellValue(row.getCell(2)).trim();
-                String jerseySize = fmt.formatCellValue(row.getCell(3)).trim();
+                String name = fmt.formatCellValue(row.getCell(nameCol)).trim();
+                String role = fmt.formatCellValue(row.getCell(roleCol)).trim();
+                String basePrice = fmt.formatCellValue(row.getCell(basePriceCol)).trim();
+                String jerseySize = fmt.formatCellValue(row.getCell(jerseyCol)).trim();
                 if (name.isEmpty() && role.isEmpty() && basePrice.isEmpty() && jerseySize.isEmpty()) {
                     continue;
                 }
@@ -91,18 +111,28 @@ public final class ApplicantExcel {
         }
     }
 
-    /** Returns {declaredBatting, declaredBowling} for Batsman / Bowler / All rounder. */
+    /** True when the Excel role column designates a team Captain (mapped to ALL_ROUNDER). */
+    public static boolean isCaptainRole(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return false;
+        }
+        String norm = raw.trim().toLowerCase(Locale.ROOT).replaceAll("[\\s_-]+", "");
+        return "captain".equals(norm) || "capt".equals(norm) || "c".equals(norm);
+    }
+
+    /** Returns {declaredBatting, declaredBowling} for Batsman / Bowler / All rounder / Fielder / Captain. */
     public static boolean[] parseRole(String raw) {
         if (raw == null || raw.isBlank()) {
-            throw ApiException.unprocessable("ROLE_INVALID", "Role must be Batsman, Bowler, or All rounder.");
+            throw ApiException.unprocessable("ROLE_INVALID", "Role must be Batsman, Bowler, All rounder, Fielder, or Captain.");
         }
         String norm = raw.trim().toLowerCase(Locale.ROOT).replaceAll("[\\s_-]+", "");
         return switch (norm) {
             case "batsman", "batter", "bat" -> new boolean[] {true, false};
             case "bowler", "bowl" -> new boolean[] {false, true};
-            case "allrounder", "allround", "ar" -> new boolean[] {true, true};
+            case "allrounder", "allround", "ar", "captain", "capt", "c" -> new boolean[] {true, true};
+            case "fielder", "filder", "field" -> new boolean[] {false, false};
             default -> throw ApiException.unprocessable("ROLE_INVALID",
-                    "Role must be Batsman, Bowler, or All rounder.");
+                    "Role must be Batsman, Bowler, All rounder, Fielder, or Captain.");
         };
     }
 

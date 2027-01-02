@@ -100,9 +100,25 @@ public final class StandingsDtos {
             int ballsFaced,
             int ones,
             int twos,
+            int fours,
+            int runningFours,
             double strikeRate,
-            List<PlayerMatchLine> matchLines
+            List<PlayerMatchLine> matchLines,
+            String photoUrl
     ) {
+        public BattingLeaderView(int rank, UUID squadMemberId, String playerName, String teamName,
+                                 int matches, int runs, int ballsFaced, int ones, int twos,
+                                 int fours, int runningFours, double strikeRate, List<PlayerMatchLine> matchLines) {
+            this(rank, squadMemberId, playerName, teamName, matches, runs, ballsFaced, ones, twos,
+                    fours, runningFours, strikeRate, matchLines, null);
+        }
+
+        public BattingLeaderView(int rank, UUID squadMemberId, String playerName, String teamName,
+                                 int matches, int runs, int ballsFaced, int ones, int twos,
+                                 double strikeRate, List<PlayerMatchLine> matchLines) {
+            this(rank, squadMemberId, playerName, teamName, matches, runs, ballsFaced, ones, twos,
+                    0, 0, strikeRate, matchLines, null);
+        }
     }
 
     public record BowlingLeaderView(
@@ -118,8 +134,15 @@ public final class StandingsDtos {
             int wides,
             int noBalls,
             double economy,
-            List<PlayerMatchLine> matchLines
+            List<PlayerMatchLine> matchLines,
+            String photoUrl
     ) {
+        public BowlingLeaderView(int rank, UUID squadMemberId, String playerName, String teamName,
+                                 int matches, int wickets, int legalBalls, int runsConceded, int dots,
+                                 int wides, int noBalls, double economy, List<PlayerMatchLine> matchLines) {
+            this(rank, squadMemberId, playerName, teamName, matches, wickets, legalBalls, runsConceded,
+                    dots, wides, noBalls, economy, matchLines, null);
+        }
     }
 
     public record MvpLeaderView(
@@ -132,14 +155,30 @@ public final class StandingsDtos {
             int runs,
             int wickets,
             int dots,
-            List<PlayerMatchLine> matchLines
+            List<PlayerMatchLine> matchLines,
+            String photoUrl
     ) {
+        public MvpLeaderView(int rank, UUID squadMemberId, String playerName, String teamName,
+                             int matches, int mvpPoints, int runs, int wickets, int dots,
+                             List<PlayerMatchLine> matchLines) {
+            this(rank, squadMemberId, playerName, teamName, matches, mvpPoints, runs, wickets, dots,
+                    matchLines, null);
+        }
+    }
+
+    public record FieldingLeaderView(String playerName, String teamName, int catches, int stumpings,
+                                     int caughtAndBowled, int dismissals, String photoUrl) {
+        public FieldingLeaderView(String playerName, String teamName, int catches, int stumpings,
+                                  int caughtAndBowled, int dismissals) {
+            this(playerName, teamName, catches, stumpings, caughtAndBowled, dismissals, null);
+        }
     }
 
     public record LeaderboardsView(
             List<BattingLeaderView> mostRuns,
             List<BowlingLeaderView> mostWickets,
-            List<MvpLeaderView> mvp
+            List<MvpLeaderView> mvp,
+            List<FieldingLeaderView> fielding
     ) {
     }
 }

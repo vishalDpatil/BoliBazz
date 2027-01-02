@@ -15,6 +15,11 @@ export function CorrectionReviewPage() {
   const qc = useQueryClient();
   const base = `/api/v1/tournaments/${tid}/matches/${matchId}/scoring`;
   const scoring = useQuery({ queryKey: ['scoring', base], queryFn: () => api<MatchScoringView>(base) });
+  const roster = useQuery({
+    queryKey: ['roster', base],
+    queryFn: () => api<Array<{ squadMemberId: string; name: string; teamId: string }>>(`${base}/roster`),
+    enabled: Boolean(tid && matchId),
+  });
   const fixtures = useQuery({
     queryKey: ['fixtures', tid],
     queryFn: () => api<MatchView[]>(`/api/v1/tournaments/${tid}/fixtures`),
@@ -30,6 +35,7 @@ export function CorrectionReviewPage() {
   const [reopenReason, setReopenReason] = useState('');
   const [returnReason, setReturnReason] = useState('');
   const [newWinnerTeamId, setNewWinnerTeamId] = useState('');
+  const [momPick, setMomPick] = useState<string | null>(null);
 
   function setView(v: MatchScoringView) {
     qc.setQueryData(['scoring', base], v);
@@ -92,6 +98,24 @@ export function CorrectionReviewPage() {
   async function replaceWinner() {
     const v = await post<MatchScoringView>('/reopen/winner', { newWinnerTeamId });
     if (v) { setView(v); setNewWinnerTeamId(''); }
+  }
+
+  /** C-79: sets or clears (null) the organizer's Man of the Match override. */
+  async function saveManOfTheMatch(squadMemberId: string | null) {
+    setBusy(true); setError(null);
+    const version = scoring.data?.version;
+    const headers = version != null ? { 'If-Match': String(version) } : undefined;
+    try {
+      const v = await api<MatchScoringView>(`${base}/man-of-the-match`, {
+        method: 'PUT', body: { squadMemberId }, headers,
+      });
+      setView(v);
+      setMomPick(null);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (!scoring.data) {
@@ -181,6 +205,43 @@ export function CorrectionReviewPage() {
           <div className="row">
             <input value={reopenReason} onChange={(e) => setReopenReason(e.target.value)} placeholder="Reason (required)" />
             <button onClick={reopen} disabled={busy || !reopenReason}>Reopen</button>
+          </div>
+        </div>
+      )}
+
+      {(match.status === 'AWAITING_CONFIRMATION' || match.status === 'OFFICIAL') && (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Man of the Match</h3>
+          <p className="muted" style={{ marginTop: 0 }}>
+            {match.manOfTheMatchOverrideId
+              ? 'Organizer override is active. Clear it to return to automatic MVP selection.'
+              : 'Currently auto-selected by highest MVP points (runs + wickets + dots). Choose a player below to override.'}
+          </p>
+          <div className="row">
+            <select
+              aria-label="Man of the Match"
+              value={momPick ?? match.manOfTheMatchOverrideId ?? ''}
+              onChange={(e) => setMomPick(e.target.value)}
+            >
+              <option value="">Auto (highest MVP points)</option>
+              {(roster.data ?? []).map((p) => (
+                <option key={p.squadMemberId} value={p.squadMemberId}>{p.name}</option>
+              ))}
+            </select>
+            <button
+              onClick={() => {
+                const chosen = momPick ?? match.manOfTheMatchOverrideId ?? '';
+                saveManOfTheMatch(chosen === '' ? null : chosen);
+              }}
+              disabled={busy}
+            >
+              Save Man of the Match
+            </button>
+            {match.manOfTheMatchOverrideId && (
+              <button className="secondary" onClick={() => saveManOfTheMatch(null)} disabled={busy}>
+                Reset to auto
+              </button>
+            )}
           </div>
         </div>
       )}

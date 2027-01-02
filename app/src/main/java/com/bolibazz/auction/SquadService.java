@@ -15,6 +15,8 @@ import com.bolibazz.shared.ApiException;
 import com.bolibazz.shared.Audit;
 import com.bolibazz.shared.Ids;
 import com.bolibazz.shared.Violation;
+import com.bolibazz.tournament.IdempotencyRepository;
+import com.bolibazz.tournament.PriceGroupRepository;
 import com.bolibazz.tournament.RulesRepository;
 import com.bolibazz.tournament.TeamRepository;
 import com.bolibazz.tournament.TeamRepository.TeamRow;
@@ -35,6 +37,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class SquadService {
 
     private final TournamentService tournamentService;
+    private final IdempotencyRepository keys;
+    private final PriceGroupRepository priceGroups;
     private final RulesRepository rulesRepo;
     private final TeamRepository teams;
     private final ApplicantRepository applicants;
@@ -49,7 +53,10 @@ public class SquadService {
     public SquadService(TournamentService tournamentService, RulesRepository rulesRepo, TeamRepository teams,
                         ApplicantRepository applicants, com.bolibazz.registration.RefundRepository refunds,
                         AuctionRepository auctions, AuctionEventRepository events, SquadMemberRepository squadMembers,
-                        PurseEntryRepository purseEntries, Audit audit, TournamentEventService streamEvents) {
+                        PurseEntryRepository purseEntries, Audit audit, TournamentEventService streamEvents,
+                        IdempotencyRepository keys, PriceGroupRepository priceGroups) {
+        this.keys = keys;
+        this.priceGroups = priceGroups;
         this.tournamentService = tournamentService;
         this.rulesRepo = rulesRepo;
         this.teams = teams;
@@ -88,7 +95,7 @@ public class SquadService {
                     ApplicantRow a = applicantById.get(m.applicantId());
                     return new SquadMemberView(m.id(), m.applicantId(), a == null ? "" : a.name(),
                             m.role(), m.price(), m.acquiredVia(), m.status(), m.round(), m.replacesMemberId(),
-                            a == null ? null : a.jerseySize());
+                            a == null ? null : a.jerseySize(), photoUrl(t.tournamentId(), a));
                 })
                 .toList();
         return new SquadView(t.id(), t.name(), start, topups, spent, refunded, pointsLeft, members);
@@ -116,7 +123,25 @@ public class SquadService {
     // ================================================================== pre-auction captain
 
     @Transactional
-    public SquadView assignCaptain(SessionUser user, UUID tid, UUID teamId, UUID applicantId) {
+    public SquadView assignCaptain(SessionUser user, UUID tid, UUID teamId, UUID applicantId, UUID key) {
+        tournamentService.ownedForUpdate(user, tid);
+        String hash = "captain:" + tid + ":" + teamId + ":" + applicantId;
+        if (!keys.claim(user.id(), key, hash)) {
+            var entry = keys.find(user.id(), key).orElseThrow();
+            if (!hash.equals(entry.requestHash()) || !tid.equals(entry.tournamentId())) {
+                throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED",
+                        "Use a new request key for a different assignment.");
+            }
+            teams.find(tid, teamId).orElseThrow(() -> ApiException.notFound("TEAM_NOT_FOUND", "Team not found."));
+            return squadViewFor(tid, teamId);
+        }
+        auctions.requireDrawClosed(tid);
+        var result = commitCaptain(user, tid, teamId, applicantId);
+        keys.complete(user.id(), key, tid, 200);
+        return result;
+    }
+
+    SquadView commitCaptain(SessionUser user, UUID tid, UUID teamId, UUID applicantId) {
         TournamentRow t = tournamentService.ownedForUpdate(user, tid);
         TournamentService.requireNotArchived(t);
         if (t.auctionStartedAt() != null) {
@@ -129,14 +154,25 @@ public class SquadService {
         if (!"APPROVED".equals(applicant.status()) || applicant.approvedRole() == null) {
             throw ApiException.unprocessable("APPLICANT_NOT_APPROVED", "Only an approved player can be assigned as captain.");
         }
-        boolean alreadyInSquad = squadMembers.listByTournament(tid).stream()
+        List<MemberRow> members = squadMembers.listByTournament(tid);
+        if (members.stream().anyMatch(m -> "ACTIVE".equals(m.status()) && "CAPTAIN".equals(m.acquiredVia())
+                && teamId.equals(m.teamId()))) {
+            throw new ApiException(HttpStatus.CONFLICT, "TEAM_ALREADY_HAS_CAPTAIN",
+                    "This team already has a captain.");
+        }
+        boolean alreadyInSquad = members.stream()
                 .anyMatch(m -> "ACTIVE".equals(m.status()) && m.applicantId().equals(applicantId));
         if (alreadyInSquad) {
             throw new ApiException(HttpStatus.CONFLICT, "PLAYER_ALREADY_ASSIGNED",
                     applicant.name() + " is already assigned to a team.");
         }
         Rules rules = rulesRepo.find(tid).orElseThrow(TournamentService::notFound).rules();
-        int price = rules.basePrice();
+        int price = applicant.priceGroupId() == null ? rules.basePrice()
+                : priceGroups.list(tid).stream()
+                        .filter(g -> g.id().equals(applicant.priceGroupId()))
+                        .map(PriceGroupRepository.PriceGroup::price)
+                        .findFirst()
+                        .orElse(rules.basePrice());
         UUID memberId = Ids.newId();
         squadMembers.insert(memberId, tid, team.id(), applicant.id(), applicant.approvedRole(), price, "CAPTAIN",
                 null, null, null);
@@ -189,7 +225,13 @@ public class SquadService {
         String name = a == null ? "" : a.name();
         String jerseySize = a == null ? null : a.jerseySize();
         return new SquadMemberView(m.id(), m.applicantId(), name, m.role(), m.price(), m.acquiredVia(), m.status(),
-                m.round(), m.replacesMemberId(), jerseySize);
+                m.round(), m.replacesMemberId(), jerseySize, photoUrl(m.tournamentId(), a));
+    }
+
+    private static String photoUrl(UUID tid, ApplicantRow a) {
+        return a == null || a.photoImageId() == null ? null
+                : "/api/v1/tournaments/" + tid + "/applicants/" + a.id() + "/photo?v="
+                        + a.photoImageId().toString().substring(0, 12);
     }
 
     // ================================================================== replacement

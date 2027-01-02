@@ -289,7 +289,8 @@ public class StandingsService {
         return matches.listOfficialLeague(tid).stream()
                 .filter(m -> m.homeTeamId() != null && m.awayTeamId() != null)
                 .map(m -> {
-                    if ("UNDER_CORRECTION".equals(m.status()) && m.officialSnapshotJson() != null) {
+                    // Confirmation freezes these figures. Older matches may predate snapshots.
+                    if (m.officialSnapshotJson() != null) {
                         return readSnapshot(m).result();
                     }
                     return computeResultFromDeliveries(tid, m, rules);

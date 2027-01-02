@@ -9,6 +9,31 @@ import tools.jackson.databind.JsonNode;
 
 /** AC_SCO_01/18: toss, ball-by-ball scoring, and the idempotent-retry guarantee (BR-SCO-13a). */
 public class LiveScoringIT extends ScoringTestSupport {
+    @Test
+    public void AC_SCO_19_rejectBattingFielderAndPersistWideStumping() {
+        ReadyMatch m = readyMatch("sco19");
+        String base = "/api/v1/tournaments/" + m.tid() + "/matches/" + m.matchId() + "/scoring";
+        ApiClient api = m.organizer().api();
+        toss(api, base, m.homeTeamId(), "BAT", m.version());
+        UUID striker = memberOf(api, m.tid(), m.matchId(), m.homeTeamId(), 0);
+        UUID partner = memberOf(api, m.tid(), m.matchId(), m.homeTeamId(), 1);
+        UUID bowler = memberOf(api, m.tid(), m.matchId(), m.awayTeamId(), 0);
+        UUID keeper = memberOf(api, m.tid(), m.matchId(), m.awayTeamId(), 1);
+        String body = """
+                {"ballNumber":1,"control":"WIDE","dismissal":"STUMPED",
+                 "bowlerSquadMemberId":"%s","strikerSquadMemberId":"%s","nonStrikerSquadMemberId":"%s",
+                 "fielderSquadMemberId":"%s"}
+                """;
+        assertThat(api.post(base + "/balls", body.formatted(bowler, striker, partner, striker),
+                "Idempotency-Key", UUID.randomUUID().toString()).expect(404).code()).isEqualTo("FIELDER_NOT_FOUND");
+        api.post(base + "/balls", body.formatted(bowler, striker, partner, keeper),
+                "Idempotency-Key", UUID.randomUUID().toString()).expect(200);
+        JsonNode delivery = api.get(base + "/deliveries").expect(200).json().get(0);
+        assertThat(delivery.get("fielderSquadMemberId").asString()).isEqualTo(keeper.toString());
+        assertThat(delivery.get("runsExtra").asInt()).isEqualTo(1);
+        assertThat(delivery.get("isLegal").asBoolean()).isFalse();
+    }
+
 
     @Test
     public void AC_SCO_01_tossThenBalls_accumulateTheRunningScore() {

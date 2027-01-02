@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { api, type PublicAuctionView, type PublicFixturesView } from '../../api';
+import { api, type PublicAuctionView, type PublicCaptainDraw, type PublicFixturesView } from '../../api';
 import { ROLE_LABEL } from '../../shared/labels';
 import { TeamBadge } from '../../shared/ui/components';
 import { useTournamentStream } from '../viewer/useTournamentStream';
 import { BigScreenMatchView } from './BigScreenMatchView';
 import { FinishedSquadCycle } from './FinishedSquadCycle';
+import { PlayerHeroCard } from './PlayerHeroCard';
+import { downloadDrawPoster } from './drawPoster';
 import { BANNER_TYPES, bannerText, preAuctionView, setProgressText, usePolling } from './shared';
 import './auction.css';
 
@@ -84,7 +86,13 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
     queryKey: ['public-fixtures', code],
     queryFn: () => api<PublicFixturesView>(`/api/v1/viewer/${encodeURIComponent(code)}/fixtures`),
     enabled: data?.status === 'FINISHED',
-    refetchInterval: reconnecting ? 10_000 : false,
+    refetchInterval: reconnecting ? 10_000 : 30_000,
+  });
+  const drawQuery = useQuery({
+    queryKey: ['public-captain-draw', code],
+    queryFn: () => api<PublicCaptainDraw>(`/api/v1/viewer/${encodeURIComponent(code)}/captain-draw`),
+    enabled: data?.status === 'NOT_STARTED',
+    refetchInterval: 2000,
   });
 
   const [queue, setQueue] = useState<string[]>([]);
@@ -124,7 +132,7 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
 
   if (data.status === 'FINISHED') {
     const liveMatch = fixtures.data?.matches.find(
-      (m) => m.id && (m.status === 'LIVE' || m.status === 'SUPER_OVER' || m.status === 'AWAITING_CONFIRMATION' || m.status === 'SUSPENDED'),
+      (m) => m.id && (m.status === 'LIVE' || m.status === 'SUPER_OVER' || m.status === 'AWAITING_CONFIRMATION' || m.status === 'SUSPENDED' || m.status === 'INNINGS2_SUSPENDED'),
     );
     return (
       <>
@@ -137,6 +145,65 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
   }
 
   if (data.status === 'NOT_STARTED') {
+    const draw = drawQuery.data;
+    const showDraw = draw && (draw.stage !== 'SETUP' || draw.saved.length > 0);
+    if (showDraw) {
+      const current = draw.current;
+      const allocations = draw.saved
+        .filter((p) => p.teamName && p.captainName)
+        .map((p) => ({ owner: p.owner, teamName: p.teamName ?? '', captainName: p.captainName ?? '' }));
+      const headline = draw.stage === 'COMPLETE'
+        ? 'Team & Captain Allocation'
+        : draw.stage === 'REVEAL'
+          ? 'Team Reveal'
+          : `Selecting ${draw.stage.toLowerCase()}`;
+      return (
+        <main className="page auction-shell big-screen-page">
+          {connectionLost && <div className="alert warn" role="status">Reconnecting…</div>}
+          <div className="card lot-stage broadcast-stage big-screen">
+            <span className="broadcast-pill gold" style={{ marginBottom: '0.6rem' }}>
+              {draw.stage === 'COMPLETE' ? 'Draw Complete' : 'Live Reveal'}
+            </span>
+            <h1 className="lot-name">{headline}</h1>
+            {current && (
+              <div className="draw-reveal" aria-live="polite" style={{ margin: '0.75rem 0' }}>
+                <div className="row" style={{ justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  {current.logoUrl && <TeamBadge shortCode={current.shortCode ?? current.teamName?.slice(0, 3).toUpperCase() ?? 'TM'} logoUrl={current.logoUrl} size="md" />}
+                  {current.ownerPhotoUrl && <img src={current.ownerPhotoUrl} alt="" className="lot-photo" style={{ width: 72, height: 72, borderRadius: '50%' }} />}
+                  {current.captainPhotoUrl && <img src={current.captainPhotoUrl} alt="" className="lot-photo" style={{ width: 72, height: 72 }} />}
+                </div>
+                <strong>{current.captainName ?? current.teamName ?? current.owner}</strong>
+                <small>
+                  {[current.owner, current.teamName, current.captainName].filter(Boolean).join(' · ')}
+                </small>
+              </div>
+            )}
+            {allocations.length > 0 && (
+              <div style={{ width: '100%', maxWidth: 680, margin: '0.75rem auto 0' }}>
+                <ul className="teamlist">
+                  {draw.saved.map((p, i) => (
+                    <li key={i} className="row" style={{ gap: '0.6rem', alignItems: 'center' }}>
+                      {p.ownerPhotoUrl && <img src={p.ownerPhotoUrl} alt="" style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover' }} />}
+                      <strong className="flex-1">{p.teamName ?? 'Team'}</strong>
+                      <span>{p.owner} · Capt: {p.captainName ?? '—'}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="btn-row" style={{ justifyContent: 'center', marginTop: '0.85rem' }}>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => downloadDrawPoster(`Tournament ${code}`, allocations)}
+                  >
+                    Download poster
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </main>
+      );
+    }
     return (
       <main className="page auction-shell big-screen-page">
         {connectionLost && <div className="alert warn" role="status">Reconnecting…</div>}
@@ -162,9 +229,9 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
       {auctionBanner}
 
       <div className="broadcast-kicker">
-        <span className="broadcast-pill">
+        <span className={`broadcast-pill${data.status === 'PAUSED' ? ' gold' : ''}`}>
           <span className="live-pulse" aria-hidden />
-          Live Auction
+          {data.status === 'PAUSED' ? 'Auction Paused' : 'Live Auction'}
         </span>
         <p className="muted" style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600 }}>
           {setProgressText(data.round, setProgress)}
@@ -179,34 +246,25 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
       )}
 
       {lot ? (
-        <div className="card lot-stage broadcast-stage big-screen">
-          {lot.photoUrl
-            ? <img src={lot.photoUrl} alt="" className="lot-photo" />
-            : <div className="lot-photo placeholder" aria-hidden>{lot.name.charAt(0).toUpperCase()}</div>}
-          <h1 className="lot-name">{lot.name}</h1>
-          <div className="lot-pills">
-            <span className="role-pill">{ROLE_LABEL[lot.role] ?? lot.role}</span>
-            {lot.priceGroup && <span className="role-pill">{lot.priceGroup}</span>}
-            <span className="role-pill opening">Opening {lot.openingPrice.toLocaleString('en-IN')}</span>
-          </div>
-
-          <div className={`bid-ticker${lot.highestBid ? '' : ' empty'}`}>
-            <div className="bid-ticker-label">{lot.highestBid ? 'Current Highest Bid' : 'Awaiting Opening Bid'}</div>
-            {lot.highestBid ? (
-              <>
-                <p className="bid-amount">{lot.highestBid.amount.toLocaleString('en-IN')}<span className="unit">pts</span></p>
-                <p className="bid-team">{lot.highestBid.teamName}</p>
-              </>
-            ) : (
-              <p className="bid-amount no-bid">Opening at {lot.openingPrice.toLocaleString('en-IN')}</p>
-            )}
-          </div>
-          {data.lastBids.length > 0 && (
-            <p className="muted" style={{ fontSize: '1.1rem', margin: '0.8rem 0 0' }}>
-              Last bids: {data.lastBids.map((b) => `${b.teamName} ${b.amount.toLocaleString('en-IN')}`).join(' · ')}
-            </p>
-          )}
-        </div>
+        <PlayerHeroCard
+          bigScreen
+          name={lot.name}
+          photoUrl={lot.photoUrl}
+          role={lot.role}
+          priceGroup={lot.priceGroup}
+          openingPrice={lot.openingPrice}
+          highestBid={lot.highestBid ? {
+            teamName: lot.highestBid.teamName,
+            amount: lot.highestBid.amount,
+            logoUrl: data.teams.find((t) => t.name === lot.highestBid?.teamName)?.logoUrl ?? null,
+          } : null}
+          bidHistory={data.lastBids.map((b, i) => ({
+            key: `${b.teamName}-${b.amount}-${i}`,
+            teamName: b.teamName,
+            logoUrl: data.teams.find((t) => t.name === b.teamName)?.logoUrl ?? null,
+            amount: b.amount,
+          }))}
+        />
       ) : (
         <div className="card lot-stage broadcast-stage big-screen">
           <span className="broadcast-pill neutral" style={{ marginBottom: '0.8rem' }}>Standby</span>
@@ -231,7 +289,7 @@ function BigScreenAutoView({ code, reconnecting }: { code: string; reconnecting:
               <div className="pts">{t.pointsLeft.toLocaleString('en-IN')} pts</div>
               <div className="muted" style={{ fontSize: '0.82rem' }}>{t.filled}/{t.squadSize} players</div>
               <div className="muted mono-num" style={{ fontSize: '0.78rem' }}>
-                {(['BATSMAN', 'BOWLER', 'ALL_ROUNDER'] as const).map((r) =>
+                {(['BATSMAN', 'BOWLER', 'ALL_ROUNDER', 'FIELDER'] as const).map((r) =>
                   `${ROLE_LABEL[r].slice(0, 3)} ${t.roleCounts[r] ?? 0}/${t.roleLimits[r]?.min ?? '–'}–${t.roleLimits[r]?.max ?? '–'}`).join(' · ')}
               </div>
               <div className="purse-meter" aria-hidden>

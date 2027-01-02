@@ -11,6 +11,64 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class ScoringRulesBranchCoverageTest {
+    @Test
+    void AC_SCO_19_catchCreditsBowlerOnOrdinaryLegalBallOnly() {
+        var caught = DeliveryOutcome.derive(Control.WICKET, 0, "CAUGHT", false);
+        assertThat(caught.legalBall()).isTrue();
+        assertThat(caught.teamRuns()).isZero();
+        assertThat(caught.wicketToBowler()).isTrue();
+        assertThat(caught.wicketFalls()).isTrue();
+        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WICKET, 0, "CAUGHT", true))
+                .hasMessage("On a free hit, only a run-out is allowed.");
+        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.NO_BALL, 0, "CAUGHT", false))
+                .hasMessage("A no-ball can only be dismissed by a run-out or a stumping.");
+    }
+
+    @Test
+    void noBallSupportsAllTenCustomBoliBazzOutcomesIncludingStumping() {
+        // 1. No run
+        var nb0 = DeliveryOutcome.derive(Control.NO_BALL, 0, null, false);
+        assertThat(nb0.legalBall()).isFalse();
+        assertThat(nb0.teamRuns()).isEqualTo(1);
+        assertThat(nb0.batterRuns()).isZero();
+        assertThat(nb0.extraRuns()).isEqualTo(1);
+        assertThat(nb0.freeHitNext()).isTrue();
+        assertThat(nb0.wicketFalls()).isFalse();
+
+        // 2-8. Additional runs (1D=1, 2D=2, 4 boundary=4, 1..4 running)
+        for (int runs : List.of(1, 2, 3, 4)) {
+            var nb = DeliveryOutcome.derive(Control.NO_BALL, runs, null, false);
+            assertThat(nb.legalBall()).isFalse();
+            assertThat(nb.teamRuns()).isEqualTo(1 + runs);
+            assertThat(nb.batterRuns()).isEqualTo(runs);
+            assertThat(nb.extraRuns()).isEqualTo(1);
+            assertThat(nb.freeHitNext()).isTrue();
+            assertThat(nb.strikeChanges()).isEqualTo(runs % 2 == 1);
+            assertThat(nb.wicketFalls()).isFalse();
+        }
+
+        // 9. No + Run Out
+        var nbRo = DeliveryOutcome.derive(Control.NO_BALL, 1, "RUN_OUT", false);
+        assertThat(nbRo.legalBall()).isFalse();
+        assertThat(nbRo.teamRuns()).isEqualTo(2);
+        assertThat(nbRo.batterRuns()).isEqualTo(1);
+        assertThat(nbRo.extraRuns()).isEqualTo(1);
+        assertThat(nbRo.wicketFalls()).isTrue();
+        assertThat(nbRo.wicketToBowler()).isFalse();
+        assertThat(nbRo.freeHitNext()).isTrue();
+
+        // 10. No + Stumping (custom BoliBazz rule)
+        var nbSt = DeliveryOutcome.derive(Control.NO_BALL, 0, "STUMPED", false);
+        assertThat(nbSt.legalBall()).isFalse();
+        assertThat(nbSt.teamRuns()).isEqualTo(1);
+        assertThat(nbSt.batterRuns()).isZero();
+        assertThat(nbSt.extraRuns()).isEqualTo(1);
+        assertThat(nbSt.strikeChanges()).isFalse();
+        assertThat(nbSt.wicketFalls()).isTrue();
+        assertThat(nbSt.wicketToBowler()).isTrue();
+        assertThat(nbSt.freeHitNext()).isTrue();
+    }
+
 
     private static final UUID B1 = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID B2 = UUID.fromString("00000000-0000-0000-0000-000000000002");
@@ -86,7 +144,7 @@ class ScoringRulesBranchCoverageTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WICKET, 0, "   ", false))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WICKET, 0, "CAUGHT", false))
+        assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WICKET, 0, "UNKNOWN", false))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> DeliveryOutcome.derive(Control.WICKET, 0, "BOWLED", true))
                 .isInstanceOf(IllegalArgumentException.class);

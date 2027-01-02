@@ -39,7 +39,19 @@ services:
     volumes:
       - bolibazz_exports:/app/exports
       - bolibazz_backups:/app/backups
-
+  ngrok:
+    image: ngrok/ngrok:latest
+    restart: unless-stopped
+    command:
+      - "http"
+      - "--url=https://ripening-sandpit-handsfree.ngrok-free.dev"
+      - "app:8080"
+    environment:
+      NGROK_AUTHTOKEN: 3O750nkLu9DjUjj82r4Q6oahIY1_6jNDb1WW45TNV5AnDB71M
+    ports:
+      - "4040:4040" # Local ngrok traffic inspector at http://localhost:4040
+    depends_on:
+      - app
 volumes:
   bolibazz_pgdata:
   bolibazz_exports:

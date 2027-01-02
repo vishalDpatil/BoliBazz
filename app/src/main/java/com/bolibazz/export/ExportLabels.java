@@ -29,6 +29,7 @@ final class ExportLabels {
             case "BATSMAN" -> "Batsman";
             case "BOWLER" -> "Bowler";
             case "ALL_ROUNDER" -> "All-rounder";
+            case "FIELDER" -> "Fielder";
             default -> role;
         };
     }

@@ -25,7 +25,20 @@ public final class PublicScoringDtos {
                                          UUID nonStriker, String nonStrikerName, UUID bowler, String bowlerName,
                                          boolean freeHitPending, List<String> lastSixBalls,
                                          List<MatchBatterLine> battingCard, List<MatchBowlerLine> bowlingCard,
-                                         TopPerformer topPerformer) {
+                                         TopPerformer topPerformer, String tossWonByTeamName, String tossDecision) {
+        public PublicMatchScoringView(UUID matchId, String status, String statusMessage, String currentInnings,
+                                      UUID battingTeamId, String battingTeamName, String bowlingTeamName,
+                                      String homeTeamName, String awayTeamName, int oversLimit,
+                                      ScoreView score, Integer target, UUID striker, String strikerName,
+                                      UUID nonStriker, String nonStrikerName, UUID bowler, String bowlerName,
+                                      boolean freeHitPending, List<String> lastSixBalls,
+                                      List<MatchBatterLine> battingCard, List<MatchBowlerLine> bowlingCard,
+                                      TopPerformer topPerformer) {
+            this(matchId, status, statusMessage, currentInnings, battingTeamId, battingTeamName, bowlingTeamName,
+                    homeTeamName, awayTeamName, oversLimit, score, target, striker, strikerName,
+                    nonStriker, nonStrikerName, bowler, bowlerName, freeHitPending, lastSixBalls,
+                    battingCard, bowlingCard, topPerformer, null, null);
+        }
     }
 
     public record PublicDeliveryView(UUID id, String innings, int overNumber, int ballInOver, int sequence,

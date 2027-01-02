@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import {
   ApiError, api,
   type AuctionStateView, type SquadAlreadyRecorded, type SquadMemberView, type SquadPurseEntryView, type SquadView,
 } from '../../api';
+import { Modal } from '../../shared/ui/Modal';
 import { QueryErrorNotice } from '../../shared/ui/components';
 import { ROLE_LABEL } from './shared';
 import { ReplacementDialog } from './ReplacementDialog';
@@ -17,12 +18,10 @@ export function SquadsPage() {
   const auction = useQuery({
     queryKey: ['auction', tid],
     queryFn: () => api<AuctionStateView>(`/api/v1/tournaments/${tid}/auction`),
-    placeholderData: keepPreviousData,
   });
   const squads = useQuery({
     queryKey: ['squads', tid],
     queryFn: () => api<SquadView[]>(`/api/v1/tournaments/${tid}/squads`),
-    placeholderData: keepPreviousData,
   });
   const [selectedTeam, setSelectedTeam] = useState<string>('ALL');
   const [purseTeam, setPurseTeam] = useState<{ id: string; name: string } | null>(null);
@@ -115,9 +114,9 @@ export function SquadsPage() {
             <ul className="teamlist">
               {s.members.map((m) => (
                 <li key={m.memberId}>
-                  <div style={{ flex: 1 }}>
+                  <div style={{ flex: '1 1 180px', minWidth: 0 }}>
                     <div className="row" style={{ gap: '0.45rem' }}>
-                      <strong>{m.name}</strong>
+                      <strong style={{ overflowWrap: 'anywhere' }}>{m.name}</strong>
                       <span className="role-pill" style={{ margin: 0, padding: '0.15rem 0.6rem', fontSize: '0.75rem' }}>
                         {ROLE_LABEL[m.role] ?? m.role}
                       </span>
@@ -200,12 +199,13 @@ function PurseHistoryDrawer({ tid, team, onClose }: { tid: string; team: { id: s
     queryFn: () => api<SquadPurseEntryView[]>(`/api/v1/tournaments/${tid}/squads/teams/${team.id}/purse-history`),
   });
   return (
-    <div className="auction-dialog-backdrop">
-      <div className="card auction-dialog-card" role="dialog" aria-label={`${team.name} purse history`}>
+    <Modal title={`${team.name} purse history`} onClose={onClose} className="app-modal-plain">
+      <div className="card auction-dialog-card">
         <div className="squad-card-header">
           <h3 style={{ margin: 0 }}>{team.name}: purse history</h3>
-          <button className="secondary sm" onClick={onClose}>Close</button>
+          <button autoFocus className="secondary sm" onClick={onClose}>Close</button>
         </div>
+        {q.error && <QueryErrorNotice error={q.error} fallback="Could not load purse history." retry={q.refetch} />}
         <div className="table-scroll">
           <table className="data-table">
             <thead>
@@ -231,6 +231,6 @@ function PurseHistoryDrawer({ tid, team, onClose }: { tid: string; team: { id: s
           </table>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

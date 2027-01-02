@@ -65,4 +65,17 @@ public class PublicExportController {
                         ContentDisposition.inline().filename("team-squad-card.png").build().toString())
                 .body(bytes);
     }
+
+    @GetMapping("/cards/matches/{matchId}/mom.png")
+    public ResponseEntity<byte[]> manOfTheMatchCard(@PathVariable String code, @PathVariable UUID matchId,
+                                                    HttpServletRequest request) {
+        byte[] bytes = guard.run(request,
+                () -> exports.manOfTheMatchCard(guard.resolve(code, request), matchId));
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .contentType(MediaType.IMAGE_PNG)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename("man-of-the-match.png").build().toString())
+                .body(bytes);
+    }
 }
