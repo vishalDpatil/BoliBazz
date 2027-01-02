@@ -75,8 +75,15 @@ public final class LeaderboardCalculator {
             int fours,
             int runningFours,
             double strikeRate,
-            List<PlayerMatchLine> matchLines
+            List<PlayerMatchLine> matchLines,
+            String photoUrl
     ) {
+        public BattingLeaderRow(int rank, UUID squadMemberId, String playerName, UUID teamId, String teamName,
+                                int matches, int runs, int ballsFaced, int ones, int twos, int fours,
+                                int runningFours, double strikeRate, List<PlayerMatchLine> matchLines) {
+            this(rank, squadMemberId, playerName, teamId, teamName, matches, runs, ballsFaced, ones, twos,
+                    fours, runningFours, strikeRate, matchLines, null);
+        }
     }
 
     public record BowlingLeaderRow(
@@ -93,8 +100,15 @@ public final class LeaderboardCalculator {
             int wides,
             int noBalls,
             double economy,
-            List<PlayerMatchLine> matchLines
+            List<PlayerMatchLine> matchLines,
+            String photoUrl
     ) {
+        public BowlingLeaderRow(int rank, UUID squadMemberId, String playerName, UUID teamId, String teamName,
+                                int matches, int wickets, int legalBalls, int runsConceded, int dots,
+                                int wides, int noBalls, double economy, List<PlayerMatchLine> matchLines) {
+            this(rank, squadMemberId, playerName, teamId, teamName, matches, wickets, legalBalls, runsConceded,
+                    dots, wides, noBalls, economy, matchLines, null);
+        }
     }
 
     public record MvpLeaderRow(
@@ -108,8 +122,15 @@ public final class LeaderboardCalculator {
             int runs,
             int wickets,
             int dots,
-            List<PlayerMatchLine> matchLines
+            List<PlayerMatchLine> matchLines,
+            String photoUrl
     ) {
+        public MvpLeaderRow(int rank, UUID squadMemberId, String playerName, UUID teamId, String teamName,
+                            int matches, int mvpPoints, int runs, int wickets, int dots,
+                            List<PlayerMatchLine> matchLines) {
+            this(rank, squadMemberId, playerName, teamId, teamName, matches, mvpPoints, runs, wickets, dots,
+                    matchLines, null);
+        }
     }
 
     public record TopPerformer(UUID squadMemberId, String playerName, UUID teamId, String teamName,
@@ -194,16 +215,16 @@ public final class LeaderboardCalculator {
 
             if (runs > 0 || balls > 0) {
                 batting.add(new BattingLeaderRow(0, pid, id.name(), id.teamId(), id.teamName(),
-                        lines.size(), runs, balls, ones, twos, fours, runningFours, sr, lines));
+                        lines.size(), runs, balls, ones, twos, fours, runningFours, sr, lines, id.photoUrl()));
             }
             if (wickets > 0 || bowledBalls > 0 || wides > 0 || noBalls > 0) {
                 bowling.add(new BowlingLeaderRow(0, pid, id.name(), id.teamId(), id.teamName(),
                         lines.size(), wickets, bowledBalls, conceded, dots, wides, noBalls,
-                        bowledBalls == 0 ? 0.0 : econ, lines));
+                        bowledBalls == 0 ? 0.0 : econ, lines, id.photoUrl()));
             }
             if (mvpPts > 0 || runs > 0 || wickets > 0 || dots > 0) {
                 mvp.add(new MvpLeaderRow(0, pid, id.name(), id.teamId(), id.teamName(),
-                        lines.size(), mvpPts, runs, wickets, dots, lines));
+                        lines.size(), mvpPts, runs, wickets, dots, lines, id.photoUrl()));
             }
         }
 
@@ -216,7 +237,8 @@ public final class LeaderboardCalculator {
         for (int i = 0; i < batting.size(); i++) {
             BattingLeaderRow r = batting.get(i);
             rankedBatting.add(new BattingLeaderRow(i + 1, r.squadMemberId(), r.playerName(), r.teamId(),
-                    r.teamName(), r.matches(), r.runs(), r.ballsFaced(), r.ones(), r.twos(), r.fours(), r.runningFours(), r.strikeRate(), r.matchLines()));
+                    r.teamName(), r.matches(), r.runs(), r.ballsFaced(), r.ones(), r.twos(), r.fours(),
+                    r.runningFours(), r.strikeRate(), r.matchLines(), r.photoUrl()));
         }
 
         // P-18: Most wickets ties -> lower economy (among bowlers who bowled legal balls), then fewer runs conceded.
@@ -229,7 +251,7 @@ public final class LeaderboardCalculator {
             BowlingLeaderRow r = bowling.get(i);
             rankedBowling.add(new BowlingLeaderRow(i + 1, r.squadMemberId(), r.playerName(), r.teamId(),
                     r.teamName(), r.matches(), r.wickets(), r.legalBalls(), r.runsConceded(), r.dots(),
-                    r.wides(), r.noBalls(), r.economy(), r.matchLines()));
+                    r.wides(), r.noBalls(), r.economy(), r.matchLines(), r.photoUrl()));
         }
 
         // P-18: Equal MVP points share a rank (1, 1, 3, ...).
@@ -243,7 +265,8 @@ public final class LeaderboardCalculator {
             }
             MvpLeaderRow r = mvp.get(i);
             rankedMvp.add(new MvpLeaderRow(currentRank, r.squadMemberId(), r.playerName(), r.teamId(),
-                    r.teamName(), r.matches(), r.mvpPoints(), r.runs(), r.wickets(), r.dots(), r.matchLines()));
+                    r.teamName(), r.matches(), r.mvpPoints(), r.runs(), r.wickets(), r.dots(), r.matchLines(),
+                    r.photoUrl()));
         }
 
         return new Leaderboards(rankedBatting, rankedBowling, rankedMvp);

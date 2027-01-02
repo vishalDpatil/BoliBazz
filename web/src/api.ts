@@ -232,7 +232,10 @@ export type PublicMatchScoringView = Omit<Schemas['PublicMatchScoringView'], 'to
   tossDecision?: string | null;
 };
 export type CorrectionRequestView = Schemas['CorrectionRequestView'];
-export type DeliveryView = Omit<Schemas['DeliveryView'], 'fielderSquadMemberId'> & { fielderSquadMemberId?: string | null };
+export type DeliveryView = Omit<Schemas['DeliveryView'], 'fielderSquadMemberId'> & {
+  fielderSquadMemberId?: string | null;
+  strikerSquadMemberId?: string | null;
+};
 export type StandingsRow = Schemas['StandingsRow'];
 
 // ---- module 6: viewer portal, standings, outlook, leaderboards ----
@@ -241,9 +244,11 @@ export type StandingsDetailedRowView = Schemas['StandingsDetailedRowView'];
 export type StandingsTiedGroupView = Schemas['StandingsTiedGroupView'];
 export type QualificationOutlookView = Schemas['QualificationOutlookView'];
 export type TeamOutlookView = Schemas['TeamOutlookView'];
-export type LeaderboardsView = Omit<Schemas['LeaderboardsView'], 'fielding' | 'mostRuns'> & {
-  mostRuns: Array<Schemas['LeaderboardsView']['mostRuns'][number] & { fours?: number; runningFours?: number }>;
-  fielding?: Array<{ playerName: string; teamName: string; catches: number; stumpings: number; caughtAndBowled: number; dismissals: number }>;
+export type LeaderboardsView = Omit<Schemas['LeaderboardsView'], 'fielding' | 'mostRuns' | 'mostWickets' | 'mvp'> & {
+  mostRuns: Array<Schemas['LeaderboardsView']['mostRuns'][number] & { fours?: number; runningFours?: number; photoUrl?: string | null }>;
+  mostWickets: Array<Schemas['LeaderboardsView']['mostWickets'][number] & { photoUrl?: string | null }>;
+  mvp: Array<Schemas['LeaderboardsView']['mvp'][number] & { photoUrl?: string | null }>;
+  fielding?: Array<{ playerName: string; teamName: string; catches: number; stumpings: number; caughtAndBowled: number; dismissals: number; photoUrl?: string | null }>;
 };
 export type PlayerMatchLine = Schemas['PlayerMatchLine'];
 

@@ -90,16 +90,16 @@ public class LeaderboardService {
                 lb.mostRuns().stream().map(r -> new BattingLeaderView(r.rank(), r.squadMemberId(), r.playerName(),
                         r.teamName(), r.matches(), r.runs(), r.ballsFaced(), r.ones(), r.twos(),
                         r.fours(), r.runningFours(), r.strikeRate(),
-                        r.matchLines())).toList(),
+                        r.matchLines(), r.photoUrl())).toList(),
                 lb.mostWickets().stream().map(r -> new BowlingLeaderView(r.rank(), r.squadMemberId(), r.playerName(),
                         r.teamName(), r.matches(), r.wickets(), r.legalBalls(), r.runsConceded(), r.dots(),
-                        r.wides(), r.noBalls(), r.economy(), r.matchLines())).toList(),
+                        r.wides(), r.noBalls(), r.economy(), r.matchLines(), r.photoUrl())).toList(),
                 lb.mvp().stream().map(r -> new MvpLeaderView(r.rank(), r.squadMemberId(), r.playerName(),
                         r.teamName(), r.matches(), r.mvpPoints(), r.runs(), r.wickets(), r.dots(),
-                        r.matchLines())).toList(),
+                        r.matchLines(), r.photoUrl())).toList(),
                 LeaderboardCalculator.fielding(inputs, players).stream()
                         .map(r -> new FieldingLeaderView(r.player().name(), r.player().teamName(), r.catches(),
-                                r.stumpings(), r.caughtAndBowled(), r.dismissals())).toList());
+                                r.stumpings(), r.caughtAndBowled(), r.dismissals(), r.player().photoUrl())).toList());
     }
 
     @Transactional(readOnly = true)

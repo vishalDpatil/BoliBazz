@@ -124,6 +124,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
   const [lastBallToast, setLastBallToast] = useState<string | null>(null);
   const [showFullScorecard, setShowFullScorecard] = useState(false);
   const [overInningsTab, setOverInningsTab] = useState<string | null>(null);
+  const [scorecardInningsTab, setScorecardInningsTab] = useState<string | null>(null);
 
   useEffect(() => {
     const m = scoring.data;
@@ -207,6 +208,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
     setExtraWicket('NONE');
     setShowCustomRuns(false);
     setOverInningsTab(currentInnings ?? null);
+    setScorecardInningsTab(currentInnings ?? null);
   }, [currentInnings]);
 
   useEffect(() => {
@@ -1280,31 +1282,69 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
 
       <FieldingCard deliveries={deliveries.data ?? []} name={playerName} />
       {((match.battingCard?.length ?? 0) > 0 || (match.bowlingCard?.length ?? 0) > 0) && (() => {
-        const currentInn = match.currentInnings ?? '1';
-        const extrasInfo = activeInningsDeliveries.length > 0
-          ? computeExtras(deliveries.data ?? [], currentInn)
+        const allActive = (deliveries.data ?? []).filter((d) => !d.voided);
+        const normalInnings = ['1', '2'].filter((inn) => allActive.some((d) => d.innings === inn));
+        const defaultCardInn = normalInnings.includes(match.currentInnings ?? '')
+          ? (match.currentInnings as string)
+          : (normalInnings[normalInnings.length - 1] ?? match.currentInnings ?? '1');
+        const selectedCardInn = scorecardInningsTab && normalInnings.includes(scorecardInningsTab)
+          ? scorecardInningsTab
+          : defaultCardInn;
+        const distinctTeamIds = [...new Set([
+          ...(match.battingCard ?? []).map((b) => b.teamId),
+          ...(match.bowlingCard ?? []).map((b) => b.teamId),
+          homeTeamObj?.teamId,
+          awayTeamObj?.teamId,
+        ].filter((id): id is string => Boolean(id)))];
+        const selectedBattingTeamId = selectedCardInn === match.currentInnings && match.battingTeamId
+          ? match.battingTeamId
+          : (match.currentInnings && (match.currentInnings === '1' || match.currentInnings === '2') && match.battingTeamId
+              ? distinctTeamIds.find((id) => id !== match.battingTeamId)
+              : undefined);
+        const cardBatters = selectedBattingTeamId && normalInnings.length > 1
+          ? (match.battingCard ?? []).filter((b) => b.teamId === selectedBattingTeamId)
+          : (match.battingCard ?? []);
+        const cardBowlers = selectedBattingTeamId && normalInnings.length > 1
+          ? (match.bowlingCard ?? []).filter((b) => b.teamId !== selectedBattingTeamId)
+          : (match.bowlingCard ?? []);
+        const cardDeliveries = allActive.filter((d) => d.innings === selectedCardInn);
+        const cardRoster = selectedBattingTeamId
+          ? rosterList.filter((p) => p.teamId === selectedBattingTeamId)
+          : battingRoster;
+        const extrasInfo = cardDeliveries.length > 0
+          ? computeExtras(deliveries.data ?? [], selectedCardInn)
           : undefined;
-        const fowInfo = activeInningsDeliveries.length > 0
-          ? computeFallOfWickets(deliveries.data ?? [], currentInn, playerName)
+        const fowInfo = cardDeliveries.length > 0
+          ? computeFallOfWickets(deliveries.data ?? [], selectedCardInn, playerName)
           : [];
-        const battedIds = new Set((match.battingCard ?? []).map((b) => b.squadMemberId));
-        const didNotBat = battingRoster
+        const battedIds = new Set(cardBatters.map((b) => b.squadMemberId));
+        const didNotBat = cardRoster
           .filter((p) => !battedIds.has(p.squadMemberId))
           .map((p) => p.name);
         const dismissalCreditByBatter = new Map<string, string>();
-        for (const d of activeInningsDeliveries) {
+        for (const d of cardDeliveries) {
           if (d.dismissedSquadMemberId && d.control !== 'RETIRED_HURT') {
             const raw = dismissalCredit(d, playerName).replace(/^\s*·\s*/, '').trim();
             if (raw) dismissalCreditByBatter.set(d.dismissedSquadMemberId, raw);
           }
         }
-        const totalInfo = match.score
+        const cardRuns = cardDeliveries.reduce((acc, d) => acc + d.runsBatter + d.runsExtra, 0);
+        const cardWkts = cardDeliveries.filter((d) => d.dismissedSquadMemberId && d.control !== 'RETIRED_HURT').length;
+        const cardLegal = cardDeliveries.filter((d) => d.isLegal).length;
+        const cardRr = cardLegal > 0 ? ((cardRuns * 6) / cardLegal).toFixed(2) : null;
+        const totalInfo = cardDeliveries.length > 0
           ? {
-              score: `${match.score.runs}/${match.score.wickets}`,
-              oversText: `${oversDisplay(match.score.legalBalls)} / ${match.oversLimit} ov`,
-              runRate: crr,
+              score: `${cardRuns}/${cardWkts}`,
+              oversText: `${oversDisplay(cardLegal)} / ${match.oversLimit} ov`,
+              runRate: cardRr,
             }
-          : undefined;
+          : (match.score
+              ? {
+                  score: `${match.score.runs}/${match.score.wickets}`,
+                  oversText: `${oversDisplay(match.score.legalBalls)} / ${match.oversLimit} ov`,
+                  runRate: crr,
+                }
+              : undefined);
         return (
           <section className="card" aria-label="Match scorecard">
             <div className="row spread" style={{ marginBottom: showFullScorecard ? '0.65rem' : 0 }}>
@@ -1320,9 +1360,25 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
             </div>
             {showFullScorecard && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                {(match.battingCard?.length ?? 0) > 0 && (
+                {normalInnings.length > 1 && (
+                  <div className="mc-tab-bar" role="tablist" aria-label="Scorecard innings filter">
+                    {normalInnings.map((inn) => (
+                      <button
+                        key={inn}
+                        type="button"
+                        role="tab"
+                        aria-selected={selectedCardInn === inn}
+                        className={`mc-tab-btn${selectedCardInn === inn ? ' active' : ''}`}
+                        onClick={() => setScorecardInningsTab(inn)}
+                      >
+                        {inningsLabel(inn) ?? `Innings ${inn}`}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {cardBatters.length > 0 && (
                   <BattingTable
-                    rows={match.battingCard!}
+                    rows={cardBatters}
                     extras={extrasInfo}
                     total={totalInfo}
                     didNotBat={didNotBat}
@@ -1330,7 +1386,7 @@ export function LiveScoringPage({ scope }: { scope: 'organizer' | 'scorer' }) {
                     dismissalCreditByBatter={dismissalCreditByBatter}
                   />
                 )}
-                {(match.bowlingCard?.length ?? 0) > 0 && <BowlingTable rows={match.bowlingCard!} />}
+                {cardBowlers.length > 0 && <BowlingTable rows={cardBowlers} />}
               </div>
             )}
           </section>

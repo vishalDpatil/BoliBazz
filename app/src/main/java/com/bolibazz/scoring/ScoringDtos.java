@@ -74,7 +74,16 @@ public final class ScoringDtos {
     public record DeliveryView(UUID id, String innings, int overNumber, int ballInOver, int sequence, String control,
                                int runsBatter, int runsExtra, boolean isLegal, boolean freeHit,
                                UUID bowlerSquadMemberId, UUID dismissedSquadMemberId, String dismissalType,
-                               boolean voided, String enteredBy, UUID fielderSquadMemberId) {
+                               boolean voided, String enteredBy, UUID fielderSquadMemberId,
+                               UUID strikerSquadMemberId) {
+        public DeliveryView(UUID id, String innings, int overNumber, int ballInOver, int sequence, String control,
+                            int runsBatter, int runsExtra, boolean isLegal, boolean freeHit,
+                            UUID bowlerSquadMemberId, UUID dismissedSquadMemberId, String dismissalType,
+                            boolean voided, String enteredBy, UUID fielderSquadMemberId) {
+            this(id, innings, overNumber, ballInOver, sequence, control, runsBatter, runsExtra, isLegal, freeHit,
+                    bowlerSquadMemberId, dismissedSquadMemberId, dismissalType, voided, enteredBy, fielderSquadMemberId,
+                    null);
+        }
     }
 
     public record StandingsRow(UUID teamId, String teamName, int played, int won, int lost, int tied, int noResult,

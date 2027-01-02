@@ -199,6 +199,9 @@ export function computeOverSummaries(deliveries: DeliveryView[], innings: string
     if (isWkt) s.wickets += 1;
     if (d.isLegal) s.legalBalls += 1;
     if (!s.bowlerId && d.bowlerSquadMemberId) s.bowlerId = d.bowlerSquadMemberId;
+    if (d.strikerSquadMemberId && s.batterIds && !s.batterIds.includes(d.strikerSquadMemberId)) {
+      s.batterIds.push(d.strikerSquadMemberId);
+    }
     s.totalRunsAfter = runningRuns;
     s.totalWicketsAfter = runningWickets;
 

@@ -149,4 +149,23 @@ public class LeaderboardCalculatorTest {
         assertThat(lb.mvp().get(1).rank()).isEqualTo(1);
         assertThat(lb.mvp().get(2).rank()).isEqualTo(3);
     }
+
+    @Test
+    public void propagatesPhotoUrlToAllLeaderboardRows() {
+        String raviPhoto = "/api/v1/viewer/abc/applicants/r1/photo";
+        String amanPhoto = "/api/v1/viewer/abc/applicants/a1/photo";
+        Map<UUID, PlayerIdentity> playersWithPhotos = Map.of(
+                RAVI, new PlayerIdentity(RAVI, "Ravi", TEAM_A, "Kings", raviPhoto),
+                AMAN, new PlayerIdentity(AMAN, "Aman", TEAM_B, "Titans", amanPhoto));
+        List<Ball> balls = List.of(
+                ball("1", 1, AMAN, RAVI, Control.FOUR, 4, 0, true, null, null));
+
+        Leaderboards lb = LeaderboardCalculator.calculate(
+                List.of(new MatchBallInput(UUID.randomUUID(), "M1", "LEAGUE", "NORMAL", balls)),
+                playersWithPhotos, MvpConfig.defaults());
+
+        assertThat(lb.mostRuns().get(0).photoUrl()).isEqualTo(raviPhoto);
+        assertThat(lb.mostWickets().get(0).photoUrl()).isEqualTo(amanPhoto);
+        assertThat(lb.mvp().get(0).photoUrl()).isEqualTo(raviPhoto);
+    }
 }

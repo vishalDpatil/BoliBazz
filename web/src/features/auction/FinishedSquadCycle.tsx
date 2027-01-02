@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, type PublicSquadView } from '../../api';
 import { ROLE_LABEL } from '../../shared/labels';
+import { TeamBadge } from '../../shared/ui/components';
 import './auction.css';
 
 /** BR-DSP-04: after the auction finishes, cycle each team's squad every 10 s. */
@@ -42,12 +43,40 @@ export function FinishedSquadCycle({ code, reconnecting }: { code: string; recon
 
       <div className="card lot-stage broadcast-stage" style={{ textAlign: 'left', padding: '1.8rem 2rem' }}>
         <div className="row spread" style={{ marginBottom: '1rem' }}>
-          <h1 className="lot-name" style={{ margin: 0 }}>{team.teamName}</h1>
+          <div className="row" style={{ alignItems: 'center', gap: '0.85rem' }}>
+            <TeamBadge
+              shortCode={team.teamName.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
+              logoUrl={team.logoUrl ?? null}
+              size="md"
+            />
+            <h1 className="lot-name" style={{ margin: 0 }}>{team.teamName}</h1>
+          </div>
           <span className="broadcast-pill">{team.members.length} Players</span>
         </div>
         <ul className="teamlist">
           {team.members.map((m, i) => (
-            <li key={i} style={{ padding: '0.75rem 0' }}>
+            <li key={i} className="row" style={{ padding: '0.75rem 0', alignItems: 'center', gap: '0.85rem' }}>
+              {m.photoUrl ? (
+                <img
+                  src={m.photoUrl}
+                  alt={m.name}
+                  width={48}
+                  height={48}
+                  style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover', border: '2px solid rgba(148,163,184,0.45)', flexShrink: 0 }}
+                />
+              ) : (
+                <span
+                  aria-hidden
+                  style={{
+                    width: 48, height: 48, borderRadius: '50%', flexShrink: 0,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                    fontWeight: 800, fontSize: '0.95rem',
+                    border: '2px solid rgba(148,163,184,0.45)', background: 'rgba(15,23,42,0.7)', color: '#e2e8f0',
+                  }}
+                >
+                  {m.name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
+                </span>
+              )}
               <div className="flex-1">
                 <strong>{m.name}</strong> {m.status === 'WITHDRAWN' && <span className="muted">(withdrawn)</span>}
                 <p className="muted" style={{ margin: '0.15rem 0 0', fontSize: '0.95rem' }}>
