@@ -7603,6 +7603,9 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "photoUrl" : {
+            "type" : "string"
+          },
           "playerName" : {
             "type" : "string"
           },
@@ -7663,6 +7666,9 @@
           "noBalls" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "photoUrl" : {
+            "type" : "string"
           },
           "playerName" : {
             "type" : "string"
@@ -7990,6 +7996,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "strikerSquadMemberId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "voided" : {
             "type" : "boolean"
           }
@@ -8027,6 +8037,9 @@
           "dismissals" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "photoUrl" : {
+            "type" : "string"
           },
           "playerName" : {
             "type" : "string"
@@ -8624,6 +8637,9 @@
           "mvpPoints" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "photoUrl" : {
+            "type" : "string"
           },
           "playerName" : {
             "type" : "string"

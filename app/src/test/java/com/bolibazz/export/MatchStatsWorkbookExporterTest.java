@@ -62,4 +62,45 @@ class MatchStatsWorkbookExporterTest {
             assertThat(momRow.getCell(6).getStringCellValue()).isEqualTo("Organizer pick");
         }
     }
+
+    @Test
+    void handles_null_stats_byes_placeholders_and_auto_mom() throws Exception {
+        UUID tid = UUID.randomUUID();
+        UUID t1 = UUID.randomUUID();
+        UUID pBatOnly = UUID.randomUUID();
+        UUID pBowlOnly = UUID.randomUUID();
+        UUID mBye = UUID.randomUUID();
+        UUID mPlaceholders = UUID.randomUUID();
+        UUID mAutoMom = UUID.randomUUID();
+
+        var teams = List.of(new TeamRow(t1, tid, 1, "Kings", "KNG", 1, null, null));
+        var byeMatch = new MatchRow(mBye, UUID.randomUUID(), "PLAYOFF", 1, null, "B1", t1, null,
+                null, null, true, null, null, null, "OFFICIAL", t1, null, null, null, 1, 1, false, null);
+        var phMatch = new MatchRow(mPlaceholders, UUID.randomUUID(), "PLAYOFF", 1, null, null, null, null,
+                "Rank 1", "Rank 2", false, null, null, null, "SCHEDULED", null, null, null, null, 1, 1, false, null);
+        var autoMatch = new MatchRow(mAutoMom, UUID.randomUUID(), "LEAGUE", 1, null, "M2", null, null,
+                null, null, false, null, null, null, "OFFICIAL", null, null, null, null, 1, 1, false, null);
+
+        var outLine = new PlayerMatchLine(mAutoMom, "A v B", 5, 3, 1, 0, 1, 0, true, "Caught", 0, 0, 0, 0, 0, 0, 5);
+        var outNullLine = new PlayerMatchLine(mAutoMom, "A v B", 0, 1, 0, 0, 0, 0, true, null, 6, 6, 1, 2, 1, 1, 10);
+        var boards = new LeaderboardsView(
+                List.of(new BattingLeaderView(1, pBatOnly, "Bat", "Kings", 1, 5, 3, 1, 0, 1, 0, 166.7, List.of(outLine))),
+                List.of(new BowlingLeaderView(1, pBowlOnly, "Bowl", "Kings", 1, 1, 6, 6, 2, 1, 1, 6.0, List.of(outNullLine))),
+                List.of(),
+                List.of());
+        var mom = Map.of(mAutoMom, new TopPerformer(pBowlOnly, "Bowl", t1, "Kings", 10, 0, 1, 2, false));
+
+        byte[] bytes = new MatchStatsWorkbookExporter().render("Cup", "Now", teams,
+                List.of(byeMatch, phMatch, autoMatch), boards, mom);
+
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
+            assertThat(wb.getSheet("Player Summary").getLastRowNum()).isEqualTo(4);
+            assertThat(wb.getSheet("Match Results & MoM").getLastRowNum()).isEqualTo(4);
+            assertThat(wb.getSheet("Match Results & MoM").getRow(3).getCell(0).getStringCellValue()).isEqualTo("Rank 1 v Rank 2");
+            assertThat(wb.getSheet("Match Results & MoM").getRow(4).getCell(0).getStringCellValue()).isEqualTo("M2: TBD v TBD");
+            assertThat(wb.getSheet("Match Results & MoM").getRow(4).getCell(6).getStringCellValue()).isEqualTo("Auto (MVP)");
+            assertThat(wb.getSheet("Player Match Log").getRow(3).getCell(9).getStringCellValue()).isEqualTo("Caught");
+            assertThat(wb.getSheet("Player Match Log").getRow(4).getCell(9).getStringCellValue()).isEqualTo("Out");
+        }
+    }
 }

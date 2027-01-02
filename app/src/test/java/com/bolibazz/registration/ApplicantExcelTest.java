@@ -91,4 +91,51 @@ class ApplicantExcelTest {
                 .isInstanceOf(ApiException.class)
                 .hasMessageContaining("valid .xlsx");
     }
+
+    @Test
+    void coversCaptainRoleNullBlankAndValidationBranches() throws Exception {
+        assertThat(ApplicantExcel.isCaptainRole(null)).isFalse();
+        assertThat(ApplicantExcel.isCaptainRole("   ")).isFalse();
+        assertThat(ApplicantExcel.isCaptainRole("Captain")).isTrue();
+        assertThat(ApplicantExcel.isCaptainRole("capt")).isTrue();
+        assertThat(ApplicantExcel.isCaptainRole("C")).isTrue();
+        assertThat(ApplicantExcel.isCaptainRole("Batsman")).isFalse();
+
+        assertThat(ApplicantExcel.parseRole("bat")).containsExactly(true, false);
+        assertThat(ApplicantExcel.parseRole("batter")).containsExactly(true, false);
+        assertThat(ApplicantExcel.parseRole("bowl")).containsExactly(false, true);
+        assertThat(ApplicantExcel.parseRole("ar")).containsExactly(true, true);
+        assertThat(ApplicantExcel.parseRole("capt")).containsExactly(true, true);
+        assertThat(ApplicantExcel.parseRole("c")).containsExactly(true, true);
+        assertThat(ApplicantExcel.parseRole("field")).containsExactly(false, false);
+        assertThatThrownBy(() -> ApplicantExcel.parseRole(null)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> ApplicantExcel.parseRole("  ")).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> ApplicantExcel.parse(null)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> ApplicantExcel.parse(new byte[ApplicantExcel.MAX_BYTES + 1]))
+                .isInstanceOf(ApiException.class).hasMessageContaining("larger than 2 MB");
+
+        // Workbook with no header row and > MAX_ROWS
+        byte[] noHeader;
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet s = wb.createSheet("Empty");
+            Row r = s.createRow(1);
+            r.createCell(0).setCellValue("Solo");
+            wb.write(out);
+            noHeader = out.toByteArray();
+        }
+        assertThat(ApplicantExcel.parse(noHeader)).hasSize(1);
+
+        byte[] tooMany;
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet s = wb.createSheet("Big");
+            s.createRow(0).createCell(0).setCellValue("UnknownCol");
+            for (int i = 1; i <= 501; i++) {
+                s.createRow(i).createCell(0).setCellValue("P" + i);
+            }
+            wb.write(out);
+            tooMany = out.toByteArray();
+        }
+        assertThatThrownBy(() -> ApplicantExcel.parse(tooMany))
+                .isInstanceOf(ApiException.class).hasMessageContaining("at most");
+    }
 }

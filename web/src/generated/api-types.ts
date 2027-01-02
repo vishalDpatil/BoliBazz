@@ -2947,6 +2947,7 @@ export interface components {
             matches: number;
             /** Format: int32 */
             ones: number;
+            photoUrl: string;
             playerName: string;
             /** Format: int32 */
             rank: number;
@@ -2974,6 +2975,7 @@ export interface components {
             matches: number;
             /** Format: int32 */
             noBalls: number;
+            photoUrl: string;
             playerName: string;
             /** Format: int32 */
             rank: number;
@@ -3100,6 +3102,8 @@ export interface components {
             runsExtra: number;
             /** Format: int32 */
             sequence: number;
+            /** Format: uuid */
+            strikerSquadMemberId: string;
             voided: boolean;
         };
         EligiblePlayerView: {
@@ -3116,6 +3120,7 @@ export interface components {
             caughtAndBowled: number;
             /** Format: int32 */
             dismissals: number;
+            photoUrl: string;
             playerName: string;
             /** Format: int32 */
             stumpings: number;
@@ -3355,6 +3360,7 @@ export interface components {
             matches: number;
             /** Format: int32 */
             mvpPoints: number;
+            photoUrl: string;
             playerName: string;
             /** Format: int32 */
             rank: number;

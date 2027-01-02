@@ -232,7 +232,7 @@ export type PublicMatchScoringView = Omit<Schemas['PublicMatchScoringView'], 'to
   tossDecision?: string | null;
 };
 export type CorrectionRequestView = Schemas['CorrectionRequestView'];
-export type DeliveryView = Omit<Schemas['DeliveryView'], 'fielderSquadMemberId'> & {
+export type DeliveryView = Omit<Schemas['DeliveryView'], 'fielderSquadMemberId' | 'strikerSquadMemberId'> & {
   fielderSquadMemberId?: string | null;
   strikerSquadMemberId?: string | null;
 };
@@ -245,9 +245,9 @@ export type StandingsTiedGroupView = Schemas['StandingsTiedGroupView'];
 export type QualificationOutlookView = Schemas['QualificationOutlookView'];
 export type TeamOutlookView = Schemas['TeamOutlookView'];
 export type LeaderboardsView = Omit<Schemas['LeaderboardsView'], 'fielding' | 'mostRuns' | 'mostWickets' | 'mvp'> & {
-  mostRuns: Array<Schemas['LeaderboardsView']['mostRuns'][number] & { fours?: number; runningFours?: number; photoUrl?: string | null }>;
-  mostWickets: Array<Schemas['LeaderboardsView']['mostWickets'][number] & { photoUrl?: string | null }>;
-  mvp: Array<Schemas['LeaderboardsView']['mvp'][number] & { photoUrl?: string | null }>;
+  mostRuns: Array<Omit<Schemas['LeaderboardsView']['mostRuns'][number], 'photoUrl'> & { fours?: number; runningFours?: number; photoUrl?: string | null }>;
+  mostWickets: Array<Omit<Schemas['LeaderboardsView']['mostWickets'][number], 'photoUrl'> & { photoUrl?: string | null }>;
+  mvp: Array<Omit<Schemas['LeaderboardsView']['mvp'][number], 'photoUrl'> & { photoUrl?: string | null }>;
   fielding?: Array<{ playerName: string; teamName: string; catches: number; stumpings: number; caughtAndBowled: number; dismissals: number; photoUrl?: string | null }>;
 };
 export type PlayerMatchLine = Schemas['PlayerMatchLine'];
